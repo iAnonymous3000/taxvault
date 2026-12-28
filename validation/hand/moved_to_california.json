@@ -1,0 +1,141 @@
+{
+ "scenario": "F",
+ "facts": {
+  "tax_year": 2026,
+  "situations": {
+   "answered": true,
+   "job": true,
+   "interest": true,
+   "dividends": true,
+   "sales": true
+  },
+  "residency": {
+   "group": "citizen",
+   "all_year": "yes"
+  },
+  "filing": {
+   "status": "single",
+   "us_home_over_half": "yes",
+   "married_during_year": "no"
+  },
+  "you": {
+   "first_name": "Alex",
+   "last_name": "Sample",
+   "date_of_birth": "1997-08-08",
+   "number_kind": "ssn_work",
+   "claimed_as_dependent": "no"
+  },
+  "screening": {
+   "answered": true,
+   "foreign_account": "no"
+  },
+  "digital_asset_answer": "no",
+  "carryover": {
+   "had_losses": "no"
+  },
+  "california": {
+   "status": "part_year",
+   "resident_from": "2026-05-01",
+   "resident_to": "2026-12-31",
+   "other_state": "OR",
+   "renter": "yes",
+   "renter_months": 8,
+   "health_coverage_all_year": "yes",
+   "bought_without_tax": "no",
+   "part_wages": 82000,
+   "part_interest": 430,
+   "part_dividends": 1000,
+   "part_gains": 6000
+  },
+  "payments": {
+   "prior_year_tax": 0
+  },
+  "choices": {
+   "income_complete": true
+  },
+  "w2": [
+   {
+    "owner": "you",
+    "employer": "OR Co",
+    "box1": 34000,
+    "box2": 4400,
+    "box3": 34000,
+    "box4": 2108,
+    "box5": 34000,
+    "box6": 493,
+    "states": [
+     {
+      "state": "OR",
+      "wages": 34000,
+      "withheld": 1650
+     }
+    ]
+   },
+   {
+    "owner": "you",
+    "employer": "CA Co",
+    "box1": 82000,
+    "box2": 11900,
+    "box3": 82000,
+    "box4": 5084,
+    "box5": 82000,
+    "box6": 1189,
+    "states": [
+     {
+      "state": "CA",
+      "wages": 82000,
+      "withheld": 4350
+     }
+    ],
+    "ca_sdi": 1066
+   }
+  ],
+  "interest": [
+   {
+    "payer": "Bank",
+    "taxable": 640
+   }
+  ],
+  "dividends": [
+   {
+    "payer": "Fund",
+    "ordinary": 1500,
+    "qualified": 1200
+   }
+  ],
+  "sales": [
+   {
+    "description": "Stock",
+    "kind": "security",
+    "reporting": "basis_reported",
+    "acquired": "2022-05-01",
+    "sold": "2026-10-10",
+    "proceeds": 16000,
+    "basis": 10000,
+    "summary": false
+   }
+  ],
+  "collectibles_sold": "no"
+ },
+ "expect": {
+  "f1040 11a": "124140",
+  "f1040 15": "108040",
+  "f1040 16": "17977",
+  "f1040 24a": "17977",
+  "f1040 33": "16300",
+  "f1040 37": "1677",
+  "ca540nr 17": "124140",
+  "ca540nr 18": "5900",
+  "ca540nr 19": "118240",
+  "ca540nr 31": "7314",
+  "ca540nr 32": "89430",
+  "ca540nr 35": "85180",
+  "ca540nr 36": "0.0619",
+  "ca540nr 37": "5273",
+  "ca540nr 38": "0.7204",
+  "ca540nr 39": "114",
+  "ca540nr 74": "5159",
+  "ca540nr 81": "4350",
+  "ca540nr 121": "809"
+ }
+}

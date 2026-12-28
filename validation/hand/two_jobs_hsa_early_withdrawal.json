@@ -1,0 +1,140 @@
+{
+ "scenario": "E",
+ "facts": {
+  "tax_year": 2026,
+  "situations": {
+   "answered": true,
+   "job": true,
+   "interest": true,
+   "dividends": true,
+   "hsa": true,
+   "retirement": true
+  },
+  "residency": {
+   "group": "citizen",
+   "all_year": "yes"
+  },
+  "filing": {
+   "status": "single",
+   "us_home_over_half": "yes",
+   "married_during_year": "no"
+  },
+  "you": {
+   "first_name": "Alex",
+   "last_name": "Sample",
+   "date_of_birth": "1985-05-05",
+   "number_kind": "ssn_work",
+   "claimed_as_dependent": "no"
+  },
+  "screening": {
+   "answered": true,
+   "foreign_account": "no"
+  },
+  "digital_asset_answer": "no",
+  "california": {
+   "status": "none",
+   "other_state": "TX"
+  },
+  "payments": {
+   "prior_year_tax": 0
+  },
+  "choices": {
+   "income_complete": true
+  },
+  "w2": [
+   {
+    "owner": "you",
+    "employer": "One",
+    "box1": 130000,
+    "box2": 19200,
+    "box3": 137000,
+    "box4": 8494,
+    "box5": 137000,
+    "box6": 1986.5,
+    "box12": [
+     {
+      "code": "D",
+      "amount": 7000
+     },
+     {
+      "code": "W",
+      "amount": 1500
+     }
+    ],
+    "retirement_plan": true,
+    "states": [
+     {}
+    ]
+   },
+   {
+    "owner": "you",
+    "employer": "Two",
+    "box1": 70000,
+    "box2": 10500,
+    "box3": 70000,
+    "box4": 4340,
+    "box5": 70000,
+    "box6": 1015,
+    "states": [
+     {}
+    ]
+   }
+  ],
+  "hsa": [
+   {
+    "owner": "you",
+    "coverage": "self_only",
+    "months_eligible": 12,
+    "your_contributions": 1200,
+    "distributions": 2000,
+    "qualified_expenses": 1400,
+    "penalty_free": "no"
+   }
+  ],
+  "retirement": [
+   {
+    "owner": "you",
+    "payer": "Old 401(k)",
+    "gross": 15000,
+    "taxable": 15000,
+    "codes": "1",
+    "federal_withheld": 3000,
+    "penalty_exception": 4000,
+    "penalty_exception_code": "05",
+    "is_ira": "no"
+   }
+  ],
+  "interest": [
+   {
+    "payer": "Bank",
+    "taxable": 1800
+   }
+  ],
+  "dividends": [
+   {
+    "payer": "Fund",
+    "ordinary": 900,
+    "qualified": 700
+   }
+  ]
+ },
+ "expect": {
+  "f1040 11a": "217100",
+  "f1040 15": "201000",
+  "f1040 16": "40775",
+  "f1040 24a": "42161",
+  "f1040 25d": "32700",
+  "f1040 33": "34095",
+  "f1040 37": "8066",
+  "f1040s2 5": "1100",
+  "f1040s2 6": "103",
+  "f1040s2 13c": "120",
+  "f1040s2 17b": "63",
+  "f8889 3": "4400",
+  "f8889 12": "2900",
+  "f8889 13": "1200",
+  "f8889 16": "600",
+  "f8889 17b": "120",
+  "f1040s3 11": "1395"
+ }
+}

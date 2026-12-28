@@ -1,0 +1,142 @@
+{
+ "scenario": "H",
+ "facts": {
+  "tax_year": 2026,
+  "situations": {
+   "answered": true,
+   "business": true,
+   "interest": true,
+   "payments": true
+  },
+  "residency": {
+   "group": "citizen",
+   "all_year": "yes"
+  },
+  "filing": {
+   "status": "single",
+   "us_home_over_half": "yes",
+   "married_during_year": "no"
+  },
+  "you": {
+   "first_name": "Alex",
+   "last_name": "Sample",
+   "date_of_birth": "1990-01-15",
+   "number_kind": "ssn_work",
+   "claimed_as_dependent": "no"
+  },
+  "screening": {
+   "answered": true,
+   "foreign_account": "no"
+  },
+  "digital_asset_answer": "no",
+  "california": {
+   "status": "none",
+   "other_state": "TX"
+  },
+  "payments": {
+   "prior_year_tax": 0,
+   "estimated": [
+    {
+     "date": "2026-04-15",
+     "amount": 1200
+    },
+    {
+     "date": "2026-06-15",
+     "amount": 1200
+    },
+    {
+     "date": "2026-09-15",
+     "amount": 1200
+    },
+    {
+     "date": "2027-01-15",
+     "amount": 1200
+    }
+   ]
+  },
+  "choices": {
+   "income_complete": true
+  },
+  "businesses": [
+   {
+    "owner": "you",
+    "activity": "Design",
+    "code": "541400",
+    "materially_participated": "yes",
+    "cash_method": "yes",
+    "made_1099_payments": "no",
+    "has_inventory": "no",
+    "buys_equipment": "no",
+    "receipts": [
+     {
+      "payer": "Clients",
+      "form": "1099-NEC",
+      "amount": 30000
+     },
+     {
+      "payer": "Others",
+      "form": "none",
+      "amount": 8000
+     }
+    ],
+    "supplies": 640,
+    "meals": 900,
+    "travel": 1500,
+    "other": [
+     {
+      "description": "Software",
+      "amount": 1200
+     }
+    ],
+    "vehicle": {
+     "in_service": "2024-01-01",
+     "business_miles_first_half": 1100,
+     "business_miles_second_half": 1900,
+     "commuting_miles": 0,
+     "other_miles": 6000,
+     "available_off_duty": "yes",
+     "another_vehicle": "no",
+     "evidence": "yes",
+     "written_evidence": "yes"
+    },
+    "home_office": {
+     "office_sqft": 140,
+     "home_sqft": 900,
+     "months": 12,
+     "regular_and_exclusive": "yes",
+     "principal_place": "yes"
+    },
+    "health_premiums": 3600,
+    "health_is_marketplace": "no",
+    "sep_contribution": 2500
+   }
+  ],
+  "interest": [
+   {
+    "payer": "Bank",
+    "taxable": 90
+   }
+  ]
+ },
+ "expect": {
+  "f1040sc 7": "38000",
+  "f1040sc 9": "2242",
+  "f1040sc 24b": "450",
+  "f1040sc 28": "6032",
+  "f1040sc 30": "700",
+  "f1040sc 31": "31268",
+  "f1040sse 12": "4418",
+  "f1040sse 13": "2209",
+  "f1040 8": "31268",
+  "f1040 10": "8309",
+  "f1040 11a": "23049",
+  "f1040 13b": "1390",
+  "f1040 15": "5559",
+  "f1040 16": "558",
+  "f1040 23": "4418",
+  "f1040 24a": "4976",
+  "f1040 33": "4800",
+  "f1040 37": "176",
+  "f8995 17": "1390"
+ }
+}

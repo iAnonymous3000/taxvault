@@ -1,0 +1,139 @@
+{
+ "scenario": "B",
+ "facts": {
+  "tax_year": 2026,
+  "situations": {
+   "answered": true,
+   "job": true,
+   "dividends": true,
+   "itemized": true
+  },
+  "residency": {
+   "group": "visa",
+   "days_current": 330,
+   "days_prior1": 350,
+   "days_prior2": 140,
+   "exempt_group": "student",
+   "exempt_years_before": 2,
+   "exempt_all_year": "yes",
+   "work_authorized": "yes",
+   "took_green_card_steps": "no",
+   "visa_type": "F-1",
+   "citizenship": "Germany",
+   "tax_residence": "Germany"
+  },
+  "filing": {
+   "status": "single",
+   "us_home_over_half": "yes",
+   "married_during_year": "no"
+  },
+  "you": {
+   "first_name": "Alex",
+   "last_name": "Sample",
+   "date_of_birth": "1998-07-01",
+   "number_kind": "ssn_work",
+   "claimed_as_dependent": "no"
+  },
+  "screening": {
+   "answered": true,
+   "foreign_account": "no"
+  },
+  "digital_asset_answer": "no",
+  "california": {
+   "status": "none",
+   "other_state": "NY"
+  },
+  "payments": {
+   "prior_year_tax": 0
+  },
+  "choices": {
+   "income_complete": true
+  },
+  "nonresident": {
+   "ever_applied_green_card": "no",
+   "ever_citizen": "no",
+   "ever_green_card": "no",
+   "changed_status": "no",
+   "filed_before": "yes",
+   "last_return": "2025 Form 1040-NR",
+   "passport_country": "Germany",
+   "entry_date": "2026-02-05",
+   "school": "University",
+   "school_contact": "Adviser",
+   "visa_history": [
+    "",
+    "",
+    "",
+    "",
+    "F-1",
+    "F-1"
+   ],
+   "worked_abroad": "no",
+   "dividend_rate": 15,
+   "trips": [
+    {
+     "entered": "2026-02-05"
+    }
+   ],
+   "treaty_claim": "yes",
+   "treaty": [
+    {
+     "country": "Germany",
+     "article": "20(4)",
+     "months_claimed_before": 16,
+     "amount": 9000,
+     "entered": "w2",
+     "taxed_abroad": "no",
+     "taxed_by_state": "no"
+    }
+   ]
+  },
+  "w2": [
+   {
+    "owner": "you",
+    "employer": "U",
+    "box1": 41250,
+    "box2": 3310,
+    "box3": 0,
+    "box4": 0,
+    "box5": 0,
+    "box6": 0,
+    "student_job": true,
+    "states": [
+     {
+      "state": "NY",
+      "wages": 41250,
+      "withheld": 1905
+     }
+    ]
+   }
+  ],
+  "dividends": [
+   {
+    "payer": "Broker",
+    "ordinary": 400,
+    "qualified": 0,
+    "exempt_nonresident": 0
+   }
+  ],
+  "itemized": {
+   "cash_gifts": 500
+  }
+ },
+ "expect": {
+  "f1040nr 1a": "32250",
+  "f1040nr 1k": "9000",
+  "f1040nr 1z": "32250",
+  "f1040nr 11a": "32250",
+  "f1040nr 12a": "2244",
+  "f1040nr 15": "30006",
+  "f1040nr 16": "3355",
+  "f1040nr 23a": "60",
+  "f1040nr 24c": "3415",
+  "f1040nr 33": "3310",
+  "f1040nr 37": "105",
+  "f1040nra 1b": "1905",
+  "f1040nra 6": "339",
+  "f1040nra 9": "2244"
+ }
+}

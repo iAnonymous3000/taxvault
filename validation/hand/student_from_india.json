@@ -1,0 +1,166 @@
+{
+ "scenario": "A",
+ "facts": {
+  "tax_year": 2026,
+  "situations": {
+   "answered": true,
+   "job": true,
+   "interest": true,
+   "dividends": true,
+   "sales": true,
+   "itemized": true
+  },
+  "residency": {
+   "group": "visa",
+   "days_current": 360,
+   "days_prior1": 365,
+   "days_prior2": 366,
+   "exempt_group": "student",
+   "exempt_years_before": 3,
+   "exempt_all_year": "yes",
+   "work_authorized": "yes",
+   "took_green_card_steps": "no",
+   "visa_type": "F-1",
+   "citizenship": "India",
+   "tax_residence": "India",
+   "india_article_21": "yes"
+  },
+  "filing": {
+   "status": "single",
+   "us_home_over_half": "yes",
+   "married_during_year": "no"
+  },
+  "you": {
+   "first_name": "Alex",
+   "last_name": "Sample",
+   "date_of_birth": "1999-02-10",
+   "number_kind": "ssn_work",
+   "claimed_as_dependent": "no"
+  },
+  "screening": {
+   "answered": true,
+   "foreign_account": "no"
+  },
+  "digital_asset_answer": "yes",
+  "carryover": {
+   "had_losses": "no"
+  },
+  "california": {
+   "status": "full_year",
+   "renter": "no",
+   "health_coverage_all_year": "yes",
+   "foreign_income": 0,
+   "bought_without_tax": "no"
+  },
+  "payments": {
+   "prior_year_tax": 0
+  },
+  "choices": {
+   "income_complete": true
+  },
+  "nonresident": {
+   "ever_applied_green_card": "no",
+   "ever_citizen": "no",
+   "ever_green_card": "no",
+   "changed_status": "no",
+   "filed_before": "yes",
+   "last_return": "2025 Form 1040-NR",
+   "passport_country": "India",
+   "entry_date": "2026-01-06",
+   "school": "University",
+   "school_contact": "Adviser",
+   "visa_history": [
+    "",
+    "",
+    "",
+    "F-1",
+    "F-1",
+    "F-1"
+   ],
+   "us_tax_home": "yes",
+   "worked_abroad": "no",
+   "gains_treaty": "no",
+   "treaty_claim": "no",
+   "dividend_rate": 25,
+   "trips": [
+    {
+     "entered": "2026-01-06"
+    }
+   ]
+  },
+  "w2": [
+   {
+    "owner": "you",
+    "employer": "U",
+    "box1": 68400.4,
+    "box2": 7912,
+    "box3": 0,
+    "box4": 0,
+    "box5": 0,
+    "box6": 0,
+    "student_job": true,
+    "ca_sdi": 889.21,
+    "states": [
+     {
+      "state": "CA",
+      "wages": 68400.4,
+      "withheld": 3215.77
+     }
+    ]
+   }
+  ],
+  "interest": [
+   {
+    "payer": "Bank",
+    "taxable": 212,
+    "nonresident_kind": "deposit"
+   }
+  ],
+  "dividends": [
+   {
+    "payer": "Broker",
+    "ordinary": 1310.25,
+    "qualified": 1000,
+    "exempt_nonresident": 0
+   }
+  ],
+  "sales": [
+   {
+    "description": "Stock",
+    "kind": "security",
+    "reporting": "basis_reported",
+    "acquired": "2025-03-01",
+    "sold": "2026-04-10",
+    "proceeds": 5200,
+    "basis": 3900,
+    "summary": false
+   },
+   {
+    "description": "BTC",
+    "kind": "digital",
+    "reporting": "basis_not_reported",
+    "acquired": "2024-05-01",
+    "sold": "2026-06-01",
+    "proceeds": 2000,
+    "basis": 2650,
+    "summary": false
+   }
+  ],
+  "itemized": {
+   "cash_gifts": 300
+  }
+ },
+ "expect": {
+  "f1040nr 1z": "68400",
+  "f1040nr 11a": "68400",
+  "f1040nr 12a": "16100",
+  "f1040nr 12b": "300",
+  "f1040nr 15": "52000",
+  "f1040nr 16": "6158",
+  "f1040nr 23a": "523",
+  "f1040nr 24c": "6681",
+  "f1040nr 33": "7912",
+  "f1040nr 35a": "1231",
+  "f1040nrn 15": "523"
+ }
+}

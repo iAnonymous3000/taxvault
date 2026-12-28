@@ -1,0 +1,163 @@
+{
+ "scenario": "D",
+ "facts": {
+  "tax_year": 2026,
+  "situations": {
+   "answered": true,
+   "job": true,
+   "marketplace": true
+  },
+  "residency": {
+   "group": "citizen",
+   "all_year": "yes",
+   "spouse_work_authorized": "yes",
+   "spouse_resident": "yes"
+  },
+  "filing": {
+   "status": "married_joint",
+   "us_home_over_half": "yes"
+  },
+  "you": {
+   "first_name": "Alex",
+   "last_name": "Sample",
+   "date_of_birth": "1988-03-03",
+   "number_kind": "ssn_work",
+   "claimed_as_dependent": "no"
+  },
+  "screening": {
+   "answered": true,
+   "foreign_account": "no"
+  },
+  "digital_asset_answer": "no",
+  "california": {
+   "status": "none",
+   "other_state": "TX"
+  },
+  "payments": {
+   "prior_year_tax": 0,
+   "household_dependents_income": 0
+  },
+  "choices": {
+   "income_complete": true,
+   "credit_denied": "no"
+  },
+  "spouse": {
+   "first_name": "Jordan",
+   "last_name": "Sample",
+   "date_of_birth": "1988-06-01",
+   "number_kind": "ssn_work",
+   "claimed_as_dependent": "no"
+  },
+  "w2": [
+   {
+    "owner": "you",
+    "employer": "Example Co",
+    "box1": 60000,
+    "box2": 4600,
+    "box3": 60000,
+    "box4": 3720,
+    "box5": 60000,
+    "box6": 870,
+    "states": [
+     {}
+    ]
+   },
+   {
+    "owner": "spouse",
+    "employer": "Two",
+    "box1": 58000,
+    "box2": 4400,
+    "box3": 58000,
+    "box4": 3596,
+    "box5": 58000,
+    "box6": 841,
+    "states": [
+     {}
+    ]
+   }
+  ],
+  "dependents": [
+   {
+    "first_name": "Ada",
+    "last_name": "Sample",
+    "date_of_birth": "2018-04-04",
+    "relationship": "child",
+    "months_lived_with_you": 12,
+    "lived_in_us": "yes",
+    "citizen_or_resident": "yes",
+    "number_kind": "ssn_work",
+    "self_supporting": "no",
+    "files_joint_return": "no",
+    "other_claim": "nobody"
+   }
+  ],
+  "marketplace": [
+   {
+    "policy": "1",
+    "premiums": [
+     1650,
+     1650,
+     1650,
+     1650,
+     1650,
+     1650,
+     1650,
+     1650,
+     1650,
+     0,
+     0,
+     0
+    ],
+    "benchmark": [
+     1720,
+     1720,
+     1720,
+     1720,
+     1720,
+     1720,
+     1720,
+     1720,
+     1720,
+     0,
+     0,
+     0
+    ],
+    "advance": [
+     900,
+     900,
+     900,
+     900,
+     900,
+     900,
+     900,
+     900,
+     900,
+     0,
+     0,
+     0
+    ],
+    "shared": "no",
+    "alaska_or_hawaii": "no"
+   }
+  ]
+ },
+ "expect": {
+  "f1040 11a": "118000",
+  "f1040 12e": "32200",
+  "f1040 15": "85800",
+  "f1040 16": "9803",
+  "f1040 17": "8100",
+  "f1040 19": "2200",
+  "f1040 24a": "15703",
+  "f1040 33": "9000",
+  "f1040 37": "6703",
+  "f8962 3": "118000",
+  "f8962 4": "26650",
+  "f8962 5": "401",
+  "f8962 24": "0",
+  "f8962 25": "8100",
+  "f8962 27": "8100",
+  "f8962 28": "0",
+  "f8962 29": "0"
+ }
+}

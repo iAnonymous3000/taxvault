@@ -1,0 +1,135 @@
+{
+ "scenario": "C",
+ "facts": {
+  "tax_year": 2026,
+  "situations": {
+   "answered": true,
+   "job": true,
+   "interest": true,
+   "adjustments": true,
+   "marketplace": true
+  },
+  "residency": {
+   "group": "citizen",
+   "all_year": "yes"
+  },
+  "filing": {
+   "status": "single",
+   "us_home_over_half": "yes",
+   "married_during_year": "no"
+  },
+  "you": {
+   "first_name": "Alex",
+   "last_name": "Sample",
+   "date_of_birth": "1992-03-03",
+   "number_kind": "ssn_work",
+   "claimed_as_dependent": "no"
+  },
+  "screening": {
+   "answered": true,
+   "foreign_account": "no"
+  },
+  "digital_asset_answer": "no",
+  "california": {
+   "status": "none",
+   "other_state": "TX"
+  },
+  "payments": {
+   "prior_year_tax": 0
+  },
+  "choices": {
+   "income_complete": true
+  },
+  "w2": [
+   {
+    "owner": "you",
+    "employer": "Example Co",
+    "box1": 47500,
+    "box2": 4100,
+    "box3": 47500,
+    "box4": 2945,
+    "box5": 47500,
+    "box6": 688.75,
+    "states": [
+     {}
+    ]
+   }
+  ],
+  "interest": [
+   {
+    "payer": "Bank",
+    "taxable": 120
+   }
+  ],
+  "adjustments": {
+   "student_loan_interest": 900,
+   "student_loan_confirmed": "yes"
+  },
+  "marketplace": [
+   {
+    "policy": "1",
+    "premiums": [
+     512,
+     512,
+     512,
+     512,
+     512,
+     512,
+     512,
+     512,
+     512,
+     512,
+     512,
+     512
+    ],
+    "benchmark": [
+     498,
+     498,
+     498,
+     498,
+     498,
+     498,
+     498,
+     498,
+     498,
+     498,
+     498,
+     498
+    ],
+    "advance": [
+     210,
+     210,
+     210,
+     210,
+     210,
+     210,
+     210,
+     210,
+     210,
+     210,
+     210,
+     210
+    ],
+    "shared": "no",
+    "alaska_or_hawaii": "no"
+   }
+  ]
+ },
+ "expect": {
+  "f1040 11a": "46720",
+  "f1040 15": "30620",
+  "f1040 16": "3427",
+  "f1040 24a": "4596",
+  "f1040 33": "4100",
+  "f1040 37": "496",
+  "f8962 3": "46720",
+  "f8962 4": "15650",
+  "f8962 5": "298",
+  "f8962 7": "0.099",
+  "f8962 8a": "4625",
+  "f8962 24": "1351",
+  "f8962 25": "2520",
+  "f8962 26": "0",
+  "f8962 27": "1169"
+ }
+}

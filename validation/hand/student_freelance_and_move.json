@@ -1,0 +1,258 @@
+{
+ "scenario": "I",
+ "facts": {
+  "tax_year": 2026,
+  "situations": {
+   "answered": true,
+   "job": true,
+   "business": true,
+   "interest": true,
+   "dividends": true,
+   "sales": true,
+   "digital_income": true,
+   "itemized": true,
+   "payments": true
+  },
+  "residency": {
+   "group": "visa",
+   "days_current": 345,
+   "days_prior1": 350,
+   "days_prior2": 144,
+   "exempt_group": "student",
+   "exempt_years_before": 2,
+   "exempt_all_year": "yes",
+   "work_authorized": "yes",
+   "took_green_card_steps": "no",
+   "visa_type": "F-1",
+   "citizenship": "Brazil",
+   "tax_residence": "Brazil"
+  },
+  "filing": {
+   "status": "single",
+   "us_home_over_half": "yes",
+   "married_during_year": "no"
+  },
+  "you": {
+   "first_name": "Alex",
+   "last_name": "Sample",
+   "date_of_birth": "1998-05-20",
+   "number_kind": "ssn_work",
+   "claimed_as_dependent": "no"
+  },
+  "screening": {
+   "answered": true,
+   "foreign_account": "no"
+  },
+  "digital_asset_answer": "yes",
+  "carryover": {
+   "had_losses": "no"
+  },
+  "california": {
+   "status": "part_year",
+   "resident_from": "2026-05-01",
+   "resident_to": "2026-12-31",
+   "other_state": "OR",
+   "renter": "yes",
+   "renter_months": 8,
+   "health_coverage_all_year": "yes",
+   "foreign_income": 0,
+   "bought_without_tax": "no",
+   "part_wages": 64250.2,
+   "part_interest": 100,
+   "part_dividends": 140,
+   "part_business": 0,
+   "part_gains": 130,
+   "part_other": 190
+  },
+  "payments": {
+   "prior_year_tax": 8000,
+   "estimated": [
+    {
+     "date": "2026-04-15",
+     "amount": 500
+    }
+   ]
+  },
+  "choices": {
+   "income_complete": true
+  },
+  "nonresident": {
+   "ever_applied_green_card": "no",
+   "ever_citizen": "no",
+   "ever_green_card": "no",
+   "changed_status": "no",
+   "filed_before": "yes",
+   "last_return": "2025 Form 1040-NR",
+   "passport_country": "Brazil",
+   "entry_date": "2024-08-10",
+   "school": "University",
+   "school_contact": "Adviser",
+   "visa_history": [
+    "",
+    "",
+    "",
+    "",
+    "F-1",
+    "F-1"
+   ],
+   "us_tax_home": "yes",
+   "worked_abroad": "no",
+   "gains_treaty": "no",
+   "treaty_claim": "no",
+   "dividend_rate": 30,
+   "trips": [
+    {
+     "left": "2026-12-11"
+    }
+   ]
+  },
+  "w2": [
+   {
+    "owner": "you",
+    "employer": "Employer",
+    "box1": 88250.3,
+    "box2": 11903.44,
+    "box3": 88250.3,
+    "box4": 5471.52,
+    "box5": 88250.3,
+    "box6": 1279.63,
+    "student_job": true,
+    "ca_sdi": 835.25,
+    "states": [
+     {
+      "state": "OR",
+      "wages": 24000.1,
+      "withheld": 1650.22
+     },
+     {
+      "state": "CA",
+      "wages": 64250.2,
+      "withheld": 3480.61
+     }
+    ]
+   }
+  ],
+  "dividends": [
+   {
+    "payer": "Broker",
+    "ordinary": 215.6,
+    "qualified": 180,
+    "exempt_nonresident": 0
+   }
+  ],
+  "itemized": {
+   "cash_gifts": 250
+  },
+  "businesses": [
+   {
+    "owner": "you",
+    "activity": "Design",
+    "code": "541400",
+    "materially_participated": "yes",
+    "cash_method": "yes",
+    "made_1099_payments": "no",
+    "has_inventory": "no",
+    "buys_equipment": "no",
+    "receipts": [
+     {
+      "payer": "Client",
+      "form": "1099-NEC",
+      "amount": 6400
+     }
+    ],
+    "supplies": 180,
+    "other": [],
+    "vehicle": {},
+    "home_office": {}
+   }
+  ],
+  "digital_income": [
+   {
+    "description": "Reward tokens",
+    "kind": "reward",
+    "amount": 312.45
+   }
+  ],
+  "interest": [
+   {
+    "payer": "Bank",
+    "taxable": 148.2,
+    "nonresident_kind": "deposit"
+   }
+  ],
+  "sales": [
+   {
+    "description": "Stock",
+    "kind": "security",
+    "reporting": "basis_reported",
+    "acquired": "2025-06-03",
+    "sold": "2026-07-15",
+    "proceeds": 3400,
+    "basis": 2950,
+    "summary": false
+   },
+   {
+    "description": "Tokens",
+    "kind": "digital",
+    "reporting": "basis_not_reported",
+    "acquired": "2025-02-15",
+    "sold": "2026-08-20",
+    "proceeds": 1980,
+    "basis": 2300,
+    "summary": false
+   }
+  ]
+ },
+ "expect": {
+  "f1040sc 7": "6400",
+  "f1040sc 31": "6220",
+  "f1040nr 1a": "88250",
+  "f1040nr 1z": "88250",
+  "f1040nr 8": "6220",
+  "f1040nr 9": "94470",
+  "f1040nr 11a": "94470",
+  "f1040nra 1a": "5966",
+  "f1040nra 1b": "5966",
+  "f1040nra 6": "0",
+  "f1040nra 9": "5966",
+  "f1040nr 12a": "5966",
+  "f1040nr 12b": "0",
+  "f8995 5": "1244",
+  "f8995 11": "88504",
+  "f8995 14": "17701",
+  "f8995 17": "1244",
+  "f1040nr 13b": "1244",
+  "f1040nr 14": "7210",
+  "f1040nr 15": "87260",
+  "f1040nr 16": "13913",
+  "f1040nrn 1a.c": "216",
+  "f1040nrn 17f": "320",
+  "f1040nrn 17g": "450",
+  "f1040nrn 18": "130",
+  "f1040nrn 9.c": "130",
+  "f1040nrn 12.c": "312",
+  "f1040nrn 13.c": "658",
+  "f1040nrn 15": "197",
+  "f1040nr 23a": "197",
+  "f1040nr 24c": "14110",
+  "f1040nr 25a": "11903",
+  "f1040nr 26": "500",
+  "f1040nr 33": "12403",
+  "f1040nr 37": "1707",
+  "ca540nr 13": "94470",
+  "ca540nr 16": "806",
+  "ca540nr 17": "95276",
+  "ca540nr 18": "5900",
+  "ca540nr 19": "89376",
+  "ca540nr 31": "4632",
+  "ca540nr 32": "64810",
+  "ca540nr 35": "60797",
+  "ca540nr 36": "0.0518",
+  "ca540nr 37": "3149",
+  "ca540nr 38": "0.6802",
+  "ca540nr 39": "107",
+  "ca540nr 74": "3042",
+  "ca540nr 81": "3481",
+  "ca540nr 125": "439"
+ }
+}

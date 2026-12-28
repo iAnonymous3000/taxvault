@@ -1,0 +1,124 @@
+{
+ "scenario": "G",
+ "facts": {
+  "tax_year": 2026,
+  "situations": {
+   "answered": true,
+   "job": true
+  },
+  "residency": {
+   "group": "visa",
+   "days_current": 365,
+   "days_prior1": 365,
+   "days_prior2": 366,
+   "exempt_group": "none",
+   "prior1_exempt": "none",
+   "prior2_exempt": "none",
+   "resident_last_year": "yes",
+   "moved_away": "no",
+   "work_authorized": "yes",
+   "public_benefit_eligible": "no"
+  },
+  "filing": {
+   "status": "head_of_household",
+   "us_home_over_half": "yes",
+   "hoh_marriage": "unmarried",
+   "paid_over_half_of_home": "yes",
+   "married_during_year": "no"
+  },
+  "you": {
+   "first_name": "Alex",
+   "last_name": "Sample",
+   "date_of_birth": "1990-10-10",
+   "number_kind": "ssn_work",
+   "claimed_as_dependent": "no"
+  },
+  "screening": {
+   "answered": true,
+   "foreign_account": "no"
+  },
+  "digital_asset_answer": "no",
+  "california": {
+   "status": "none",
+   "other_state": "TX"
+  },
+  "payments": {
+   "prior_year_tax": 0
+  },
+  "choices": {
+   "income_complete": true,
+   "credit_denied": "no"
+  },
+  "w2": [
+   {
+    "owner": "you",
+    "employer": "Example Co",
+    "box1": 31000,
+    "box2": 800,
+    "box3": 31000,
+    "box4": 1922,
+    "box5": 31000,
+    "box6": 449.5,
+    "states": [
+     {}
+    ]
+   }
+  ],
+  "dependents": [
+   {
+    "first_name": "Bia",
+    "last_name": "Sample",
+    "date_of_birth": "2018-02-02",
+    "relationship": "child",
+    "months_lived_with_you": 12,
+    "lived_in_us": "yes",
+    "citizen_or_resident": "yes",
+    "number_kind": "ssn_work",
+    "self_supporting": "no",
+    "files_joint_return": "no",
+    "other_claim": "nobody"
+   },
+   {
+    "first_name": "Leo",
+    "last_name": "Sample",
+    "date_of_birth": "2021-06-06",
+    "relationship": "child",
+    "months_lived_with_you": 12,
+    "lived_in_us": "yes",
+    "citizen_or_resident": "yes",
+    "number_kind": "ssn_work",
+    "self_supporting": "no",
+    "files_joint_return": "no",
+    "other_claim": "nobody"
+   }
+  ],
+  "nonresident": {
+   "treaty_claim": "no"
+  }
+ },
+ "expect": {
+  "f1040 11a": "31000",
+  "f1040 15": "6850",
+  "f1040 16": "688",
+  "f1040 19": "688",
+  "f1040 24a": "0",
+  "f1040 27a": "5813",
+  "f1040 28": "3400",
+  "f1040 32a": "9213",
+  "f1040 32b": "9213",
+  "f1040 32c": "0",
+  "f1040 33": "800",
+  "f1040 35a": "800",
+  "f1040s8 12": "4400",
+  "f1040s8 14": "688",
+  "f1040s8 27": "3400",
+  "f1040s3a 1a": "9213",
+  "f1040s3a 1b": "0",
+  "f1040s3a 2": "9213",
+  "f1040s3a 3": "0",
+  "f1040s3a 4": "0",
+  "f1040s3a 5": "0",
+  "f1040s3a 6": "9213",
+  "f1040s3a 8": "9213"
+ }
+}
