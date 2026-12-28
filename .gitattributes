@@ -1,2 +1,6 @@
 * text=auto eol=lf
 *.wasm binary
+*.pdf binary
+*.woff2 binary
+web/vendor/** linguist-vendored
+web/forms/** linguist-generated
