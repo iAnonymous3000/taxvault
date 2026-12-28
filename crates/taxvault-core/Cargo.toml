@@ -9,5 +9,7 @@ license.workspace = true
 
 [dependencies]
 rust_decimal = { workspace = true }
-zeroize = { workspace = true }
-thiserror = { workspace = true }
+serde = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

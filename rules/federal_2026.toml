@@ -1,0 +1,286 @@
+# Federal rules for tax year 2026.
+#
+# Every group names the official document it was read from. "final" means the source is
+# final. "draft" means the IRS had only published an early release draft on the date in
+# [meta] checked_on, so the figure or line layout can still change.
+# No figure here comes from a secondary source.
+
+[meta]
+tax_year = 2026
+version = "2026.1"
+checked_on = "2026-12-28"
+
+[brackets]
+source = "Rev. Proc. 2025-32, section 4.01, Tables 1 to 4"
+status = "final"
+rates = ["0.10", "0.12", "0.22", "0.24", "0.32", "0.35", "0.37"]
+single = [0, 12400, 50400, 105700, 201775, 256225, 640600]
+joint = [0, 24800, 100800, 211400, 403550, 512450, 768700]
+separate = [0, 12400, 50400, 105700, 201775, 256225, 384350]
+head = [0, 17700, 67450, 105700, 201750, 256200, 640600]
+
+[capital_gains]
+source = "Rev. Proc. 2025-32, section 4.03; Schedule D (Form 1040) 2026, line 21"
+status = "final"
+zero_rate_max = { single = 49450, joint = 98900, separate = 49450, head = 66200 }
+fifteen_rate_max = { single = 545500, joint = 613700, separate = 306850, head = 579600 }
+loss_limit = 3000
+loss_limit_separate = 1500
+
+[standard_deduction]
+source = "Rev. Proc. 2025-32, section 4.14; Form 1040 (2026), line 12e margin"
+status = "final"
+amount = { single = 16100, joint = 32200, separate = 16100, head = 24150 }
+extra_unmarried = 2050
+extra_married = 1650
+dependent_minimum = 1350
+dependent_earned_plus = 450
+
+[charity]
+source = "Instructions for Form 1040 (2026), line 12f; Instructions for Schedule A (2026), line 15 worksheet"
+status = "draft"
+non_itemizer_max = 1000
+non_itemizer_max_joint = 2000
+itemizer_floor_rate = "0.005"
+receipt_threshold = 250
+form_8283_threshold = 500
+
+[additional_deductions]
+source = "Schedule 1-A (Form 1040) 2026"
+status = "final"
+tips_max = 25000
+overtime_max = 12500
+overtime_max_joint = 25000
+tips_overtime_threshold = 150000
+tips_overtime_threshold_joint = 300000
+tips_overtime_step = 100
+car_loan_max = 10000
+car_loan_threshold = 100000
+car_loan_threshold_joint = 200000
+car_loan_step = 200
+senior_amount = 6000
+senior_threshold = 75000
+senior_threshold_joint = 150000
+senior_rate = "0.06"
+
+[itemized]
+source = "Schedule A (Form 1040) 2026 and its instructions, including the SALT and line 18 worksheets"
+status = "draft"
+medical_floor_rate = "0.075"
+salt_cap = 40400
+salt_phaseout_start = 505000
+salt_phaseout_rate = "0.30"
+salt_floor = 10000
+mortgage_insurance_phaseout_start = 100000
+gambling_loss_rate = "0.90"
+# The line 18 question names this amount for every filing status
+overall_limit_question = 384350
+overall_limit_start = { single = 640600, joint = 768700, separate = 384350, head = 640600 }
+overall_limit_rate = "0.054"
+
+[qbi]
+source = "Rev. Proc. 2025-32, section 4.26; Form 8995 (2026) and instructions, lines 15 to 17"
+status = "draft"
+rate = "0.20"
+threshold = { single = 201750, joint = 403500, separate = 201775, head = 201750 }
+minimum_deduction = 400
+minimum_income = 1000
+
+[self_employment]
+source = "Schedule SE (Form 1040) 2026"
+status = "final"
+net_earnings_rate = "0.9235"
+social_security_rate = "0.124"
+medicare_rate = "0.029"
+wage_base = 184500
+minimum = 400
+
+[payroll]
+source = "Instructions for Form 1040 (2026), Schedule 3 line 11; Form 8959 (2026)"
+status = "draft"
+social_security_rate = "0.062"
+max_social_security = "11439.00"
+medicare_rate = "0.0145"
+additional_medicare_rate = "0.009"
+additional_medicare_threshold = { single = 200000, joint = 250000, separate = 125000, head = 200000 }
+
+[deferrals]
+source = "Notice 2025-67; Instructions for Form 1040 (2026), line 1h"
+status = "draft"
+limit = 24500
+catch_up = 8000
+catch_up_60_to_63 = 11250
+simple_limit = 17000
+# Some smaller employers may allow more. Only the plan knows.
+simple_limit_higher = 18100
+simple_catch_up_higher = 3850
+simple_catch_up = 4000
+simple_catch_up_60_to_63 = 5250
+
+[net_investment_income]
+source = "Form 8960 (2026) and instructions"
+status = "draft"
+rate = "0.038"
+threshold = { single = 200000, joint = 250000, separate = 125000, head = 200000 }
+
+[amt]
+source = "Rev. Proc. 2025-32, section 4.10; Form 6251 (2026)"
+status = "final"
+exemption = { single = 90100, joint = 140200, separate = 70100, head = 90100 }
+phaseout_start = { single = 500000, joint = 1000000, separate = 500000, head = 500000 }
+phaseout_rate = "0.50"
+upper_rate_start = 244500
+low_rate = "0.26"
+high_rate = "0.28"
+
+[child_credit]
+source = "Schedule 8812 (Form 1040) 2026; Rev. Proc. 2025-32, section 4.05"
+status = "final"
+child = 2200
+other_dependent = 500
+refundable_per_child = 1700
+phaseout_start = 200000
+phaseout_start_joint = 400000
+phaseout_rate = "0.05"
+earned_income_floor = 2500
+earned_income_rate = "0.15"
+
+[eic]
+source = "Publication 1040 (2026) EIC Table; Rev. Proc. 2025-32, section 4.06"
+status = "final"
+investment_income_limit = 12200
+end_other = [19540, 51593, 58629, 62974]
+end_joint = [26820, 58863, 65899, 70244]
+start_other = [10860, 23890, 23890, 23890]
+start_joint = [18140, 31160, 31160, 31160]
+minimum_age = 25
+maximum_age = 64
+
+[student_loan]
+source = "Rev. Proc. 2025-32, section 4.29; Instructions for Form 1040 (2026), Schedule 1 line 21 worksheet"
+status = "draft"
+maximum = 2500
+phaseout_start = 85000
+phaseout_start_joint = 175000
+phaseout_range = 15000
+phaseout_range_joint = 30000
+
+[ira]
+source = "Notice 2025-67; Instructions for Form 1040 (2026), Schedule 1 line 20 worksheet"
+status = "draft"
+limit = 7500
+limit_age_50 = 8600
+covered_end = 91000
+covered_end_joint = 149000
+uncovered_spouse_end = 252000
+separate_end = 10000
+roth_end = 168000
+roth_end_joint = 252000
+
+[charity_from_ira]
+source = "Instructions for Form 1040 (2026), lines 4a and 4b"
+status = "draft"
+maximum = 111000
+
+[educator]
+source = "Rev. Proc. 2025-32, section 4.12"
+status = "final"
+maximum = 350
+
+[hsa]
+source = "Form 8889 (2026)"
+status = "final"
+self_only = 4400
+family = 8750
+age_55_extra = 1000
+penalty_rate = "0.20"
+
+[business]
+source = "Instructions for Schedule C (Form 1040) 2026 (final, December 1, 2026)"
+status = "final"
+mileage_first_half = "0.725"
+mileage_second_half = "0.76"
+home_office_per_sqft = 5
+home_office_max_sqft = 300
+meals_rate = "0.50"
+information_return_threshold = 2000
+
+[business_loss]
+source = "Rev. Proc. 2025-32, section 4.31"
+status = "final"
+limit = 256000
+limit_joint = 512000
+
+[sep]
+source = "Notice 2025-67 (section 415(c) limit); Publication 560 self-employed rate worksheet"
+status = "final"
+self_employed_rate = "0.20"
+maximum = 72000
+
+[savers_credit]
+source = "Form 8880 (2026)"
+status = "final"
+contribution_cap = 2000
+half = { single = 24250, joint = 48500, separate = 24250, head = 36375 }
+fifth = { single = 26250, joint = 52500, separate = 26250, head = 39375 }
+tenth = { single = 40250, joint = 80500, separate = 40250, head = 60375 }
+
+[education_credits]
+source = "Form 8863 (2026)"
+status = "final"
+phaseout_end = 90000
+phaseout_end_joint = 180000
+phaseout_range = 10000
+phaseout_range_joint = 20000
+
+[dependent_care]
+source = "Form 2441 (2026) and instructions, line 8 table"
+status = "final"
+one_person = 3000
+two_people = 6000
+benefit_exclusion = 7500
+benefit_exclusion_separate = 3750
+
+[foreign_tax_credit]
+source = "Instructions for Form 1040 (2026), Schedule 3 line 1"
+status = "draft"
+no_form_1116_max = 300
+no_form_1116_max_joint = 600
+
+[premium_credit]
+source = "Form 8962 (2026) and instructions, Tables 1-1 and 2"
+status = "draft"
+poverty_first = 15650
+poverty_each = 5500
+
+[penalty]
+source = "Section 6654; Form 1040-ES (2026); Instructions for Form 1040 (2026), line 38"
+status = "draft"
+minimum_due = 1000
+current_year_share = "0.90"
+high_income_agi = 150000
+high_income_share = "1.10"
+payment_dates = ["2026-04-15", "2026-06-15", "2026-09-15", "2027-01-15"]
+
+[social_security_benefits]
+source = "Instructions for Form 1040 (2026), Social Security Benefits Worksheet"
+status = "draft"
+base = 25000
+base_joint = 32000
+second = 9000
+second_joint = 12000
+
+[dependents]
+source = "Rev. Proc. 2025-32, section 4.23; Instructions for Form 1040 (2026)"
+status = "draft"
+qualifying_relative_income = 5300
+kiddie_tax_unearned = 2700
+
+[nonresident]
+source = "Form 1040-NR and Schedules OI and NEC (2026); Publication 519 (2025), chapters 1, 4 and 5; Instructions for Form 1040-NR (2026)"
+status = "draft"
+flat_rate = "0.30"
+presence_days = 183
+presence_minimum = 31
+student_exempt_years = 5
+gain_presence_days = 183

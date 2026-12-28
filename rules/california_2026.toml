@@ -1,0 +1,76 @@
+# California rules for tax year 2026.
+#
+# On the date in [meta] checked_on the FTB had published the 2026 rate schedules, tax
+# table, indexed amounts and some smaller forms, but not the final Form 540, Form 540NR,
+# Schedule CA or their booklets. It sends drafts of those by email and asks people not to
+# rely on them. TaxVault therefore shows a California worksheet with the 2025 line numbers
+# as a guide and does not call it ready to file.
+
+[meta]
+tax_year = 2026
+version = "2026.1"
+checked_on = "2026-12-28"
+forms_published = false
+
+[brackets]
+source = "FTB 2026 California Tax Rate Schedules"
+status = "final"
+rates = ["0.01", "0.02", "0.04", "0.06", "0.08", "0.093", "0.103", "0.113", "0.123"]
+single = [0, 11456, 27157, 42861, 59498, 75197, 384109, 460927, 768213]
+joint = [0, 22912, 54314, 85722, 118996, 150394, 768218, 921854, 1536426]
+head = [0, 22927, 54316, 70018, 86654, 102356, 522385, 626864, 1044771]
+behavioral_health_start = 1000000
+behavioral_health_rate = "0.01"
+
+[deductions]
+source = "FTB Tax News, October 2026, 2026 Indexing; FTB indexing memorandum of September 3, 2026; Form 540 booklet and Schedule CA (540), 2025, for dependents and the 2% floor"
+status = "prior_year"
+standard = { single = 5900, joint = 11800, separate = 5900, head = 11800 }
+dependent_minimum = 1350
+dependent_earned_plus = 450
+high_income = { single = 260778, joint = 521561, separate = 260778, head = 391173 }
+itemized_reduction_rate = "0.06"
+itemized_reduction_cap = "0.80"
+job_expense_floor = "0.02"
+
+[credits]
+source = "FTB indexing memorandum of September 3, 2026"
+status = "final"
+personal = 158
+dependent = 491
+exemption_step = 2500
+exemption_step_separate = 1250
+exemption_reduction = 6
+renter_single = 60
+renter_joint = 120
+renter_agi_single = 55830
+renter_agi_joint = 111660
+eitc_agi = 34050
+
+[early_withdrawals]
+source = "Instructions for Form FTB 3805P, 2026"
+status = "final"
+rate = "0.025"
+
+[amt]
+source = "FTB indexing memorandum of September 3, 2026; Schedule P (540), 2025, for the rate"
+status = "prior_year"
+exemption = { single = 95902, joint = 127872, separate = 63932, head = 95902 }
+phaseout_start = { single = 359633, joint = 479512, separate = 239752, head = 359633 }
+rate = "0.07"
+
+[differences]
+source = "Instructions for Schedule CA (540) 2025; FTB conformity date of January 1, 2025"
+status = "prior_year"
+care_exclusion = 5000
+care_exclusion_separate = 2500
+
+[filing]
+source = "FTB indexing memorandum of September 3, 2026"
+status = "final"
+gross_single = 23721
+gross_joint = 47447
+agi_single = 18977
+agi_joint = 37959
+coverage_penalty_adult = 950
+coverage_penalty_child = 475

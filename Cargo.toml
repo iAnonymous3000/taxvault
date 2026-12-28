@@ -3,24 +3,26 @@ resolver = "2"
 members = [
     "crates/taxvault-core",
     "crates/taxvault-engine",
-    "crates/taxvault-forms",
-    "crates/taxvault-loader",
     "crates/taxvault-wasm",
 ]
 
 [workspace.package]
 edition = "2021"
-version = "0.1.0"
-description = "Offline federal tax estimate engine and browser UI for a narrow 2025 filing slice."
+version = "2026.1.0"
+description = "Local-only federal and California tax preparation engine for tax year 2026."
 readme = "README.md"
 repository = "https://github.com/iAnonymous3000/taxvault"
 license = "MPL-2.0"
 
 [workspace.dependencies]
-rust_decimal = "1"
-zeroize = { version = "1", features = ["derive"] }
-thiserror = "2"
+rust_decimal = { version = "1", default-features = false, features = ["std", "serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-toml = "0.8"
-csv = "1"
+toml = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
