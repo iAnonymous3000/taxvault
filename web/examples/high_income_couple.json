@@ -1,0 +1,202 @@
+{
+  "name": "A high-income couple",
+  "story": "Large wages and gains: the state tax cap shrinks, and both high-income taxes apply.",
+  "check": "Hand: state tax cap is $40,400 - 30% x $216,000, so the $10,000 floor applies. Additional Medicare and net investment income taxes apply above $250,000.",
+  "blocked": false,
+  "facts": {
+    "tax_year": 2026,
+    "situations": {
+      "answered": true,
+      "job": true,
+      "interest": true,
+      "dividends": true,
+      "sales": true,
+      "itemized": true
+    },
+    "residency": {
+      "group": "citizen",
+      "all_year": "yes",
+      "spouse_work_authorized": "yes",
+      "spouse_resident": "yes"
+    },
+    "filing": {
+      "status": "married_joint",
+      "us_home_over_half": "yes"
+    },
+    "you": {
+      "first_name": "Alex",
+      "last_name": "Sample",
+      "date_of_birth": "1990-06-15",
+      "number_kind": "ssn_work",
+      "claimed_as_dependent": "no"
+    },
+    "screening": {
+      "answered": true,
+      "foreign_account": "no"
+    },
+    "digital_asset_answer": "no",
+    "carryover": {
+      "had_losses": "no"
+    },
+    "california": {
+      "status": "full_year",
+      "renter": "no",
+      "health_coverage_all_year": "yes",
+      "bought_without_tax": "no"
+    },
+    "payments": {
+      "prior_year_tax": 170000,
+      "prior_year_agi": 640000
+    },
+    "choices": {
+      "income_complete": true
+    },
+    "spouse": {
+      "first_name": "Jordan",
+      "last_name": "Sample",
+      "date_of_birth": "1991-03-02",
+      "number_kind": "ssn_work",
+      "claimed_as_dependent": "no"
+    },
+    "w2": [
+      {
+        "owner": "you",
+        "employer": "Example Co",
+        "box1": 420000,
+        "box2": 95000,
+        "box3": 184500,
+        "box4": 11439,
+        "box5": 420000,
+        "box6": 8070,
+        "states": [
+          {
+            "state": "CA",
+            "wages": 420000,
+            "withheld": 38000
+          }
+        ],
+        "ca_sdi": 5460
+      },
+      {
+        "owner": "spouse",
+        "employer": "Second Employer",
+        "box1": 210000,
+        "box2": 42000,
+        "box3": 184500,
+        "box4": 11439,
+        "box5": 210000,
+        "box6": 3135,
+        "states": [
+          {
+            "state": "CA",
+            "wages": 210000,
+            "withheld": 16000
+          }
+        ],
+        "ca_sdi": 2730
+      }
+    ],
+    "interest": [
+      {
+        "payer": "Harbor Bank",
+        "taxable": 9000
+      }
+    ],
+    "dividends": [
+      {
+        "payer": "Index Fund",
+        "ordinary": 22000,
+        "qualified": 19000
+      }
+    ],
+    "sales": [
+      {
+        "description": "Index fund shares",
+        "kind": "security",
+        "reporting": "basis_reported",
+        "summary": true,
+        "term": "long",
+        "proceeds": 160000,
+        "basis": 100000
+      }
+    ],
+    "collectibles_sold": "no",
+    "itemized": {
+      "mortgage_interest": 26000,
+      "mortgage_within_limit": "yes",
+      "real_estate_tax": 18000,
+      "cash_gifts": 12000
+    },
+    "documents": [
+      {
+        "form": "Form W-2",
+        "from": "Example Co",
+        "state": "received"
+      },
+      {
+        "form": "Form W-2",
+        "from": "Second Employer",
+        "state": "received"
+      },
+      {
+        "form": "Form 1099-INT",
+        "from": "Harbor Bank",
+        "state": "received"
+      },
+      {
+        "form": "Form 1099-DIV",
+        "from": "Index Fund",
+        "state": "received"
+      },
+      {
+        "form": "Form 1099-B or 1099-DA",
+        "from": "Example Brokerage",
+        "state": "received"
+      },
+      {
+        "form": "Form 1098",
+        "from": "Home Lender",
+        "state": "received"
+      }
+    ]
+  },
+  "issues": [
+    "california.forms",
+    "itemized.receipts",
+    "niit.deductions",
+    "payments.penalty",
+    "sales.employer_shares"
+  ],
+  "summary": {
+    "total_income": "721000",
+    "agi": "721000",
+    "deduction_kind": "itemized",
+    "deduction": "44395",
+    "taxable_income": "676605",
+    "income_tax": "161695",
+    "total_tax": "168573",
+    "refundable_credits": "0",
+    "refund": "0",
+    "owed": "29503"
+  },
+  "attach": [
+    "f1040",
+    "f1040s2",
+    "f1040sa",
+    "f1040sb",
+    "f1040sd",
+    "f8959",
+    "f8960"
+  ],
+  "carryforwards": [],
+  "california": {
+    "form": "Form 540",
+    "agi": "721000",
+    "deduction": "44034",
+    "taxable_income": "676966",
+    "total_tax": "55593",
+    "payments": "54000",
+    "refund": "0",
+    "owed": "1593"
+  }
+}

@@ -1,0 +1,210 @@
+{
+  "name": "A student from India on practical training",
+  "story": "F-1 status in the fourth calendar year. Files Form 1040-NR with the treaty standard deduction, a flat tax on dividends and gains, and payroll tax withheld by mistake.",
+  "check": "Hand: $72,000 - $16,100 = $55,900, tax $7,016. $400 x 25% + $4,000 x 30% = $1,300.",
+  "blocked": false,
+  "facts": {
+    "tax_year": 2026,
+    "situations": {
+      "answered": true,
+      "job": true,
+      "interest": true,
+      "dividends": true,
+      "sales": true
+    },
+    "residency": {
+      "group": "visa",
+      "exempt_group": "student",
+      "exempt_years_before": 3,
+      "exempt_all_year": "yes",
+      "days_current": 360,
+      "days_prior1": 350,
+      "days_prior2": 340,
+      "citizenship": "India",
+      "tax_residence": "India",
+      "visa_type": "F-1",
+      "india_article_21": "yes",
+      "work_authorized": "yes",
+      "took_green_card_steps": "no"
+    },
+    "filing": {
+      "status": "single",
+      "us_home_over_half": "yes",
+      "married_during_year": "no"
+    },
+    "you": {
+      "first_name": "Alex",
+      "last_name": "Sample",
+      "date_of_birth": "1990-06-15",
+      "number_kind": "ssn_work",
+      "claimed_as_dependent": "no"
+    },
+    "screening": {
+      "answered": true,
+      "foreign_account": "no"
+    },
+    "digital_asset_answer": "yes",
+    "carryover": {
+      "had_losses": "no"
+    },
+    "california": {
+      "status": "full_year",
+      "renter": "no",
+      "health_coverage_all_year": "yes",
+      "foreign_income": 0,
+      "bought_without_tax": "no"
+    },
+    "payments": {
+      "prior_year_tax": 0
+    },
+    "choices": {
+      "income_complete": true
+    },
+    "w2": [
+      {
+        "owner": "you",
+        "employer": "Example Co",
+        "box1": 72000,
+        "box2": 8600,
+        "box3": 72000,
+        "box4": 4464,
+        "box5": 72000,
+        "box6": 1044,
+        "student_job": true,
+        "states": [
+          {
+            "state": "CA",
+            "wages": 72000,
+            "withheld": 3900
+          }
+        ],
+        "ca_sdi": 936
+      }
+    ],
+    "interest": [
+      {
+        "payer": "Harbor Bank",
+        "taxable": 210,
+        "nonresident_kind": "deposit"
+      }
+    ],
+    "dividends": [
+      {
+        "payer": "Example Brokerage",
+        "ordinary": 400,
+        "qualified": 300,
+        "exempt_nonresident": 0
+      }
+    ],
+    "sales": [
+      {
+        "description": "0.1 BTC",
+        "kind": "digital",
+        "reporting": "basis_not_reported",
+        "acquired": "2024-02-01",
+        "sold": "2026-05-03",
+        "proceeds": 9000,
+        "basis": 5000,
+        "summary": false
+      }
+    ],
+    "nonresident": {
+      "us_tax_home": "yes",
+      "worked_abroad": "no",
+      "gains_treaty": "no",
+      "treaty_claim": "no",
+      "ever_applied_green_card": "no",
+      "ever_citizen": "no",
+      "ever_green_card": "no",
+      "changed_status": "no",
+      "filed_before": "yes",
+      "last_return": "2025 Form 1040-NR",
+      "trips": [
+        {
+          "entered": "2026-01-06"
+        }
+      ],
+      "school": "Example University, 1 College Way, Columbus OH, 614-555-0100",
+      "school_contact": "Pat Adviser, same address",
+      "passport_country": "India",
+      "entry_date": "2026-01-06",
+      "visa_history": [
+        "",
+        "",
+        "",
+        "F-1",
+        "F-1",
+        "F-1"
+      ],
+      "dividend_rate": 25
+    },
+    "documents": [
+      {
+        "form": "Form W-2",
+        "from": "Example Co",
+        "state": "received"
+      },
+      {
+        "form": "Form 1099-INT",
+        "from": "Harbor Bank",
+        "state": "received"
+      },
+      {
+        "form": "Form 1099-DIV",
+        "from": "Example Brokerage",
+        "state": "received"
+      },
+      {
+        "form": "Form 1099-B or 1099-DA",
+        "from": "Example Brokerage",
+        "state": "received"
+      },
+      {
+        "form": "Form 1042-S",
+        "from": "",
+        "state": "not_coming"
+      }
+    ]
+  },
+  "issues": [
+    "california.federal_nonresident",
+    "california.forms",
+    "nonresident.dividend_treaty",
+    "nonresident.gains",
+    "nonresident.home_accounts",
+    "nonresident.india",
+    "nonresident.interest",
+    "residency.family_8843",
+    "sales.wallet_basis",
+    "w2.student_fica"
+  ],
+  "summary": {
+    "total_income": "76400",
+    "agi": "72000",
+    "deduction_kind": "standard",
+    "deduction": "16100",
+    "taxable_income": "55900",
+    "income_tax": "7016",
+    "total_tax": "8316",
+    "refundable_credits": "0",
+    "refund": "284",
+    "owed": "0"
+  },
+  "attach": [
+    "f1040nr",
+    "f1040nrn",
+    "f1040nro",
+    "f8843"
+  ],
+  "carryforwards": [],
+  "california": {
+    "form": "Form 540",
+    "agi": "76610",
+    "deduction": "5900",
+    "taxable_income": "70710",
+    "total_tax": "2793",
+    "payments": "3900",
+    "refund": "1107",
+    "owed": "0"
+  }
+}

@@ -1,0 +1,251 @@
+{
+  "name": "Two jobs, two children, a mortgage",
+  "story": "A married couple with two Forms W-2, day care, a dependent care account, a health savings account and a mortgage.",
+  "check": "Hand: $6,000 care limit minus $5,000 of tax-free benefits leaves $1,000 x 35% = $350. Child credit is 2 x $2,200.",
+  "blocked": false,
+  "facts": {
+    "tax_year": 2026,
+    "situations": {
+      "answered": true,
+      "job": true,
+      "interest": true,
+      "hsa": true,
+      "care": true,
+      "itemized": true
+    },
+    "residency": {
+      "group": "citizen",
+      "all_year": "yes",
+      "spouse_work_authorized": "yes",
+      "spouse_resident": "yes"
+    },
+    "filing": {
+      "status": "married_joint",
+      "us_home_over_half": "yes"
+    },
+    "you": {
+      "first_name": "Alex",
+      "last_name": "Sample",
+      "date_of_birth": "1990-06-15",
+      "number_kind": "ssn_work",
+      "claimed_as_dependent": "no"
+    },
+    "screening": {
+      "answered": true,
+      "foreign_account": "no"
+    },
+    "digital_asset_answer": "no",
+    "california": {
+      "status": "full_year",
+      "renter": "no",
+      "health_coverage_all_year": "yes",
+      "bought_without_tax": "no",
+      "hsa_earnings": 0
+    },
+    "payments": {
+      "prior_year_tax": 9000,
+      "prior_year_agi": 118000
+    },
+    "choices": {
+      "income_complete": true,
+      "credit_denied": "no"
+    },
+    "spouse": {
+      "first_name": "Jordan",
+      "last_name": "Sample",
+      "date_of_birth": "1991-03-02",
+      "number_kind": "ssn_work",
+      "claimed_as_dependent": "no"
+    },
+    "w2": [
+      {
+        "owner": "you",
+        "employer": "Example Co",
+        "box1": 92000,
+        "box2": 7400,
+        "box3": 92000,
+        "box4": 5704,
+        "box5": 92000,
+        "box6": 1334,
+        "states": [
+          {
+            "state": "CA",
+            "wages": 92000,
+            "withheld": 3900
+          }
+        ],
+        "box10": 5000,
+        "box12": [
+          {
+            "code": "D",
+            "amount": 6000
+          },
+          {
+            "code": "W",
+            "amount": 3000
+          }
+        ],
+        "retirement_plan": true,
+        "ca_sdi": 1196
+      },
+      {
+        "owner": "spouse",
+        "employer": "Second Employer",
+        "box1": 38000,
+        "box2": 2100,
+        "box3": 38000,
+        "box4": 2356,
+        "box5": 38000,
+        "box6": 551,
+        "states": [
+          {
+            "state": "CA",
+            "wages": 38000,
+            "withheld": 900
+          }
+        ],
+        "ca_sdi": 494
+      }
+    ],
+    "interest": [
+      {
+        "payer": "Harbor Bank",
+        "taxable": 310
+      }
+    ],
+    "dependents": [
+      {
+        "first_name": "Kai",
+        "last_name": "Sample",
+        "date_of_birth": "2017-05-02",
+        "relationship": "child",
+        "months_lived_with_you": 12,
+        "lived_in_us": "yes",
+        "citizen_or_resident": "yes",
+        "number_kind": "ssn_work",
+        "self_supporting": "no",
+        "files_joint_return": "no",
+        "other_claim": "nobody"
+      },
+      {
+        "first_name": "Mia",
+        "last_name": "Sample",
+        "date_of_birth": "2021-09-10",
+        "relationship": "child",
+        "months_lived_with_you": 12,
+        "lived_in_us": "yes",
+        "citizen_or_resident": "yes",
+        "number_kind": "ssn_work",
+        "self_supporting": "no",
+        "files_joint_return": "no",
+        "other_claim": "nobody"
+      }
+    ],
+    "care": {
+      "providers": [
+        {
+          "name": "Sunny Day Care",
+          "address": "5 Main St",
+          "city": "Fresno",
+          "state": "CA",
+          "zip": "93721",
+          "household_employee": "no",
+          "amount": 11200,
+          "related": "no"
+        }
+      ],
+      "people": [
+        {
+          "dependent": 0,
+          "expenses": 3200
+        },
+        {
+          "dependent": 1,
+          "expenses": 8000
+        }
+      ],
+      "paid_last_year_expenses": "no"
+    },
+    "hsa": [
+      {
+        "owner": "you",
+        "coverage": "family",
+        "months_eligible": 12,
+        "your_contributions": 1000,
+        "distributions": 600,
+        "qualified_expenses": 600,
+        "other_spouse_has_hsa": "no"
+      }
+    ],
+    "itemized": {
+      "mortgage_interest": 14500,
+      "mortgage_within_limit": "yes",
+      "real_estate_tax": 6100,
+      "cash_gifts": 1400
+    },
+    "documents": [
+      {
+        "form": "Form W-2",
+        "from": "Example Co",
+        "state": "received"
+      },
+      {
+        "form": "Form W-2",
+        "from": "Second Employer",
+        "state": "received"
+      },
+      {
+        "form": "Form 1099-INT",
+        "from": "Harbor Bank",
+        "state": "received"
+      },
+      {
+        "form": "Form 1099-SA",
+        "from": "HSA Bank",
+        "state": "received"
+      },
+      {
+        "form": "Form 1098",
+        "from": "Home Lender",
+        "state": "received"
+      }
+    ]
+  },
+  "issues": [
+    "california.forms",
+    "care.benefits",
+    "care.check",
+    "charity.receipts"
+  ],
+  "summary": {
+    "total_income": "130310",
+    "agi": "129310",
+    "deduction_kind": "standard",
+    "deduction": "32200",
+    "taxable_income": "95710",
+    "income_tax": "10991",
+    "total_tax": "6241",
+    "refundable_credits": "0",
+    "refund": "3259",
+    "owed": "0"
+  },
+  "attach": [
+    "f1040",
+    "f1040s1",
+    "f1040s3",
+    "f2441",
+    "f1040s8",
+    "f8889:You"
+  ],
+  "carryforwards": [],
+  "california": {
+    "form": "Form 540",
+    "agi": "133310",
+    "deduction": "22000",
+    "taxable_income": "111310",
+    "total_tax": "2351",
+    "payments": "4800",
+    "refund": "2449",
+    "owed": "0"
+  }
+}

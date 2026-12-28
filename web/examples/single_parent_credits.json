@@ -1,0 +1,124 @@
+{
+  "name": "A single parent with refundable credits",
+  "story": "One job and two children. The earned income credit and the refundable child credit are paid out, so Schedule 3-A applies.",
+  "check": "Table: earned income credit for $26,000 and two children. Refundable child credit is $3,400 of $4,400, limited to $1,700 each.",
+  "blocked": false,
+  "facts": {
+    "tax_year": 2026,
+    "situations": {
+      "answered": true,
+      "job": true
+    },
+    "residency": {
+      "group": "citizen",
+      "all_year": "yes"
+    },
+    "filing": {
+      "status": "head_of_household",
+      "us_home_over_half": "yes",
+      "hoh_marriage": "unmarried",
+      "paid_over_half_of_home": "yes",
+      "married_during_year": "no"
+    },
+    "you": {
+      "first_name": "Alex",
+      "last_name": "Sample",
+      "date_of_birth": "1990-06-15",
+      "number_kind": "ssn_work",
+      "claimed_as_dependent": "no"
+    },
+    "screening": {
+      "answered": true,
+      "foreign_account": "no"
+    },
+    "digital_asset_answer": "no",
+    "california": {
+      "status": "none",
+      "other_state": "NV"
+    },
+    "payments": {
+      "prior_year_tax": 0
+    },
+    "choices": {
+      "income_complete": true,
+      "credit_denied": "no"
+    },
+    "w2": [
+      {
+        "owner": "you",
+        "employer": "Example Co",
+        "box1": 26000,
+        "box2": 900,
+        "box3": 26000,
+        "box4": 1612,
+        "box5": 26000,
+        "box6": 377,
+        "states": [
+          {
+            "state": "NV",
+            "wages": 0,
+            "withheld": 0
+          }
+        ]
+      }
+    ],
+    "dependents": [
+      {
+        "first_name": "Kai",
+        "last_name": "Sample",
+        "date_of_birth": "2016-05-02",
+        "relationship": "child",
+        "months_lived_with_you": 12,
+        "lived_in_us": "yes",
+        "citizen_or_resident": "yes",
+        "number_kind": "ssn_work",
+        "self_supporting": "no",
+        "files_joint_return": "no",
+        "other_claim": "nobody"
+      },
+      {
+        "first_name": "Mia",
+        "last_name": "Sample",
+        "date_of_birth": "2019-09-10",
+        "relationship": "child",
+        "months_lived_with_you": 12,
+        "lived_in_us": "yes",
+        "citizen_or_resident": "yes",
+        "number_kind": "ssn_work",
+        "self_supporting": "no",
+        "files_joint_return": "no",
+        "other_claim": "nobody"
+      }
+    ],
+    "documents": [
+      {
+        "form": "Form W-2",
+        "from": "Example Co",
+        "state": "received"
+      }
+    ]
+  },
+  "issues": [
+    "eic.check",
+    "filing.hoh"
+  ],
+  "summary": {
+    "total_income": "26000",
+    "agi": "26000",
+    "deduction_kind": "standard",
+    "deduction": "24150",
+    "taxable_income": "1850",
+    "income_tax": "186",
+    "total_tax": "0",
+    "refundable_credits": "10266",
+    "refund": "11166",
+    "owed": "0"
+  },
+  "attach": [
+    "f1040",
+    "f1040s3a",
+    "f1040sei",
+    "f1040s8"
+  ],
+  "carryforwards": []
+}

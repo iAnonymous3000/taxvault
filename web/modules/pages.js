@@ -1,0 +1,178 @@
+// The pages that are not plain lists of boxes: start, what happened, documents, about.
+
+import { html, useEffect, useState } from "../vendor/ui.js";
+import { add, load, remove, set, store, work } from "./store.js";
+import { Block, Check } from "./fields.js";
+import { LEFT_OUT, STATES_COVERED, STOPS } from "./limits.js";
+import { SCREENING, section, SITUATIONS } from "./sections.js";
+import { plural } from "./values.js";
+import { Strip } from "./view.js";
+
+export const EXAMPLES = [
+  ["freelancer_crypto_california", "A job, a side business and digital assets"],
+  ["family_two_children", "Two jobs, two children and a mortgage"],
+  ["single_parent_credits", "A single parent with refundable credits"],
+  ["retired_couple", "A retired couple"],
+  ["student_from_india", "A student from India on an F-1 visa"],
+  ["high_income_couple", "A high-income couple"],
+  ["moved_to_california", "Someone who moved to California in July"],
+];
+
+const fetchExample = async (id) => (await fetch(new URL(`../examples/${id}.json`, import.meta.url))).json();
+
+async function openExample(id) {
+  const example = await fetchExample(id);
+  load({ facts: example.facts, app: { example: example.name } });
+  location.hash = "#/return";
+}
+
+const lockedTables = () => (store.sources?.tables ?? []).filter((table) => table.status !== "human_verified");
+const forms = () => Object.values(store.maps?.forms ?? {});
+
+export function StartPage({ openFile }) {
+  const started = Object.keys(store.facts).length > 1;
+  const final = forms().filter((form) => form.status === "final").length;
+  const [shown, setShown] = useState(null);
+  useEffect(() => { fetchExample(EXAMPLES[0][0]).then((example) => setShown(work(example.facts)), () => {}); }, []);
+  return html`<div class="start">
+    <div class="hero"><div>
+    <h1 tabindex="-1">Prepare your 2026 federal tax return on your own computer</h1>
+    <p class="lead">TaxVault asks questions, works out the return on the official IRS forms, and shows where every number came from. Nothing you type leaves this device.</p>
+    <p class="actions">
+      <a class="button" href="#/residency">${started ? "Continue your return" : "Start a return"}</a>
+      <button type="button" class="line-button" onClick=${openFile}>Open a saved file</button>
+    </p>
+    <section class="examples"><h2>Look at an example first</h2>
+      <p>Made-up people with complete returns. Opening one replaces what is on screen.</p>
+      <ul>${EXAMPLES.map(([id, name]) => html`<li><button type="button" class="link" onClick=${() => {
+        if (!started || store.app.example || confirm("This replaces the return on screen. Save it first if you want to keep it.")) openExample(id);
+      }}>${name}</button></li>`)}</ul>
+    </section>
+    </div>
+    ${shown && html`<${Strip} example=${shown} start="16" />`}</div>
+    <div class="columns">
+      <section><h2>What it prepares</h2><ul>
+        <li>Form 1040 for citizens and residents, and Form 1040-NR for nonresidents, including students and scholars</li>
+        <li>Wages, freelance work, interest, dividends, sales of stocks and digital assets, retirement, Social Security and unemployment</li>
+        <li>Standard or itemized deductions, child, education and earned income credits, HSAs, IRAs and Marketplace insurance</li>
+        <li>A California estimate, and a sheet of numbers for any other state</li>
+      </ul></section>
+      <section><h2>What it does not do</h2><ul>
+        <li>Rentals, Schedule K-1, farms, home sales, foreign earned income and other complex returns. It stops and says so when one comes up.</li>
+        <li>Send anything to the IRS. You mail the finished forms, or type them into a filing service.</li>
+        <li>Replace a tax professional. None has reviewed its 2026 rules, so check important results yourself.</li>
+      </ul><p><a href="#/about">See the full list</a></p></section>
+    </div>
+    <p class="status">${final} of ${forms().length} IRS forms in this build are final, and the rest are IRS drafts. ${lockedTables().length ? "The tax tables were checked by automated tests against IRS publications. No named person has signed off on them yet." : ""} The return is due April 15, 2027.</p>
+  </div>`;
+}
+
+export function SituationsPage() {
+  const half = Math.ceil(SITUATIONS.length / 2);
+  const column = (list) => html`<div>${list.map(([key, label]) => html`<${Check} def=${{ label, span: 6 }} path=${`situations.${key}`} />`)}</div>`;
+  return html`
+    <section class="block"><h2>Mark what applies to 2026</h2>
+      <div class="two">${column(SITUATIONS.slice(0, half))}${column(SITUATIONS.slice(half))}</div>
+      <${Check} def=${{ label: "This list is complete", span: 6 }} path="situations.answered" />
+    </section>
+    ${section("situations").blocks.map((block) => html`<${Block} key=${block.title} block=${block} />`)}
+    <section class="block"><h2>Situations TaxVault does not prepare</h2>
+      <p class="intro">Mark any that apply. TaxVault stops the return, so you find out now and not after an hour of typing.</p>
+      <div>${SCREENING.map(([key, label, hint]) => html`<${Check} def=${{ label, hint, span: 6 }} path=${`screening.${key}`} />`)}</div>
+      <${Check} def=${{ label: "I read this list and marked everything that applies", span: 6 }} path="screening.answered" />
+    </section>`;
+}
+
+const DUE = Object.fromEntries(SITUATIONS.filter(([, , form]) => form).map(([, , form, due]) => [form, due]));
+Object.assign(DUE, { "Form 1098-E": "February 1" });
+const STATES = [["waiting", "Waiting"], ["received", "Received"], ["not_coming", "Not coming"]];
+const PLACES = Object.fromEntries(SITUATIONS.filter(([, , form]) => form).map(([key, , form]) => [form, { job: "wages" }[key] ?? key]));
+
+export function DocumentsPage() {
+  const list = store.facts.documents ?? [];
+  const [other, setOther] = useState("");
+  // Papers that follow from the list of what happened. Added once, then the person decides.
+  useEffect(() => {
+    const marked = store.facts.situations ?? {};
+    const expected = SITUATIONS.filter(([key, , form]) => form && marked[key]).map(([, , form]) => form);
+    if (store.result?.residency?.track === "nonresident") expected.push("Form 1042-S");
+    const missing = expected.filter((form) => !list.some((entry) => entry.form === form));
+    if (missing.length) set("documents", [...list, ...missing.map((form) => ({ form, from: "", state: "waiting" }))]);
+  }, []);
+  const change = (index, key, value) => set(`documents.${index}.${key}`, value);
+  return html`
+    <section class="block">
+      ${list.length === 0 && html`<p class="empty-state">Mark what happened in 2026 first, and the papers to expect show up here.</p>`}
+      ${list.length > 0 && html`<ul class="documents">${list.map((entry, index) => html`<li key=${index}>
+        <span class="tag">${entry.form.replace(/^Form /, "")}</span>
+        <label class="document-from"><span class="for-reader">Who sends ${entry.form}</span><input type="text" autocomplete="off" placeholder="From whom?" value=${entry.from} onInput=${(event) => change(index, "from", event.currentTarget.value)} /></label>
+        <span class="due">${DUE[entry.form] ? `Due by ${DUE[entry.form]}` : ""}</span>
+        <span class="states" role="radiogroup" aria-label=${`Status of ${entry.form} ${entry.from}`}>${STATES.map(([key, label]) => html`<label class="option"><input type="radio" name=${`document-${index}`} checked=${entry.state === key} onChange=${() => change(index, "state", key)} /><span class="tick" aria-hidden="true"></span><span class="option-text">${label}</span></label>`)}</span>
+        <span class="document-links">${PLACES[entry.form] && html`<a href=${`#/${PLACES[entry.form]}`}>Enter it</a>`}<button type="button" class="link quiet" onClick=${() => remove("documents", index, entry.form)}>Remove</button></span>
+      </li>`)}</ul>`}
+      <form class="add-document" onSubmit=${(event) => { event.preventDefault(); if (other.trim()) { add("documents", { form: other.trim(), from: "", state: "waiting" }); setOther(""); } }}>
+        <label class="box span-3"><span class="label">Another paper you expect</span><input type="text" autocomplete="off" list="paper-names" value=${other} onInput=${(event) => setOther(event.currentTarget.value)} placeholder="Form W-2 from a second job" /></label>
+        <datalist id="paper-names">${Object.keys(DUE).map((form) => html`<option value=${form} />`)}</datalist>
+        <button type="submit" class="line-button">Add it</button>
+      </form>
+    </section>
+    <section class="block"><h2>If something is late</h2>
+      <p>Forms W-2 and most Forms 1099 have to be sent by February 1, 2027. Broker forms can take until February 16, and Form 1042-S until March 15. If a W-2 has not come by the end of February, ask your employer, then call the IRS at 800-829-1040. You can see what the IRS received in your account at IRS.gov.</p>
+      <p>Income counts even when no paper comes. Use your own records and mark the paper as not coming.</p>
+    </section>
+    <section class="block"><h2>Before you file</h2>
+      <${Check} def=${{ label: "All of my 2026 income is entered, with or without a tax form", hint: store.result?.residency?.track === "nonresident" ? "Include cash, app and gig payments, tips and digital assets. Leave out income from other countries, which Form 1040-NR does not tax." : "Include cash, app and gig payments, tips, foreign income and digital assets. Leave out money that is not taxed, such as child support, gifts and SSI.", span: 6 }} path="choices.income_complete" />
+    </section>`;
+}
+
+const bullets = (items) => html`<ul>${items.map((item) => html`<li>${item}</li>`)}</ul>`;
+const words = (key) => key.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+
+export function AboutPage() {
+  const { federal = {}, california = {}, tables = [] } = store.sources ?? {};
+  const [report, setReport] = useState("");
+  const rules = (set) => Object.entries(set).filter(([, rule]) => rule?.source);
+  const table = (title, entries) => html`<details><summary>${title}</summary><div class="scroll"><table><thead><tr><th>Rule</th><th>Source</th><th>Status</th></tr></thead><tbody>${entries.map(([key, rule]) => html`<tr><td>${words(key)}</td><td>${rule.source}</td><td>${words(rule.status ?? "final")}</td></tr>`)}</tbody></table></div></details>`;
+  const makeReport = () => {
+    // Codes and counts only: no names, amounts or dates.
+    const counts = Object.fromEntries(Object.entries(store.facts).filter(([, value]) => Array.isArray(value)).map(([key, value]) => [key, value.length]));
+    setReport(JSON.stringify({
+      rules: store.result?.rules_version, form: store.result?.residency?.form, filing_status: store.facts.filing?.status, entries: counts,
+      findings: (store.result?.issues ?? []).map((issue) => `${issue.level} ${issue.code}`), forms: (store.result?.federal?.forms ?? []).filter((form) => form.attach).map((form) => form.id),
+    }, null, 2));
+  };
+  return html`
+    <section class="block"><h2>What stops the return</h2>
+      <p class="intro">When one of these comes up, TaxVault says so and will not make a packet to file. Use a preparer or full tax software.</p>
+      ${[["What you mark on the page “What happened in 2026”", SCREENING.map(([, label, hint]) => (hint ? `${label}. ${hint}.` : label))], ...STOPS].map(([title, items]) => html`<div class="limits"><h3>${title}</h3>${bullets(items)}</div>`)}
+    </section>
+    <section class="block"><h2>What TaxVault leaves out</h2>
+      <p class="intro">These do not stop the return, but you could pay more tax than the law asks. If one of them matters to you, compare the result with full tax software.</p>
+      ${bullets(LEFT_OUT)}
+      <p>TaxVault also does not ask about a few rare taxes, such as those on lines 13j, 13m, 13n and 13z of Schedule 2. If the IRS or a plan told you that you owe one, use a preparer.</p>
+    </section>
+    <section class="block"><h2>States</h2>${bullets(STATES_COVERED)}</section>
+    <section class="block"><h2>Where the rules come from</h2>
+      <p>Every rate, limit and table comes from an IRS or California Franchise Tax Board publication, checked on ${store.result?.rules_checked_on ?? ""}. Automated tests compare the results with two independent tax calculators. No tax professional has reviewed them.</p>
+      ${table(`Federal rules (${rules(federal).length})`, rules(federal))}
+      ${table(`California rules (${rules(california).length})`, rules(california))}
+      <details><summary>Tax tables (${tables.length})</summary><div class="scroll"><table><thead><tr><th>Table</th><th>Rows</th><th>Source</th><th>Reviewed by</th></tr></thead><tbody>${tables.map((entry) => html`<tr><td>${entry.name}</td><td>${entry.rows}</td><td>${entry.source}</td><td>${entry.reviewed_by || "Automated check only"}</td></tr>`)}</tbody></table></div></details>
+      <details><summary>IRS forms in this build (${forms().length})</summary><div class="scroll"><table><thead><tr><th>Form</th><th>Status</th><th>IRS date</th></tr></thead><tbody>${forms().map((form) => html`<tr><td>${form.title}</td><td>${form.status === "final" ? "Final" : "Draft, not for filing"}</td><td>${form.created}</td></tr>`)}</tbody></table></div></details>
+    </section>
+    <section class="block"><h2>Your privacy</h2><ul>
+      <li>Everything runs in this browser tab. There is no account, no server and no tracking, and the page is not allowed to connect anywhere else.</li>
+      <li>Your answers stay in this tab until you close it, so a reload does not lose them. Browsers keep that copy in their own files on your disk, and can bring it back if you reopen a closed tab. On a shared computer, press Clear when you are done.</li>
+      <li>To keep your answers, save a file. It is encrypted with your passphrase, and nobody can open it without that passphrase, including you.</li>
+      <li>Taxpayer numbers and bank details are typed on the last page only. They are never saved, not even in your encrypted file. You type them again if you come back.</li>
+      <li>The finished PDF does hold those numbers. Store it somewhere safe and do not email it.</li>
+    </ul></section>
+    <section class="block"><h2>Report a problem</h2>
+      <p>This makes a short text with codes and counts. It has no names, dates or amounts. Read it before you share it.</p>
+      <p><button type="button" class="line-button" onClick=${makeReport}>Make a problem report</button></p>
+      ${report && html`<label class="box span-6"><span class="label">Copy this text</span><textarea readonly rows="10" onFocus=${(event) => event.currentTarget.select()}>${report}</textarea></label>`}
+    </section>
+    <section class="block"><h2>Independent project</h2>
+      <p>TaxVault is open source and is not connected to the IRS, the Franchise Tax Board or any tax company. It gives general information and is not tax advice. ${lockedTables().length ? `${plural(lockedTables().length, "table")} still ${lockedTables().length === 1 ? "needs" : "need"} a named human reviewer before a public release.` : ""}</p>
+    </section>`;
+}
+

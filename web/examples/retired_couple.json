@@ -1,0 +1,139 @@
+{
+  "name": "A retired couple",
+  "story": "Social Security, a pension, interest and an index fund. Both are over 65, so the senior deduction applies.",
+  "check": "Hand: Social Security worksheet gives $21,725. The senior deduction is 2 x $6,000. The fund dividends and gains fall in the 0% range.",
+  "blocked": false,
+  "facts": {
+    "tax_year": 2026,
+    "situations": {
+      "answered": true,
+      "interest": true,
+      "dividends": true,
+      "benefits": true,
+      "retirement": true
+    },
+    "residency": {
+      "group": "citizen",
+      "all_year": "yes",
+      "spouse_work_authorized": "yes",
+      "spouse_resident": "yes"
+    },
+    "filing": {
+      "status": "married_joint",
+      "us_home_over_half": "yes"
+    },
+    "you": {
+      "first_name": "Alex",
+      "last_name": "Sample",
+      "date_of_birth": "1957-02-02",
+      "number_kind": "ssn_work",
+      "claimed_as_dependent": "no"
+    },
+    "screening": {
+      "answered": true,
+      "foreign_account": "no"
+    },
+    "digital_asset_answer": "no",
+    "california": {
+      "status": "none",
+      "other_state": "FL"
+    },
+    "payments": {
+      "prior_year_tax": 0
+    },
+    "choices": {
+      "income_complete": true
+    },
+    "spouse": {
+      "first_name": "Jordan",
+      "last_name": "Sample",
+      "date_of_birth": "1959-11-20",
+      "number_kind": "ssn_work",
+      "claimed_as_dependent": "no"
+    },
+    "interest": [
+      {
+        "payer": "Harbor Bank",
+        "taxable": 2000,
+        "tax_exempt": 1500
+      }
+    ],
+    "dividends": [
+      {
+        "payer": "Index Fund",
+        "ordinary": 6000,
+        "qualified": 6000,
+        "capital_gain": 3000
+      }
+    ],
+    "social_security": [
+      {
+        "net_benefits": 26000,
+        "federal_withheld": 0
+      },
+      {
+        "net_benefits": 14000,
+        "federal_withheld": 0
+      }
+    ],
+    "retirement": [
+      {
+        "owner": "you",
+        "payer": "Pension Plan",
+        "gross": 30000,
+        "taxable": 30000,
+        "codes": "7",
+        "federal_withheld": 3000,
+        "is_ira": "no"
+      }
+    ],
+    "documents": [
+      {
+        "form": "Form 1099-INT",
+        "from": "Harbor Bank",
+        "state": "received"
+      },
+      {
+        "form": "Form 1099-DIV",
+        "from": "Index Fund",
+        "state": "received"
+      },
+      {
+        "form": "Form SSA-1099",
+        "from": "Social Security Administration",
+        "state": "received"
+      },
+      {
+        "form": "Form SSA-1099",
+        "from": "Social Security Administration",
+        "state": "received"
+      },
+      {
+        "form": "Form 1099-R",
+        "from": "Pension Plan",
+        "state": "received"
+      }
+    ]
+  },
+  "issues": [
+    "retirement.officers"
+  ],
+  "summary": {
+    "total_income": "62725",
+    "agi": "62725",
+    "deduction_kind": "standard",
+    "deduction": "35500",
+    "taxable_income": "15225",
+    "income_tax": "623",
+    "total_tax": "623",
+    "refundable_credits": "0",
+    "refund": "2377",
+    "owed": "0"
+  },
+  "attach": [
+    "f1040",
+    "f1040s1a",
+    "f1040sb"
+  ],
+  "carryforwards": []
+}

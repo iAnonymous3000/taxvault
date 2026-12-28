@@ -1,0 +1,49 @@
+{
+  "name": "Unanswered questions",
+  "story": "Wages are entered but every question is open. TaxVault must ask and never assume.",
+  "check": "Every open question has to be asked.",
+  "blocked": true,
+  "facts": {
+    "tax_year": 2026,
+    "situations": {},
+    "residency": {},
+    "filing": {},
+    "you": {},
+    "screening": {},
+    "digital_asset_answer": "",
+    "carryover": {
+      "had_losses": "no"
+    },
+    "california": {
+      "status": "none"
+    },
+    "payments": {
+      "prior_year_tax": 0
+    },
+    "choices": {},
+    "w2": [
+      {
+        "owner": "you",
+        "employer": "Example Co",
+        "box1": 50000,
+        "box2": 5000,
+        "box3": 50000,
+        "box4": 3100.0,
+        "box5": 50000,
+        "box6": 725.0
+      }
+    ]
+  },
+  "issues": [
+    "documents.complete",
+    "filing.status",
+    "filing.us_home",
+    "people.you.claimed",
+    "people.you.dob",
+    "people.you.name",
+    "people.you.number",
+    "residency.group",
+    "screening.answered",
+    "situations.answered"
+  ]
+}

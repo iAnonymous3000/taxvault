@@ -1,0 +1,151 @@
+{
+  "name": "A student with a wage treaty",
+  "story": "F-1 status with a treaty that makes part of the pay tax-free. No standard deduction, but state tax is deductible.",
+  "check": "Hand: $41,000 - $9,000 treaty pay - $1,900 state tax = $30,100.",
+  "blocked": false,
+  "facts": {
+    "tax_year": 2026,
+    "situations": {
+      "answered": true,
+      "job": true
+    },
+    "residency": {
+      "group": "visa",
+      "exempt_group": "student",
+      "exempt_years_before": 3,
+      "exempt_all_year": "yes",
+      "days_current": 360,
+      "days_prior1": 350,
+      "days_prior2": 340,
+      "citizenship": "Germany",
+      "tax_residence": "Germany",
+      "visa_type": "F-1",
+      "work_authorized": "yes",
+      "took_green_card_steps": "no"
+    },
+    "filing": {
+      "status": "single",
+      "us_home_over_half": "yes",
+      "married_during_year": "no"
+    },
+    "you": {
+      "first_name": "Alex",
+      "last_name": "Sample",
+      "date_of_birth": "1990-06-15",
+      "number_kind": "ssn_work",
+      "claimed_as_dependent": "no"
+    },
+    "screening": {
+      "answered": true,
+      "foreign_account": "no"
+    },
+    "digital_asset_answer": "no",
+    "california": {
+      "status": "none",
+      "other_state": "NY"
+    },
+    "payments": {
+      "prior_year_tax": 0
+    },
+    "choices": {
+      "income_complete": true
+    },
+    "w2": [
+      {
+        "owner": "you",
+        "employer": "Example Co",
+        "box1": 41000,
+        "box2": 3300,
+        "box3": 0,
+        "box4": 0,
+        "box5": 0,
+        "box6": 0,
+        "student_job": true,
+        "states": [
+          {
+            "state": "NY",
+            "wages": 41000,
+            "withheld": 1900
+          }
+        ]
+      }
+    ],
+    "nonresident": {
+      "worked_abroad": "no",
+      "ever_applied_green_card": "no",
+      "ever_citizen": "no",
+      "ever_green_card": "no",
+      "changed_status": "no",
+      "filed_before": "yes",
+      "last_return": "2025 Form 1040-NR",
+      "trips": [
+        {
+          "entered": "2026-01-06"
+        }
+      ],
+      "school": "Example University, 1 College Way, Albany NY, 518-555-0100",
+      "school_contact": "Pat Adviser, same address",
+      "passport_country": "Germany",
+      "entry_date": "2026-01-06",
+      "visa_history": [
+        "",
+        "",
+        "",
+        "F-1",
+        "F-1",
+        "F-1"
+      ],
+      "treaty_claim": "yes",
+      "treaty": [
+        {
+          "country": "Germany",
+          "article": "20(4)",
+          "months_claimed_before": 12,
+          "amount": 9000,
+          "entered": "w2",
+          "taxed_abroad": "no",
+          "taxed_by_state": "no"
+        }
+      ]
+    },
+    "documents": [
+      {
+        "form": "Form W-2",
+        "from": "Example Co",
+        "state": "received"
+      },
+      {
+        "form": "Form 1042-S",
+        "from": "",
+        "state": "not_coming"
+      }
+    ]
+  },
+  "issues": [
+    "nonresident.home_accounts",
+    "nonresident.no_standard",
+    "residency.family_8843",
+    "treaty.0.years",
+    "treaty.check",
+    "treaty.statement"
+  ],
+  "summary": {
+    "total_income": "32000",
+    "agi": "32000",
+    "deduction_kind": "itemized",
+    "deduction": "1900",
+    "taxable_income": "30100",
+    "income_tax": "3367",
+    "total_tax": "3367",
+    "refundable_credits": "0",
+    "refund": "0",
+    "owed": "67"
+  },
+  "attach": [
+    "f1040nr",
+    "f1040nra",
+    "f1040nro",
+    "f8843"
+  ],
+  "carryforwards": []
+}

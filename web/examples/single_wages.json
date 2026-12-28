@@ -1,0 +1,87 @@
+{
+  "name": "One job, nothing else",
+  "story": "A single person with one Form W-2 and no state income tax.",
+  "check": "Hand: $75,000 - $16,100 = $58,900. The table row $58,900 to $58,950 gives $7,676.",
+  "blocked": false,
+  "facts": {
+    "tax_year": 2026,
+    "situations": {
+      "answered": true,
+      "job": true
+    },
+    "residency": {
+      "group": "citizen",
+      "all_year": "yes"
+    },
+    "filing": {
+      "status": "single",
+      "us_home_over_half": "yes",
+      "married_during_year": "no"
+    },
+    "you": {
+      "first_name": "Alex",
+      "last_name": "Sample",
+      "date_of_birth": "1994-04-12",
+      "number_kind": "ssn_work",
+      "claimed_as_dependent": "no"
+    },
+    "screening": {
+      "answered": true,
+      "foreign_account": "no"
+    },
+    "digital_asset_answer": "no",
+    "california": {
+      "status": "none",
+      "other_state": "TX"
+    },
+    "payments": {
+      "prior_year_tax": 0
+    },
+    "choices": {
+      "income_complete": true
+    },
+    "w2": [
+      {
+        "owner": "you",
+        "employer": "Example Co",
+        "box1": 75000,
+        "box2": 8200,
+        "box3": 75000,
+        "box4": 4650,
+        "box5": 75000,
+        "box6": 1087.5,
+        "states": [
+          {
+            "state": "TX",
+            "wages": 0,
+            "withheld": 0
+          }
+        ]
+      }
+    ],
+    "documents": [
+      {
+        "form": "Form W-2",
+        "from": "Example Co",
+        "state": "received"
+      }
+    ]
+  },
+  "issues": [],
+  "summary": {
+    "total_income": "75000",
+    "agi": "75000",
+    "deduction_kind": "standard",
+    "deduction": "16100",
+    "taxable_income": "58900",
+    "income_tax": "7676",
+    "total_tax": "7676",
+    "refundable_credits": "0",
+    "refund": "524",
+    "owed": "0"
+  },
+  "attach": [
+    "f1040"
+  ],
+  "carryforwards": []
+}

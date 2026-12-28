@@ -1,0 +1,145 @@
+{
+  "name": "Moved to California in July",
+  "story": "Two jobs in two states. California taxes the half year of residence at the rate for the whole year.",
+  "check": "Hand: California rate $7,747 / $122,900 = 0.0630. Share of income 0.5311.",
+  "blocked": false,
+  "facts": {
+    "tax_year": 2026,
+    "situations": {
+      "answered": true,
+      "job": true,
+      "interest": true
+    },
+    "residency": {
+      "group": "citizen",
+      "all_year": "yes"
+    },
+    "filing": {
+      "status": "single",
+      "us_home_over_half": "yes",
+      "married_during_year": "no"
+    },
+    "you": {
+      "first_name": "Alex",
+      "last_name": "Sample",
+      "date_of_birth": "1990-06-15",
+      "number_kind": "ssn_work",
+      "claimed_as_dependent": "no"
+    },
+    "screening": {
+      "answered": true,
+      "foreign_account": "no"
+    },
+    "digital_asset_answer": "no",
+    "california": {
+      "status": "part_year",
+      "other_state": "OR",
+      "resident_from": "2026-07-01",
+      "resident_to": "2026-12-31",
+      "renter": "yes",
+      "renter_months": 6,
+      "health_coverage_all_year": "yes",
+      "bought_without_tax": "no",
+      "part_wages": 68000,
+      "part_interest": 400
+    },
+    "payments": {
+      "prior_year_tax": 0
+    },
+    "choices": {
+      "income_complete": true
+    },
+    "w2": [
+      {
+        "owner": "you",
+        "employer": "Example Co",
+        "box1": 60000,
+        "box2": 7000,
+        "box3": 60000,
+        "box4": 3720,
+        "box5": 60000,
+        "box6": 870,
+        "states": [
+          {
+            "state": "OR",
+            "wages": 60000,
+            "withheld": 2900
+          }
+        ]
+      },
+      {
+        "owner": "you",
+        "employer": "New Employer",
+        "box1": 68000,
+        "box2": 8400,
+        "box3": 68000,
+        "box4": 4216,
+        "box5": 68000,
+        "box6": 986,
+        "states": [
+          {
+            "state": "CA",
+            "wages": 68000,
+            "withheld": 3600
+          }
+        ],
+        "ca_sdi": 884
+      }
+    ],
+    "interest": [
+      {
+        "payer": "Harbor Bank",
+        "taxable": 800
+      }
+    ],
+    "documents": [
+      {
+        "form": "Form W-2",
+        "from": "Example Co",
+        "state": "received"
+      },
+      {
+        "form": "Form W-2",
+        "from": "New Employer",
+        "state": "received"
+      },
+      {
+        "form": "Form 1099-INT",
+        "from": "Harbor Bank",
+        "state": "received"
+      }
+    ]
+  },
+  "issues": [
+    "california.forms",
+    "california.moving",
+    "california.renter_income",
+    "payments.safe_harbor"
+  ],
+  "summary": {
+    "total_income": "128800",
+    "agi": "128800",
+    "deduction_kind": "standard",
+    "deduction": "16100",
+    "taxable_income": "112700",
+    "income_tax": "19646",
+    "total_tax": "19646",
+    "refundable_credits": "0",
+    "refund": "0",
+    "owed": "4246"
+  },
+  "attach": [
+    "f1040"
+  ],
+  "carryforwards": [],
+  "california": {
+    "form": "Form 540NR",
+    "agi": "68400",
+    "deduction": "5900",
+    "taxable_income": "65267",
+    "total_tax": "4028",
+    "payments": "3600",
+    "refund": "0",
+    "owed": "428"
+  }
+}

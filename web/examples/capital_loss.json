@@ -1,0 +1,119 @@
+{
+  "name": "Losses larger than the yearly limit",
+  "story": "A crypto loss and an older carryover. $3,000 counts this year and the rest moves to 2027.",
+  "check": "Hand: loss $8,600 plus $2,500 carryover. $3,000 is used against the short-term loss first.",
+  "blocked": false,
+  "facts": {
+    "tax_year": 2026,
+    "situations": {
+      "answered": true,
+      "job": true,
+      "sales": true
+    },
+    "residency": {
+      "group": "citizen",
+      "all_year": "yes"
+    },
+    "filing": {
+      "status": "single",
+      "us_home_over_half": "yes",
+      "married_during_year": "no"
+    },
+    "you": {
+      "first_name": "Alex",
+      "last_name": "Sample",
+      "date_of_birth": "1990-06-15",
+      "number_kind": "ssn_work",
+      "claimed_as_dependent": "no"
+    },
+    "screening": {
+      "answered": true,
+      "foreign_account": "no"
+    },
+    "digital_asset_answer": "yes",
+    "carryover": {
+      "had_losses": "yes",
+      "long_term": 2500
+    },
+    "california": {
+      "status": "none",
+      "other_state": "TX"
+    },
+    "payments": {
+      "prior_year_tax": 0
+    },
+    "choices": {
+      "income_complete": true
+    },
+    "w2": [
+      {
+        "owner": "you",
+        "employer": "Example Co",
+        "box1": 52000,
+        "box2": 4600,
+        "box3": 52000,
+        "box4": 3224,
+        "box5": 52000,
+        "box6": 754,
+        "states": [
+          {}
+        ]
+      }
+    ],
+    "sales": [
+      {
+        "description": "Token lot",
+        "kind": "digital",
+        "reporting": "not_reported",
+        "acquired": "2025-12-01",
+        "sold": "2026-02-01",
+        "proceeds": 1200,
+        "basis": 9800,
+        "summary": false
+      }
+    ],
+    "documents": [
+      {
+        "form": "Form W-2",
+        "from": "Example Co",
+        "state": "received"
+      },
+      {
+        "form": "Form 1099-B or 1099-DA",
+        "from": "Example Brokerage",
+        "state": "not_coming"
+      }
+    ]
+  },
+  "issues": [
+    "sales.no_1099da",
+    "sales.wallet_basis"
+  ],
+  "summary": {
+    "total_income": "49000",
+    "agi": "49000",
+    "deduction_kind": "standard",
+    "deduction": "16100",
+    "taxable_income": "32900",
+    "income_tax": "3703",
+    "total_tax": "3703",
+    "refundable_credits": "0",
+    "refund": "897",
+    "owed": "0"
+  },
+  "attach": [
+    "f1040",
+    "f1040sd",
+    "f8949:Box I"
+  ],
+  "carryforwards": [
+    [
+      "Short-term capital loss",
+      "5600"
+    ],
+    [
+      "Long-term capital loss",
+      "2500"
+    ]
+  ]
+}

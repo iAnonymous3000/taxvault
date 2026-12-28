@@ -2,37 +2,10 @@ import js from "@eslint/js";
 import globals from "globals";
 
 export default [
-  {
-    ignores: ["coverage/**", "web/pkg/**", "web/vendor/**"],
-  },
+  { ignores: ["web/pkg/**", "web/vendor/**", "target/**", "playwright-report/**", "test-results/**"] },
   js.configs.recommended,
-  {
-    files: ["web/**/*.js"],
-    languageOptions: {
-      sourceType: "module",
-      globals: {
-        ...globals.browser,
-        ...globals.es2024,
-      },
-    },
-  },
-  {
-    files: ["tests/playwright/**/*.js", "playwright.config.js"],
-    languageOptions: {
-      sourceType: "commonjs",
-      globals: {
-        ...globals.browser,
-        ...globals.node,
-      },
-    },
-  },
-  {
-    files: ["tests/unit/**/*.mjs"],
-    languageOptions: {
-      sourceType: "module",
-      globals: {
-        ...globals.node,
-      },
-    },
-  },
+  { rules: { eqeqeq: "error", "no-var": "error", "prefer-const": "error", "no-eval": "error", "no-implied-eval": "error" } },
+  { files: ["web/**/*.js"], languageOptions: { globals: globals.browser } },
+  { files: ["scripts/**", "tests/unit/**", "*.config.*"], languageOptions: { globals: globals.node } },
+  { files: ["tests/browser/**"], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
 ];

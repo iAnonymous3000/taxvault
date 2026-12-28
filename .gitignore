@@ -19,3 +19,6 @@ test-results/
 *.log
 *.swp
 *.swo
+
+# Python environment for the comparisons in validation/
+/.venv/

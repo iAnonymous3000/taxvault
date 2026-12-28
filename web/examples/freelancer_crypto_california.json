@@ -1,0 +1,221 @@
+{
+  "name": "A job, a side business and digital assets",
+  "story": "Wages, freelance consulting with a home office, reward tokens, one crypto sale and one stock loss, in California all year.",
+  "check": "Federal and California totals match PolicyEngine and Tax-Calculator within table rounding. Schedule SE: $22,100 x 92.35% x 15.3% = $3,123.",
+  "blocked": false,
+  "facts": {
+    "tax_year": 2026,
+    "situations": {
+      "answered": true,
+      "job": true,
+      "business": true,
+      "interest": true,
+      "dividends": true,
+      "sales": true,
+      "digital_income": true
+    },
+    "residency": {
+      "group": "citizen",
+      "all_year": "yes"
+    },
+    "filing": {
+      "status": "single",
+      "us_home_over_half": "yes",
+      "married_during_year": "no"
+    },
+    "you": {
+      "first_name": "Alex",
+      "last_name": "Sample",
+      "date_of_birth": "1990-06-15",
+      "number_kind": "ssn_work",
+      "claimed_as_dependent": "no"
+    },
+    "screening": {
+      "answered": true,
+      "foreign_account": "no"
+    },
+    "digital_asset_answer": "yes",
+    "carryover": {
+      "had_losses": "no"
+    },
+    "california": {
+      "status": "full_year",
+      "renter": "no",
+      "health_coverage_all_year": "yes",
+      "bought_without_tax": "no"
+    },
+    "payments": {
+      "prior_year_tax": 17000,
+      "prior_year_agi": 120000
+    },
+    "choices": {
+      "income_complete": true
+    },
+    "w2": [
+      {
+        "owner": "you",
+        "employer": "Example Co",
+        "box1": 128000,
+        "box2": 19500,
+        "box3": 128000,
+        "box4": 7936,
+        "box5": 128000,
+        "box6": 1856,
+        "states": [
+          {
+            "state": "CA",
+            "wages": 128000,
+            "withheld": 8200
+          }
+        ],
+        "ca_sdi": 1664
+      }
+    ],
+    "interest": [
+      {
+        "payer": "Harbor Bank",
+        "taxable": 640
+      }
+    ],
+    "dividends": [
+      {
+        "payer": "Example Brokerage",
+        "ordinary": 1800,
+        "qualified": 1500,
+        "section_199a": 60,
+        "foreign_tax": 42
+      }
+    ],
+    "sales": [
+      {
+        "description": "0.25 BTC",
+        "kind": "digital",
+        "reporting": "basis_not_reported",
+        "acquired": "2021-02-01",
+        "sold": "2026-05-03",
+        "proceeds": 21000,
+        "basis": 9000,
+        "summary": false
+      },
+      {
+        "description": "100 sh. XYZ Co.",
+        "kind": "security",
+        "reporting": "basis_reported",
+        "acquired": "2026-01-10",
+        "sold": "2026-04-01",
+        "proceeds": 4000,
+        "basis": 5200,
+        "summary": false
+      }
+    ],
+    "collectibles_sold": "no",
+    "digital_income": [
+      {
+        "description": "Reward tokens",
+        "kind": "reward",
+        "amount": 180
+      }
+    ],
+    "businesses": [
+      {
+        "owner": "you",
+        "activity": "Web design",
+        "code": "541510",
+        "materially_participated": "yes",
+        "cash_method": "yes",
+        "made_1099_payments": "no",
+        "has_inventory": "no",
+        "buys_equipment": "no",
+        "receipts": [
+          {
+            "payer": "Client LLC",
+            "form": "1099-NEC",
+            "amount": 24000
+          }
+        ],
+        "office": 900,
+        "supplies": 400,
+        "home_office": {
+          "office_sqft": 120,
+          "home_sqft": 900,
+          "months": 12,
+          "regular_and_exclusive": "yes",
+          "principal_place": "yes"
+        },
+        "other": [],
+        "vehicle": {}
+      }
+    ],
+    "documents": [
+      {
+        "form": "Form W-2",
+        "from": "Example Co",
+        "state": "received"
+      },
+      {
+        "form": "Form 1099-NEC",
+        "from": "Client LLC",
+        "state": "received"
+      },
+      {
+        "form": "Form 1099-INT",
+        "from": "Harbor Bank",
+        "state": "received"
+      },
+      {
+        "form": "Form 1099-DIV",
+        "from": "Example Brokerage",
+        "state": "received"
+      },
+      {
+        "form": "Form 1099-B or 1099-DA",
+        "from": "Example Brokerage",
+        "state": "received"
+      }
+    ]
+  },
+  "issues": [
+    "california.forms",
+    "digital.basis",
+    "payments.safe_harbor",
+    "sales.employer_shares",
+    "sales.wallet_basis",
+    "sales.wash_across"
+  ],
+  "summary": {
+    "total_income": "163520",
+    "agi": "161958",
+    "deduction_kind": "standard",
+    "deduction": "16100",
+    "taxable_income": "141738",
+    "income_tax": "25508",
+    "total_tax": "28589",
+    "refundable_credits": "0",
+    "refund": "0",
+    "owed": "9089"
+  },
+  "attach": [
+    "f1040",
+    "f1040s1",
+    "f1040s2",
+    "f1040s3",
+    "f1040sb",
+    "f1040sc:Web design",
+    "f1040sd",
+    "f8949:Box A",
+    "f8949:Box K",
+    "f1040sse:You",
+    "f8995"
+  ],
+  "carryforwards": [],
+  "california": {
+    "form": "Form 540",
+    "agi": "161958",
+    "deduction": "5900",
+    "taxable_income": "156058",
+    "total_tax": "10673",
+    "payments": "8200",
+    "refund": "0",
+    "owed": "2473"
+  }
+}

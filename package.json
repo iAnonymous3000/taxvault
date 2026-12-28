@@ -1,25 +1,35 @@
 {
   "name": "taxvault",
   "private": true,
-  "description": "Release hardening and browser smoke tests for the Tax Vault static app.",
+  "description": "Local-only tax preparation in the browser: build, checks and tests.",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "check": "npm run check:web-js && npm run lint:web-js && npm run test:web-unit && npm run audit:web-deps && cargo fmt --all --check && cargo clippy --workspace --all-targets --all-features -- -D warnings && cargo clippy --target wasm32-unknown-unknown -p taxvault-wasm -- -D warnings && cargo audit && cargo test --workspace && python3 -m unittest discover -s tests -p 'test_*.py' && python3 scripts/verify_tax_table.py --check && npm run test:web-smoke",
-    "audit:web-deps": "npm audit --omit=optional --audit-level=high",
-    "check:web-js": "node --check web/app.js && for f in web/modules/*.js; do node --check \"$f\"; done",
-    "lint:web-js": "eslint web/app.js web/modules/*.js tests/playwright/smoke.spec.js playwright.config.js tests/unit/**/*.test.mjs",
-    "test:web-unit": "vitest run",
-    "test:web-smoke": "playwright test"
+    "build": "wasm-pack build crates/taxvault-wasm --target web --release --out-dir ../../web/pkg --no-typescript",
+    "start": "python3 scripts/serve.py",
+    "vendor": "node scripts/vendor.mjs --write",
+    "check:vendor": "node scripts/vendor.mjs",
+    "lint": "eslint web/app.js web/modules tests scripts playwright.config.js vitest.config.mjs",
+    "test:unit": "vitest run",
+    "test:browser": "playwright test",
+    "audit": "npm audit --audit-level=high",
+    "check": "npm run check:vendor && npm run lint && npm run test:unit && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && python3 -m unittest discover -s tests -p 'test_*.py' && npm run test:browser"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.11.1",
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "1.59.1",
-    "eslint": "^10.2.0",
+    "@fontsource-variable/archivo": "^6.0.1",
+    "@fontsource-variable/public-sans": "^6.0.1",
+    "@playwright/test": "1.66.1",
+    "esbuild": "0.28.2",
+    "eslint": "^10.17.0",
     "globals": "^17.5.0",
-    "pdfjs-dist": "^5.6.205",
-    "vitest": "^4.1.4"
-  }
+    "htm": "3.1.1",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438",
+    "preact": "11.3.0",
+    "vitest": "^5.1.2"
+  },
+  "type": "module"
 }

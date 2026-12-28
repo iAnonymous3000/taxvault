@@ -1,0 +1,119 @@
+{
+  "name": "Changed from F-1 to H-1B in spring",
+  "story": "Residency starts part way through the year. That is a dual-status return, which TaxVault stops.",
+  "check": "Publication 519, chapter 6.",
+  "blocked": true,
+  "facts": {
+    "tax_year": 2026,
+    "situations": {
+      "answered": true
+    },
+    "residency": {
+      "group": "visa",
+      "exempt_group": "student",
+      "exempt_years_before": 3,
+      "exempt_all_year": "no",
+      "days_current": 360,
+      "days_prior1": 350,
+      "days_prior2": 340,
+      "prior1_exempt": "all",
+      "prior2_exempt": "all",
+      "resident_last_year": "no",
+      "citizenship": "Brazil",
+      "tax_residence": "Brazil",
+      "visa_type": "F-1",
+      "india_article_21": "yes",
+      "work_authorized": "yes",
+      "took_green_card_steps": "no",
+      "public_benefit_eligible": "no",
+      "nonexempt_days": 230,
+      "first_day": "2026-01-01",
+      "moved_away": "no"
+    },
+    "filing": {
+      "status": "single",
+      "us_home_over_half": "yes",
+      "spouse_itemizes": "no",
+      "lived_apart_all_year": "no",
+      "lived_apart_last_six_months": "no",
+      "community_split": "yes",
+      "paid_over_half_of_home": "yes",
+      "married_during_year": "no"
+    },
+    "you": {
+      "first_name": "Alex",
+      "last_name": "Sample",
+      "date_of_birth": "1990-06-15",
+      "number_kind": "ssn_work",
+      "claimed_as_dependent": "no"
+    },
+    "screening": {
+      "answered": true,
+      "foreign_account": "no"
+    },
+    "digital_asset_answer": "no",
+    "carryover": {
+      "had_losses": "no"
+    },
+    "california": {
+      "status": "none",
+      "other_state": "NV"
+    },
+    "payments": {
+      "prior_year_tax": 0
+    },
+    "choices": {
+      "income_complete": true
+    },
+    "w2": [
+      {
+        "owner": "you",
+        "employer": "Example Co",
+        "box1": 120000,
+        "box2": 18000,
+        "box3": 120000,
+        "box4": 7440.0,
+        "box5": 120000,
+        "box6": 1740.0,
+        "states": [
+          {
+            "state": "CA",
+            "wages": 120000,
+            "withheld": 7000
+          }
+        ]
+      }
+    ],
+    "nonresident": {
+      "us_tax_home": "yes",
+      "ever_applied_green_card": "no",
+      "ever_citizen": "no",
+      "ever_green_card": "no",
+      "changed_status": "no",
+      "filed_before": "yes",
+      "last_return": "2025 Form 1040-NR",
+      "trips": [
+        {
+          "entered": "2026-01-06",
+          "left": ""
+        }
+      ],
+      "school": "Example University, 1 College Way, Columbus OH, 614-555-0100",
+      "school_contact": "Pat Adviser, same address",
+      "passport_country": "Brazil",
+      "entry_date": "2026-01-06",
+      "visa_history": [
+        "",
+        "",
+        "",
+        "F-1",
+        "F-1",
+        "F-1"
+      ],
+      "dividend_rate": 25
+    }
+  },
+  "issues": [
+    "residency.dual"
+  ]
+}
