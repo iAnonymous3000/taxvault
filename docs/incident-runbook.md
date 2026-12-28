@@ -1,40 +1,35 @@
-# Incident Runbook
+# If something is wrong with a published build
 
-Use this runbook if a released build is found to have a tax logic, rule-pack, or scope-control issue.
+Use this when a build that other people can reach may give a wrong tax result, misses a situation it should stop on, or exposes data.
 
-## Immediate Actions
+## First hour
 
-1. Stop promoting the current build.
-2. If possible, disable public access to the affected build.
-3. Preserve the exact deployed commit, rule pack, and tax table files.
-4. Open an incident record with date, reporter, impact, and suspected scope.
+1. Take the page down. In the repository settings, under Pages, unpublish the site. A wrong tax result is worse than no page.
+2. Write down who reported it, when, the commit that was live, and what a user would have seen.
+3. If data could have left the browser, treat it as a security incident and follow [SECURITY.md](../SECURITY.md).
 
-## Triage
+## Find out who is affected
 
-- Determine whether the issue is:
-  - incorrect tax computation
-  - unsupported case that was not blocked
-  - rule-pack provenance or review failure
-  - privacy or data-handling issue
-- Identify the earliest affected release.
-- Identify whether the issue affects all users or a narrow slice.
+- Which result is wrong, by how much, and in which direction.
+- The first commit with the problem. `git bisect` with a failing test is the quickest way.
+- Whether it changes filed returns. TaxVault keeps no record of its users, so you cannot contact them. A notice on the page and in the repository is the only way to reach them.
 
-## Containment
+## Fix it
 
-- If the issue affects correctness, keep the app locked until a fixed build is ready.
-- If the issue is limited to one rule pack or one release artifact, replace or roll back that artifact.
-- Do not mark a replacement build `human_verified` until the review metadata is updated.
+1. Add a test that fails because of the problem.
+2. Fix it, then run `npm run check` and the comparisons in `validation/`.
+3. Look for the same mistake elsewhere. A misread line number is rarely alone.
+4. Go through the [release checklist](release-checklist.md) again. The earlier approval no longer counts.
 
-## Recovery
+## Tell people
 
-1. Apply the fix.
-2. Re-run the full verification flow.
-3. Re-run Playwright browser smoke tests.
-4. Re-complete `docs/release-checklist.md`.
-5. Record the new deployed commit and approver.
+Publish a short notice that says which returns were affected, how to recognize them, and what to do. For a filed return that is usually Form 1040-X. Keep the notice up for at least three years, the usual time to correct a return.
 
-## Post-Incident Review
+## Afterwards
 
-- Document root cause.
-- Document why existing tests or process gates missed it.
-- Add a regression test, release gate, or documentation change before the next release.
+Write down why the tests and the review missed it, and change the process, not only the code.
+
+## Who answers
+
+- Owner of the published page: not named yet
+- Backup: not named yet

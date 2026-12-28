@@ -1,243 +1,99 @@
-# Tax Vault
+# TaxVault
 
-Tax Vault is an offline-first Rust workspace for narrow-scope 2025 federal tax estimates.
+Prepare a 2026 U.S. federal tax return on your own computer. TaxVault asks questions, works out the return on the official IRS forms, shows where every number came from, and fills the PDF you file. Nothing you type leaves your device.
 
-It is intentionally limited. The current product supports a small set of return types and income documents, runs entirely in the browser, and is designed for estimate workflows only.
+It is free, open source, and has no accounts, servers, analytics or network requests.
 
-## Project Status
+## Read this first
 
-Tax Vault is open for review and collaboration as an estimate-only project.
+- **No tax professional has reviewed the 2026 rules.** Automated tests, two independent tax models and nine returns worked line by line from the IRS instructions agree with the results, as described in [docs/validation.md](docs/validation.md). That is not the same as a review. You sign the return, so check it.
+- **Some IRS forms are still drafts.** On December 28, 2026, 25 of the 30 forms in this build were final. Schedule A, Schedule A (Form 1040-NR), Schedule 3-A, Form 8949 and Form 8995 were not. A return that uses one of them comes out as a review copy until the final form is added.
+- **TaxVault does not send anything to the IRS.** You file the finished return yourself, online or by mail.
+- **This version is not on a website yet.** [The release checklist](docs/release-checklist.md) needs named reviewers first, and the publish workflow stops without them. If you find a TaxVault page online titled "TaxVault Estimate", it is the old 2025 version and does not use this code.
 
-The repository currently supports local/private estimate runs because the checked-in 2025 tax table is `machine_checked`.
+## Run it
 
-It is not approved for a public estimate release yet. The public-release gate remains locked until a named reviewer records `human_verified` metadata for the embedded 2025 tax table and the release checklist is completed.
-
-Current recommendation: `NO-GO` for public release.
-
-Known release blockers:
-
-- `tax-table/federal_2025_table.csv` is still `machine_checked`, not `human_verified`
-- `docs/release-checklist.md` still needs named approvers, sign-off dates, and the deployed commit SHA
-- The stronger public-release verification command must pass: `python3 scripts/verify_tax_table.py --report --check --require-public-release-ready`
-
-Current engineering validation status:
-
-- `cargo fmt --all --check` passes
-- `cargo clippy --workspace --all-targets --all-features -- -D warnings` passes
-- `cargo clippy --target wasm32-unknown-unknown -p taxvault-wasm -- -D warnings` passes
-- `cargo test --workspace` passes
-- `python3 -m unittest discover -s tests -p 'test_*.py'` passes
-- `python3 scripts/verify_tax_table.py --report --check` passes
-- `npm run check:web-js` passes
-- `npm run test:web-smoke` passes
-- `PLAYWRIGHT_ALL_BROWSERS=1 npm run test:web-smoke` passes locally
-
-## Important Warning
-
-Tax Vault is **not** a filing product.
-
-Do not use it to file a return, sign a tax document, or decide how much to pay the IRS. Missing income, deductions, credits, or unsupported forms can make the estimate wrong.
-
-## What The App Supports
-
-- Filing statuses: `Single`, `Married Filing Jointly`, `Head of Household` for resident qualifying-person cases TaxVault can screen from current inputs
-- Income: `W-2`, `SSA-1099`, `1099-INT`, `1099-DIV`
-- Standard deduction, including age 65+ and blindness adjustments
-- Student loan interest paid, subject to the 2025 cap and MAGI phaseout rules, after the filer confirms it was for a qualified loan they were legally obligated to pay
-- Estimated tax payments entered by the user (Form 1040 line 26)
-- Child Tax Credit and Credit for Other Dependents for entered dependents
-- Guided manual entry helpers for supported paper forms
-- Multiple local PDF/image reference uploads per supported form card for on-screen review
-- Draft Form 1040 preview with browser print/save-PDF export for local review
-- Anonymized support snapshot export for bug reports without names, dates of birth, SSNs, EINs, or issuer names
-- Browser-only execution for the web app
-
-## What The App Does Not Support
-
-- EIC
-- Itemized deductions
-- Pensions and annuities
-- IRA distributions
-- Traditional IRA deductions
-- HSA deductions
-- Schedule C
-- Capital gains schedules
-- ACA credits
-- Most federal forms and schedules outside the supported slice
-- Head of Household cases that depend on a parent or an `other` relationship rather than a resident qualifying person TaxVault can screen
-- Returns where someone else can claim the filer or spouse as a dependent
-- OCR or importing fields from uploaded PDFs/images
-- Filing-ready review
-- Official IRS form PDFs ready for filing
-
-## Privacy Model
-
-The web app is designed to run entirely in the browser. Tax data entered into the UI is processed locally by the compiled WASM engine.
-
-Local PDF/image references are previewed in-memory inside the current browser session so you can compare several documents on screen without sending them to a server.
-
-There is currently no OCR/import flow for local PDFs or images and no cloud document-processing dependency in the repo.
-
-## Repository Layout
-
-- `crates/taxvault-core`: shared domain types and structural validation
-- `crates/taxvault-engine`: policy checks and tax computation logic
-- `crates/taxvault-forms`: Form 1040 line mapping
-- `crates/taxvault-loader`: JSON, TOML, and CSV parsing plus rule-pack assembly
-- `crates/taxvault-wasm`: browser-facing WASM wrapper
-- `rules/`: tax rule packs
-- `tax-table/`: published tax table data
-- `tests/golden_vectors/`: end-to-end scenario fixtures
-- `web/`: static browser UI
-
-## Community Docs
-
-- Contribution guide: `CONTRIBUTING.md`
-- Security policy: `SECURITY.md`
-- Code of conduct: `CODE_OF_CONDUCT.md`
-
-## Prerequisites
-
-- Rust `1.94.1` or newer
-- Python `3` or newer
-- Node.js `22` or newer plus npm (`24` is what CI uses)
-- `wasm-pack 0.14+` for rebuilding the browser bundle
-- A local static file server such as `python3 -m http.server`
-
-## Local Development
-
-For engine and rule-pack work, you can run the core Rust/Python verification flow from the workspace root:
-
-```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo clippy --target wasm32-unknown-unknown -p taxvault-wasm -- -D warnings
-cargo test --workspace
-python3 -m unittest discover -s tests -p 'test_*.py'
-python3 scripts/verify_tax_table.py --report --check
-```
-
-For browser verification, install the Node dependencies and run:
+You need [Rust](https://rustup.rs), [wasm-pack](https://github.com/rustwasm/wasm-pack), Node.js 22 or newer, and Python 3.
 
 ```sh
 npm ci
-npm run check:web-js
-(cd crates/taxvault-wasm && wasm-pack build --target web --out-dir ../../web/pkg --release)
-npx playwright install chromium
-npm run test:web-smoke
+npm run build
+npm start
 ```
 
-`npm ci` installs the Playwright test runner used for browser smoke coverage. `npx playwright install chromium` only needs to be repeated when the Playwright version changes or your local browser cache is cleared.
+Then open the address it prints, `http://127.0.0.1:4173`. The local server answers only to your own computer. After the first build, `npm start` is all you need, and it works without an internet connection. If Safari shows an empty page at first, reload it once ([a WebKit bug](https://bugs.webkit.org/show_bug.cgi?id=327297)).
 
-If you want the local browser smoke suite to match CI's cross-browser coverage, install the extra browsers and opt in explicitly:
+## From papers to a filed return
+
+1. **Which return you file.** Citizens and residents file Form 1040. Nonresidents file Form 1040-NR. TaxVault applies the green card and substantial presence tests, including the student and teacher rules, and explains the answer.
+2. **What happened in 2026.** You mark what applies. TaxVault opens only the pages you need, lists the papers to expect, and stops early if you have something it cannot prepare.
+3. **Enter the papers.** Each page looks like the form it copies, with the same box numbers. You can open your own PDF or photo beside it and click a number to fill the box. Sales can be imported from a CSV file.
+4. **See the result build up.** The return stays in view, and any line opens to show how it was worked out and which lines fed it.
+5. **Review.** Settle what is open, check the points that need your judgment, and compare every entry with its paper.
+6. **File.** TaxVault fills the official PDFs, then explains how to file online or by mail, how to pay, and what to do for your state.
+
+A finished packet needs all of this: covered situations only, every question answered, every point checked, every entry compared, final IRS forms, your numbers, and your own confirmation. Anything less is marked "Review copy, do not file" on each page.
+
+A question without an answer is never read as a "no", and the main boxes of each paper cannot be left empty. A box to tick counts as not marked until you tick it, and a box that is often empty on the real paper, such as box 2a of Form 1099-DIV, counts as empty. The last step puts every entry next to its paper, so that a missed box shows up.
+
+## What it covers
+
+| Area | Covered |
+| --- | --- |
+| Returns | Form 1040 for every filing status, including the choice to treat a nonresident spouse as a resident. Form 1040-NR with Schedules A, NEC and OI and Form 8843 |
+| Income | Wages, interest, dividends, sales of investments and digital assets, digital asset rewards, self-employment, unemployment, state refunds, Social Security, pensions and IRAs, gambling, prizes and other income |
+| Deductions | Standard or itemized, whichever is better. Tips, overtime, car loan interest and the senior deduction (Schedule 1-A). Student loans, IRA, HSA, educator costs, self-employed health insurance, SEP, business income deduction, mileage and simplified home office |
+| Credits | Child tax credit, other dependents, child care, education, saver's credit, earned income credit, premium tax credit, foreign tax credit up to $300 ($600 on a joint return), and the 2026 public benefit rules on Schedule 3-A |
+| Other taxes | Self-employment tax, Additional Medicare Tax, net investment income tax, alternative minimum tax, early withdrawal and HSA penalties, repayment of premium credits |
+| California | A worksheet for full-year, part-year and nonresident returns, with the 2026 rates and tables. The state's main forms for 2026 were not final on December 28, 2026 |
+| Other states | No calculation. You get the federal numbers most state returns ask for |
+
+## What it does not cover
+
+TaxVault says so and stops when one of these comes up. The app has the full list under About.
+
+- Rental property, partnerships, S corporations, trusts, farms and home sales
+- Goods for sale, depreciation, and equipment over $2,500
+- After-tax IRA money and Roth conversions (Form 8606), stock options, foreign earned income and foreign funds
+- The business income deduction above $201,750 of taxable income ($403,500 on a joint return)
+- Dual-status years, treaty claims for investment gains, a child two people both want to claim, and community income that has to be split with a spouse or former spouse
+
+It leaves out some things that are allowed, so a person can pay more than the law asks. Examples are actual home office and car costs, bond premium, the deductions for tips and overtime on Forms 1099, and the credit for elderly or disabled people. The app lists these under About too.
+
+[docs/empty-boxes.md](docs/empty-boxes.md) names every box on the 30 IRS forms that TaxVault never fills, and what reveals that something belongs there.
+
+## Privacy
+
+- Everything runs in the browser tab, in JavaScript and WebAssembly. The page's security policy blocks every connection except loading its own files.
+- Your answers stay in the tab until you close it. Browsers keep that copy in their own files on your disk and can bring it back if you reopen a closed tab, so press Clear when you are done on a shared computer. To keep your answers, save a file. It is encrypted with AES-256-GCM under a key derived from your passphrase (PBKDF2-SHA256, 600,000 rounds).
+- Taxpayer numbers, your address and bank details are typed on the last page only. They are never saved, not even in the encrypted file, and never reach the calculation engine.
+- The finished PDF does contain those numbers. Keep it somewhere safe.
+
+To report a security or tax-correctness problem, see [SECURITY.md](SECURITY.md).
+
+## How it is built
+
+| Folder | What is in it |
+| --- | --- |
+| `crates/taxvault-core` | The facts a person enters, money and dates |
+| `crates/taxvault-engine` | The calculations. Each IRS form is a list of lines with a value, an explanation and its sources |
+| `crates/taxvault-wasm` | The small bridge to the browser: one call in, one answer out |
+| `rules/`, `tax-table/` | Every rate, limit and table, each with its official source |
+| `web/` | The app. Plain JavaScript modules, no build step, and the official IRS PDFs |
+| `scripts/` | Local server, form and table updates, vendored libraries, release gate |
+| `validation/` | Comparisons with two independent open-source tax models, a second list of every figure, nine returns worked line by line outside the program, and ordinary situations that TaxVault once got wrong |
+| `tests/` | Unit, filled-PDF and browser tests |
+
+Check everything with one command, then see [CONTRIBUTING.md](CONTRIBUTING.md):
 
 ```sh
-npx playwright install firefox webkit
-PLAYWRIGHT_ALL_BROWSERS=1 npm run test:web-smoke
+npm run check
 ```
 
-If you want local verification to mirror CI more closely, also install `cargo-audit` and run:
+[docs/yearly-update.md](docs/yearly-update.md) explains how to bring in the final 2026 forms and how to move to a new tax year.
 
-```sh
-cargo install cargo-audit --locked
-cargo audit
-```
+## License
 
-## Rebuild The Web Bundle
+[MPL-2.0](LICENSE). IRS forms are works of the U.S. government. Libraries and fonts in `web/vendor` keep their own licenses, listed in `web/vendor/licenses`.
 
-The generated browser package in `web/pkg` is ignored by git. Rebuild it before local browser testing or before deploying the static web app:
-
-```sh
-cd crates/taxvault-wasm
-wasm-pack build --target web --out-dir ../../web/pkg --release
-```
-
-## Run The Web App Locally
-
-After rebuilding `web/pkg`, serve the `web/` directory with any static file server:
-
-```sh
-cd web
-python3 -m http.server 8000
-```
-
-Then open [http://localhost:8000](http://localhost:8000).
-
-## Run Browser Smoke Tests
-
-Tax Vault includes Playwright smoke tests for the browser flow in `tests/playwright/smoke.spec.js`.
-
-They currently cover:
-
-- the disclaimer gate and supported W-2 readiness when the tax table is machine-checked
-- pre-compute unsupported-case blocking for Additional Medicare Tax
-- Head of Household scope blocking before income entry alongside machine-check trust warnings
-- legacy draft restore with SSN and EIN redaction
-- support snapshot export redaction for shareable debugging artifacts
-- printable draft Form 1040 preview rendering
-
-To run them locally:
-
-```sh
-npm ci
-npx playwright install chromium
-cd crates/taxvault-wasm
-wasm-pack build --target web --out-dir ../../web/pkg --release
-cd ../..
-npm run test:web-smoke
-```
-
-The Playwright runner starts a local static server automatically and exercises the built `web/` bundle in Chromium by default. CI also runs the same suite in Firefox and WebKit.
-
-## Critical Software Controls
-
-Tax Vault is still an estimate-only product, not filing-grade software.
-
-The checked-in 2025 tax table is currently marked `machine_checked` in `tax-table/federal_2025_table.csv`. That enables local/private estimate calculations, but a named reviewer still needs to record `human_verified` metadata before any public estimate release should be considered.
-
-Before any public estimate release, the stronger repository gate must pass:
-
-```sh
-python3 scripts/verify_tax_table.py --report --check --require-public-release-ready
-```
-
-Use these docs before any public release:
-
-- `docs/production-readiness.md`
-- `docs/rule-pack-verification.md`
-- `docs/tax-table-review-2025.md`
-- `docs/release-checklist.md`
-- `docs/incident-runbook.md`
-
-## Deploy To GitHub Pages
-
-This repo includes a GitHub Pages workflow at `.github/workflows/pages.yml`.
-
-To use it:
-
-1. Open `Settings` -> `Pages`
-2. Set `Source` to `GitHub Actions`
-3. Push to `main`
-4. Wait for the `Deploy Pages` workflow to finish
-
-The deploy workflow now runs after the `CI` workflow succeeds on `main`, so the published Pages artifact tracks the exact commit that passed automated checks.
-
-The Pages build also enforces `python3 scripts/verify_tax_table.py --report --check --require-public-release-ready`, so it will refuse to publish while the embedded tax table remains `machine_checked`.
-
-The site will usually be published at:
-
-`https://<owner>.github.io/<repository>/`
-
-For this repository in its current location, that is:
-
-`https://ianonymous3000.github.io/taxvault/`
-
-## Test Data
-
-Golden vectors live in `tests/golden_vectors/` and cover the currently supported return slice, including Social Security benefit taxability edge cases.
-
-## Open Source Notes
-
-The repository metadata and contributor guidance are in place for public collaboration.
-
-The code in this repository is licensed under the Mozilla Public License 2.0. See `LICENSE`.
+TaxVault is an independent project. It is not connected to the IRS, the California Franchise Tax Board or any tax company, and it is not tax advice.

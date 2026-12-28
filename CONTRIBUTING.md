@@ -1,60 +1,53 @@
-# Contributing to Tax Vault
+# Contributing to TaxVault
 
-Thanks for taking an interest in Tax Vault.
+Thank you for helping. People sign returns that come out of this program, so correctness comes before features.
 
-This project is intentionally narrow: it is an estimate-only 2025 federal tax tool, not a filing product. Please keep that boundary in mind when proposing changes.
+## Ground rules
 
-## Before You Start
+- **Official sources only.** Every rate, limit, line number and rule needs an IRS or Franchise Tax Board document for tax year 2026. Put it in the `source` of the rule. News sites, blogs and other tax software are good for finding a question, not for answering it.
+- **Never assume.** If an answer is missing, the engine raises a finding. It does not fill in a zero, a "no" or last year's figure.
+- **Stop when it is not covered.** A situation TaxVault cannot prepare gets an `unsupported` finding that says what to do instead. Do not approximate it.
+- **Nothing leaves the browser.** No network requests, analytics, fonts or scripts from other hosts. Taxpayer numbers, addresses and bank details stay out of the engine, the saved file and the browser's storage.
+- **People sign reviews.** Do not mark a table `human_verified` or fill in `docs/release-signoff.toml` unless you did that review yourself.
+- **No real tax data.** Use made-up people in tests, issues and screenshots. The Social Security Administration never issues numbers that start with 000.
 
-- Read `README.md` for scope, supported cases, and local setup.
-- Read `SECURITY.md` before reporting any privacy, data-handling, or safety-sensitive issue.
-- Open an issue or start a discussion before large changes, especially if they broaden product scope.
-- Contributions are expected to be compatible with the repository's MPL-2.0 license.
+## Setup
 
-## Development Workflow
-
-From the repository root, run:
-
-```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo test --workspace
-python3 -m unittest discover -s tests -p 'test_*.py'
-python3 scripts/verify_tax_table.py --report --check
-```
-
-If you touch the web bundle, also rebuild:
+You need Rust, `wasm-pack`, Node.js 22 or newer and Python 3.
 
 ```sh
-cd crates/taxvault-wasm
-wasm-pack build --target web --out-dir ../../web/pkg --release
+npm ci
+npm run build
+npx playwright install chromium
+npm start
 ```
 
-If you run browser smoke tests on macOS, enable Safari automation first:
+## Check your change
 
 ```sh
-sudo safaridriver --enable
-python3 tests/web_smoke.py
+npm run check
 ```
 
-Safari's `Allow remote automation` setting must also be enabled.
+It checks the vendored libraries, lints, runs the unit tests, fills the IRS forms and reads the values back, runs the Rust checks, and goes through the app in a desktop and a phone browser. `ALL_BROWSERS=1 npm run test:browser` adds Firefox and Safari's engine.
 
-## Scope Expectations
+If you change how tax is calculated, also run the comparisons in [docs/validation.md](docs/validation.md).
 
-- Keep the app estimate-only unless the maintainer explicitly broadens the mission.
-- Do not weaken or remove disclaimer, support-review, or trust-gating behavior without a matching design decision.
-- For tax logic or rule-pack changes, add or update regression coverage and refresh any affected documentation.
-- For user-facing behavior changes, prefer small, reviewable pull requests with a clear explanation of the impact.
+## Where things go
 
-## Pull Requests
+- A new input: add the field to `crates/taxvault-core/src/facts.rs` and to a screen in `web/modules/sections.js`. A test fails if one is missing.
+- A new question that decides something: raise a finding while it is unanswered, and show the question whenever the finding can appear. `tests/unit/blanks.test.mjs` and `tests/unit/reach.test.mjs` fail otherwise.
+- Every answer has to be reachable from an empty page. `tests/unit/journey.test.mjs` types each test return in that way, and `tests/browser/screens.spec.js` does it again in the app itself.
+- Never ask for something that is not used. `tests/unit/matters.test.mjs` fails if an answer changes nothing.
+- A new form line: add it to the form in the engine with the printed line number, a plain explanation, and the lines it comes from. Then map its box in `scripts/update_forms.py`.
+- A new figure: put it in `rules/`, with its source and status. Have someone who has not seen it type it into `validation/figures.json` from the same document. A test compares the two.
+- A mistake someone found: add the return to `validation/situations.json` with the right result, worked out from the official documents and not with TaxVault.
+- A new stop: name it in `web/modules/limits.js`, which fills the About page. `tests/unit/limits.test.mjs` compares the two.
+- A box that stays empty: write in `docs/empty-boxes.md` what belongs there and which question reveals it. `tests/unit/boxes.test.mjs` fails otherwise, and it checks that each stop named there really stops the return.
 
-- Keep changes focused.
-- Include tests when behavior changes.
-- Update docs when scope, setup, safety controls, or workflows change.
-- Call out any assumptions, edge cases, or remaining follow-up work in the pull request description.
+## Writing
 
-## Style
+Write for someone who is worried about their taxes. Short sentences, plain words, no jargon without an explanation. Say what to do next.
 
-- Follow existing Rust, Python, and web code conventions in the repository.
-- Prefer explicit, readable code over clever shortcuts.
-- Preserve privacy-oriented and safety-oriented guardrails unless the change is intentionally revisiting them.
+## Pull requests
+
+Keep them small. Say what changed, which official document it follows, and what you tested. By contributing you agree to license your work under the MPL-2.0.

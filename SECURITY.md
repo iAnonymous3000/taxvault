@@ -1,39 +1,35 @@
-# Security Policy
+# Security policy
 
-Tax Vault handles tax-estimate workflows and should be treated as safety-sensitive software even though it is not a filing product.
+TaxVault handles tax data, so a privacy leak and a wrong result are both treated as security problems.
 
-## Supported Branch
+## Report privately
 
-Until versioned releases exist, security fixes are tracked on `main`.
+Use GitHub's private vulnerability reporting for this repository. If it is not available, contact the maintainer through GitHub before sharing details in public.
 
-## What To Report Privately
+Please report these privately:
 
-Please report these issues privately:
+- any way for tax data to leave the browser, stay behind in it, or be read by another page
+- weaknesses in the encrypted file
+- a wrong tax result, or a situation that should stop the return and does not
+- a way to get a finished packet without the review steps
+- problems in a dependency, the build or the publish workflow
 
-- privacy or data-exposure bugs
-- bypasses of support-review or estimate-locking controls
-- incorrect tax computations that could materially mislead users
-- trust-state, rule-pack, or verification regressions
-- dependency or build-chain issues that affect released artifacts
+Include the commit, the steps to reproduce it, and what it affects. Use made-up data. Never send a real return, taxpayer number or document. The app can make a problem report with codes and counts only, under About.
 
-Do not open a public issue for any report that could put users at risk.
+## What TaxVault protects against
 
-## How To Report
+- **Network leaks.** The page's Content Security Policy allows connections to its own files only. Browser tests fail if any request goes elsewhere.
+- **Other pages and people on your network.** The local server listens on 127.0.0.1, refuses other host names, and forbids framing.
+- **Data left behind.** Answers are kept in the tab's session storage, which the browser holds in its own files until the tab is closed, and may restore if the tab is reopened. The Clear button removes them. Taxpayer numbers, addresses and bank details are held in memory only.
+- **A lost or stolen file.** Saved files use AES-256-GCM with a key derived from your passphrase (PBKDF2-SHA256, 600,000 rounds). The strength of the passphrase is what protects the file. There is no recovery.
+- **Tampered libraries.** Third-party code is copied into the repository from locked versions and checked against checksums in continuous integration.
 
-Use GitHub's private vulnerability reporting for this repository if it is enabled.
+## What it cannot protect against
 
-If private vulnerability reporting is unavailable, contact the maintainer privately through GitHub before sharing details publicly.
+- malware, browser extensions or other people with access to your computer
+- the finished PDF, which contains your taxpayer numbers and is not encrypted
+- a copy of TaxVault that someone else changed or hosts
 
-Include:
+## Supported versions
 
-- a short description of the issue
-- affected commit, branch, or deployed build if known
-- reproduction steps or a minimal test case
-- impact assessment
-- any suggested mitigation if you have one
-
-## Response Expectations
-
-The maintainer will try to acknowledge reports promptly, confirm whether the issue is reproducible, and coordinate a fix before public disclosure when practical.
-
-Because this project is estimate-only and still maturing, reports about correctness and scope-control failures may be handled with the same priority as conventional security issues.
+Only the newest commit on `main` gets fixes. Tax rules change during the season, so use the newest version before you file.

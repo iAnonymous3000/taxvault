@@ -1,0 +1,26 @@
+# Who reviewed this release. scripts/release_gate.py reads it before anything is published.
+# Only the person who did the review fills in their part. A script or an assistant never does.
+
+# A credentialed tax professional (CPA, enrolled agent or tax attorney) who went through the
+# rules, the forms and the limits for this tax year.
+[tax_review]
+reviewer = ""
+qualification = ""
+scope = ""      # what was checked, and what was not
+commit = ""     # the exact version that was checked
+date = ""       # YYYY-MM-DD
+
+# Someone who checked that no tax data leaves the browser or stays behind in it.
+[privacy_review]
+reviewer = ""
+qualification = ""
+scope = ""
+commit = ""
+date = ""
+
+# The person who decides to publish, and the exact commit they approved. If anything but these
+# records changes after a review or the approval, the gate closes again.
+[approval]
+approver = ""
+commit = ""
+date = ""

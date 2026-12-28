@@ -1,87 +1,61 @@
-name: Deploy Pages
+# Publishing TaxVault for other people is a decision, not a side effect of a push. It starts
+# by hand, and the release gate has to pass first. See docs/release-checklist.md.
+name: Publish to GitHub Pages
 
 on:
-  workflow_run:
-    workflows:
-      - CI
-    types:
-      - completed
-    branches:
-      - main
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
-    if: |
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: read
     steps:
-      - name: Checkout dispatched ref
-        uses: actions/checkout@v6
-        if: github.event_name == 'workflow_dispatch'
-
-      - name: Checkout CI commit
-        uses: actions/checkout@v6
-        if: github.event_name == 'workflow_run'
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
+          persist-credentials: false
+          # The gate compares this commit with the approved one.
+          fetch-depth: 0
+      - name: Release gate
+        run: python3 scripts/release_gate.py
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version: 24
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
-
-      - name: Cache Rust artifacts
-        uses: Swatinem/rust-cache@v2
-
-      - name: Confirm public release tax-table gate
-        run: python3 scripts/verify_tax_table.py --report --check --require-public-release-ready
-
-      - name: Install wasm-pack
-        run: cargo install --locked wasm-pack
-
-      - name: Build web pkg
-        working-directory: crates/taxvault-wasm
-        run: wasm-pack build --target web --out-dir ../../web/pkg --release
-
-      - name: Check web app JavaScript syntax
-        run: npm run check:web-js
-
-      - name: Disable Jekyll
+      - run: npm ci
+      - run: npm run check:vendor
+      - name: Build and test
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          cargo test --workspace --locked
+          cargo install wasm-pack --locked
+          npm run build
+          npm run test:unit
+          npx playwright install --with-deps chromium firefox webkit
+          CI=1 npm run test:browser
+      - name: Serve files as they are
         run: touch web/.nojekyll
-
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: web
 
   deploy:
+    needs: build
+    runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
-
+    permissions:
+      pages: write
+      id-token: write
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

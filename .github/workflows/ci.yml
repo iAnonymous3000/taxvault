@@ -4,116 +4,67 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
-  rust-checks:
+  engine:
+    name: Engine
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          node-version: 24
-          cache: npm
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy, llvm-tools-preview
-          targets: wasm32-unknown-unknown
-
-      - name: Cache Rust artifacts
-        uses: Swatinem/rust-cache@v2
-
-      - name: Install web dependencies
-        run: npm ci
-
-      - name: Check formatting
-        run: cargo fmt --all --check
-
-      - name: Run Clippy
-        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
-
-      - name: Run Clippy (WASM target)
-        run: cargo clippy --target wasm32-unknown-unknown -p taxvault-wasm -- -D warnings
-
-      - name: Install cargo-audit
-        uses: taiki-e/install-action@cargo-audit
-
-      - name: Run cargo audit
-        run: cargo audit
-
-      - name: Run tests
-        run: cargo test --workspace
-
-      - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@cargo-llvm-cov
-
-      - name: Generate Rust coverage report
+          persist-credentials: false
+      - name: Install Rust
         run: |
-          mkdir -p coverage
-          cargo llvm-cov --workspace --lcov --output-path coverage/rust.lcov
-
-      - name: Upload Rust coverage artifact
-        uses: actions/upload-artifact@v6
-        with:
-          name: rust-coverage-lcov
-          path: coverage/rust.lcov
-
-      - name: Run verification script unit tests
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy --target wasm32-unknown-unknown
+          rustup default stable
+      - name: Formatting
+        run: cargo fmt --all --check
+      - name: Lints
+        run: |
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo clippy --target wasm32-unknown-unknown -p taxvault-wasm --locked -- -D warnings
+      - name: Tests, including every row of every tax table
+        run: cargo test --workspace --locked
+      - name: Release gate tests
         run: python3 -m unittest discover -s tests -p 'test_*.py'
+      - name: Known vulnerabilities in Rust packages
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit
 
-      - name: Check web app JavaScript syntax
-        run: npm run check:web-js
-
-      - name: Lint web app JavaScript
-        run: npm run lint:web-js
-
-      - name: Run web unit tests
-        run: npm run test:web-unit
-
-      - name: Audit npm dependencies
-        run: npm run audit:web-deps
-
-      - name: Verify embedded tax table rows
-        run: python3 scripts/verify_tax_table.py --check
-
-  web-smoke-playwright:
+  app:
+    name: App in every browser
     runs-on: ubuntu-latest
-    needs: rust-checks
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version: 24
           cache: npm
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - name: Shipped libraries match the locked versions
+        run: npm run check:vendor
+      - run: npm run lint
+      - run: npm run audit
+      - name: Build the engine for the browser
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          cargo install wasm-pack --locked
+          npm run build
+      - name: Unit tests, including every value on every filled IRS form
+        run: npm run test:unit
+      - name: Whole journey in Chrome, Android, Firefox and iPhone sizes
+        run: |
+          npx playwright install --with-deps chromium firefox webkit
+          npm run test:browser
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: failure()
         with:
-          targets: wasm32-unknown-unknown
-
-      - name: Cache Rust artifacts
-        uses: Swatinem/rust-cache@v2
-
-      - name: Install web test dependencies
-        run: npm ci
-
-      - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium firefox webkit
-
-      - name: Install wasm-pack
-        run: cargo install wasm-pack --locked
-
-      - name: Build web bundle
-        working-directory: crates/taxvault-wasm
-        run: wasm-pack build --target web --out-dir ../../web/pkg --release
-
-      - name: Run Playwright smoke tests
-        run: npm run test:web-smoke
+          name: browser-test-traces
+          path: test-results
+          retention-days: 7
