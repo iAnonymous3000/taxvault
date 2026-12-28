@@ -1,54 +1,27 @@
-const { defineConfig, devices } = require("@playwright/test");
+import { defineConfig, devices } from "@playwright/test";
 
-const runCrossBrowser =
-  process.env.CI === "true" || process.env.CI === "1" || process.env.PLAYWRIGHT_ALL_BROWSERS === "1";
+// One browser by default. CI, or ALL_BROWSERS=1, adds Firefox and Safari's engine.
+const everywhere = Boolean(process.env.CI || process.env.ALL_BROWSERS);
+// Lets a machine with its own Chromium run the tests without a download.
+const launchOptions = process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: ["--no-sandbox"] } : {};
 
-const projects = [
-  {
-    name: "chromium",
-    use: {
-      ...devices["Desktop Chrome"],
-    },
-  },
-];
-
-if (runCrossBrowser) {
-  projects.push(
-    {
-      name: "firefox",
-      use: {
-        ...devices["Desktop Firefox"],
-      },
-    },
-    {
-      name: "webkit",
-      use: {
-        ...devices["Desktop Safari"],
-      },
-    }
-  );
-}
-
-module.exports = defineConfig({
-  testDir: "./tests/playwright",
-  timeout: 30_000,
-  expect: {
-    timeout: 10_000,
-  },
-  fullyParallel: false,
-  retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
-  use: {
-    baseURL: "http://127.0.0.1:4173",
-    headless: true,
-    screenshot: "only-on-failure",
-    trace: "retain-on-failure",
-  },
-  webServer: {
-    command: "python3 -m http.server 4173 -d web",
-    url: "http://127.0.0.1:4173/index.html",
-    reuseExistingServer: !process.env.CI,
-    timeout: 30_000,
-  },
-  projects,
+export default defineConfig({
+  testDir: "./tests/browser",
+  timeout: 90_000,
+  expect: { timeout: 10_000 },
+  retries: process.env.CI ? 1 : 0,
+  workers: 2,
+  reporter: [["list"]],
+  use: { baseURL: "http://127.0.0.1:4173", trace: "retain-on-failure", screenshot: "only-on-failure" },
+  webServer: { command: "python3 scripts/serve.py --port 4173", url: "http://127.0.0.1:4173/index.html", reuseExistingServer: !process.env.CI },
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1360, height: 900 }, launchOptions } },
+    { name: "phone", use: { ...devices["Pixel 7"], launchOptions } },
+    ...(everywhere
+      ? [
+          { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+          { name: "iphone", use: { ...devices["iPhone 15"] } },
+        ]
+      : []),
+  ],
 });
