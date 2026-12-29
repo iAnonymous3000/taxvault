@@ -176,6 +176,60 @@ test("Form 8843 by itself waits for a list that is open again", async ({ page })
   await expect(item).toHaveCount(0);
 });
 
+/** The part of the File page about that form, with everything typed that the form needs from there. */
+async function openAlone(page, facts) {
+  await open(page, facts, "#/file");
+  await identify(page);
+  await type(page, "Passport number", "X0000000");
+  await type(page, "Your address in your home country", "1 Example Road, Bengaluru, India");
+  return page.locator("section").filter({ has: page.getByRole("heading", { name: "You may only need Form 8843" }) });
+}
+
+/** Makes the form, and checks whether it is ready. */
+async function makeAlone(form, title) {
+  await form.getByRole("button", { name: "Make Form 8843 by itself" }).click();
+  await expect(form.locator(".pdf-ready")).toContainText(title);
+}
+
+test("Form 8843 by itself waits for a paper, and for the amount on it", async ({ page }) => {
+  const form = await openAlone(page, { ...quiet, documents: [{ form: "Form W-2", from: "Example Co", state: "waiting" }] });
+  await makeAlone(form, "Form 8843, review copy");
+  await form.getByRole("link", { name: "One document has not arrived yet" }).click();
+  await page.getByRole("radiogroup", { name: "Status of Form W-2 Example Co" }).getByRole("radio", { name: "Received" }).check();
+  await goTo(page, "file");
+  await makeAlone(form, "Form 8843, review copy");
+  await form.getByRole("link", { name: "Form W-2 from Example Co is not entered yet" }).click();
+  await heading(page, "Wages");
+  await page.getByRole("button", { name: "Add a Form W-2" }).click();
+  await type(page, "Employer's name", "Example Co");
+  await goTo(page, "file");
+  await makeAlone(form, "Form 8843, review copy");
+  await form.getByRole("link", { name: "Enter box 1" }).click();
+  await type(page, "1 Wages, tips", "5,000");
+  // Now there is income, so this form alone is not enough.
+  await goTo(page, "file");
+  await expect(page.getByRole("heading", { name: "Your responsibility" })).toBeVisible();
+  await expect(form).toHaveCount(0);
+});
+
+test("Form 8843 by itself is ready once the expected paper and all income are settled", async ({ page }) => {
+  const form = await openAlone(page, { ...quiet, choices: { ...quiet.choices, income_complete: false } });
+  // This page lists Form 1042-S for every nonresident who opens it.
+  await goTo(page, "documents");
+  await heading(page, "Your documents");
+  await goTo(page, "file");
+  await makeAlone(form, "Form 8843, review copy");
+  await form.getByRole("link", { name: "One document has not arrived yet" }).click();
+  await page.getByRole("radiogroup", { name: "Status of Form 1042-S" }).getByRole("radio", { name: "Not coming" }).check();
+  await goTo(page, "file");
+  await makeAlone(form, "Form 8843, review copy");
+  await form.getByRole("link", { name: "Confirm that all of your income is entered" }).click();
+  await tick(page, "All of my 2026 income is entered");
+  await goTo(page, "file");
+  await expect(form).not.toContainText("Until these are done");
+  await makeAlone(form, "Form 8843, ready to sign");
+});
+
 test("Form 8843 by itself is not offered while something stops the return", async ({ page }) => {
   await open(page, { ...quiet, screening: { ...quiet.screening, rental: true } }, "#/file");
   const offer = page.getByRole("heading", { name: "You may only need Form 8843" });
@@ -192,6 +246,26 @@ test("Form 8843 by itself is not offered while something stops the return", asyn
   await expect(result).toContainText("only send Form 8843");
   await goTo(page, "file");
   await expect(offer).toBeVisible();
+});
+
+test("nobody reads that they may not have to file while something stops the return", async ({ page }) => {
+  await open(page, { ...wages, w2: [{ ...wages.w2[0], box1: 5000 }], screening: { ...wages.screening, rental: true } }, "#/review");
+  const result = page.locator(".result");
+  await expect(result).toContainText("TaxVault cannot tell whether you have to file");
+  await expect(result).not.toContainText("may not have to file");
+  await expect(result).not.toContainText("Form 8843");
+
+  await goTo(page, "wages");
+  await type(page, "1 Wages, tips", "75,000");
+  await goTo(page, "review");
+  await expect(result).toContainText("You have to file.");
+
+  await goTo(page, "wages");
+  await type(page, "1 Wages, tips", "5,000");
+  await goTo(page, "situations");
+  await page.getByRole("checkbox", { name: "Rent from a home, land, equipment" }).uncheck();
+  await goTo(page, "review");
+  await expect(result).toContainText("You may not have to file");
 });
 
 test("the voucher is for the amount on the check", async ({ page }) => {

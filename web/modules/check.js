@@ -87,16 +87,18 @@ export const federal = (levels) => findings(levels).filter((issue) => issue.sect
  * Whether the return has to be filed, and why. `alone` is for a nonresident who sends only Form 8843.
  * Someone whom a choice with a spouse makes a resident adds that form to Form 1040.
  * With tax to pay, or with any other form in the packet, that form cannot go without the return.
- * What stops a return can be income, or ask for another form. Nobody can tell then: `unsure`.
+ * What stops a return can be income, or ask for another form. Unless the return has to be filed anyway,
+ * nobody can tell then: `unsure`.
  */
 export function filingNeed() {
   const { residency, federal: made } = store.result;
   const need = made.filing_need;
-  if (need.required || !residency.needs_8843 || residency.track !== "nonresident") return { ...need, alone: false };
+  const unsure = !need.required && federal(["unsupported"]).length > 0;
+  if (need.required || !residency.needs_8843 || residency.track !== "nonresident") return { ...need, unsure, alone: false };
   if (Number(made.summary.total_tax) > 0) return { required: true, reasons: ["There is tax on this return."], alone: false };
   const more = packetForms(made).find((form) => !["f1040nr", "f1040nro", "f8843"].includes(form.id));
   if (more) return { required: true, reasons: [`${more.name} has to go with a return.`], alone: false };
-  if (federal(["unsupported"]).length) return { required: false, unsure: true, reasons: ["Form 8843 by itself may not be enough."], alone: false };
+  if (unsure) return { required: false, unsure, reasons: ["Form 8843 by itself may not be enough."], alone: false };
   return { ...need, alone: true };
 }
 

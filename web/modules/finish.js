@@ -2,7 +2,7 @@
 
 import { html, useEffect, useRef, useState } from "../vendor/ui.js";
 import { accept, clearIdentity, findings, get, identity, isAccepted, setIdentity, store } from "./store.js";
-import { filingNeed, gate, isReviewed } from "./check.js";
+import { federal, filingNeed, gate, isReviewed } from "./check.js";
 import { loadForm, loadWriter } from "./files.js";
 import {
   asksSpouseNumber, FORM_8843_ADDRESS, isRoutingNumber, ITIN_ADDRESS, mailingAddress, missing8843, missingNumbers, numbered, pinProblem, providerNumber, sharesNumber, spouseNumberProblem, taxpayerNumberProblem, withoutNumber,
@@ -143,14 +143,13 @@ function Pdf({ from }) {
   </div>`;
 }
 
-/** What the lone Form 8843 still needs. The person signs it like a return, and only the lists tell whether it is enough. */
-function open8843() {
+/** What the lone Form 8843 still needs. The person signs it like a return, and any question left open can mean that it is not enough. */
+export function open8843() {
   const { facts, result } = store;
-  const about = (issue) => /^(unread\.)?(f8843|oi|residency|nonresident|list|situations)\.|^screening\.answered$/.test(issue.code);
   const letters = unprintable([facts, identity]);
   return [
     ...missing8843({ facts, identity }).map((words) => `Enter ${words}`),
-    ...findings(["fix"]).filter(about).map((issue) => html`<${To} issue=${issue}>${issue.title}</${To}>`),
+    ...federal(["fix"]).map((issue) => html`<${To} issue=${issue}>${issue.title}</${To}>`),
     ...result.issues.filter((issue) => issue.level === "review" && issue.code.startsWith("f8843.") && !isReviewed(issue)).map((issue) => html`<${To} issue=${issue}>${issue.title}</${To}>, and mark it on Review`),
     ...(letters.length ? [`Write ${inWords(letters.map((text) => `"${text}"`))} with the letters A to Z`] : []),
   ];

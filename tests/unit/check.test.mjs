@@ -2,6 +2,7 @@
 // filed at all.
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { federal, filingNeed, gate, isReviewed, papers, review } from "../../web/modules/check.js";
+import { open8843 } from "../../web/modules/finish.js";
 import { listsNow } from "../../web/modules/questions.js";
 import { SCREENING, SITUATIONS } from "../../web/modules/sections.js";
 import { accept, confirmList, content, identity, load, set, store } from "../../web/modules/store.js";
@@ -158,6 +159,33 @@ describe("the steps before a packet", () => {
   });
 });
 
+describe("whether the return has to be filed", () => {
+  const { facts } = example("single_wages");
+  const little = { ...facts, w2: [{ ...facts.w2[0], box1: 5000 }] };
+
+  it("is settled below the filing limit, also when only California is stopped", () => {
+    load({ facts: little });
+    expect(filingNeed().required || filingNeed().unsure).toBeFalsy();
+    load({ facts: { ...little, california: { status: "full_year", renter: "no", health_coverage_all_year: "no", bought_without_tax: "no" } } });
+    expect(store.result.issues.filter((issue) => issue.level === "unsupported").map((issue) => issue.section)).toEqual(["california"]);
+    expect(filingNeed().required || filingNeed().unsure).toBeFalsy();
+  });
+
+  it.each(SCREENING)("is not settled while something stops the return: %s", (key) => {
+    load({ facts: { ...little, screening: { ...facts.screening, [key]: true } } });
+    expect(federal(["unsupported"])).toHaveLength(1);
+    expect(filingNeed()).toMatchObject({ required: false, unsure: true, reasons: [], alone: false });
+  });
+
+  it("stays certain for someone who has to file anyway", () => {
+    load({ facts: { ...facts, screening: { ...facts.screening, rental: true } } });
+    expect(federal(["unsupported"])).toHaveLength(1);
+    expect(filingNeed().required).toBe(true);
+    expect(filingNeed().unsure).toBeFalsy();
+    expect(filingNeed().reasons.join(" ")).toMatch(/above the filing limit/);
+  });
+});
+
 describe("whether Form 8843 can go by itself", () => {
   const { facts } = example("student_from_india");
   const quiet = { ...facts, situations: { answered: true }, w2: [], interest: [], dividends: [], sales: [], form_1042s: [], documents: [], payments: { ...facts.payments, estimated: [] } };
@@ -177,6 +205,10 @@ describe("whether Form 8843 can go by itself", () => {
     load({ facts: saver({ your_contributions: 900 }) });
     expect(filingNeed()).toMatchObject({ required: true, alone: false });
     expect(filingNeed().reasons.join(" ")).toMatch(/has to go with a return/);
+    // Something that is not covered does not change that.
+    load({ facts: { ...saver({ your_contributions: 900 }), screening: { ...quiet.screening, rental: true } } });
+    expect(federal(["unsupported"])).toHaveLength(1);
+    expect(filingNeed()).toMatchObject({ required: true, alone: false });
   });
 
   // Work abroad is no stop for a nonresident.
@@ -196,5 +228,30 @@ describe("whether Form 8843 can go by itself", () => {
     load({ facts: { ...quiet, california: { ...quiet.california, health_coverage_all_year: "no" } } });
     expect(store.result.issues.filter((issue) => issue.level === "unsupported")).toHaveLength(1);
     expect(filingNeed()).toMatchObject({ required: false, alone: true });
+  });
+
+  /** The questions that the form itself waits for. What it needs from the File page is in words, without a question. */
+  const waitsFor = (change) => {
+    load({ facts: { ...quiet, ...change }, app: { lists: listsNow() } });
+    expect(filingNeed().alone).toBe(true);
+    return open8843().flatMap((item) => item.props?.issue.code ?? []);
+  };
+
+  it.each([
+    ["a paper that is still on its way", { documents: [{ form: "Form W-2", from: "Example Co", state: "waiting" }] }, "documents.waiting"],
+    ["a paper that came and is not entered", { documents: [{ form: "Form 1042-S", from: "Example University", state: "received" }] }, "paper.0"],
+    ["a paper that may not matter, until the person says so", { documents: [{ form: "Form 1095-C", from: "Example University", state: "received" }] }, "paper.0"],
+    ["no word that all income is entered", { choices: { income_complete: false } }, "documents.complete"],
+    // The name alone counts as entered, so this one follows on a paper that came.
+    ["an entry without its amount", { situations: { answered: true, job: true }, w2: [{ owner: "you", employer: "Example Co" }], documents: [{ form: "Form W-2", from: "Example Co", state: "received" }] }, "w2.0.box1"],
+    ["a joint return, which only goes with Form 1040 and all income", { filing: { ...quiet.filing, status: "married_joint" }, residency: { ...quiet.residency, spouse_resident: "yes", spouse_election: "no" } }, "filing.nr_joint"],
+  ])("waits for what can mean that it is not enough: %s", (_, change, code) => {
+    expect(waitsFor({})).toEqual([]);
+    expect(waitsFor(change)).toContain(code);
+  });
+
+  it("does not wait for a question about California", () => {
+    expect(waitsFor({ california: { ...quiet.california, health_coverage_all_year: "" } })).toEqual([]);
+    expect(store.result.issues.filter((issue) => issue.level === "fix").map((issue) => issue.section)).toEqual(["california"]);
   });
 });
