@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { allItems, formOf, isBlank, papersOf, questions, questionsOf } from "../../web/modules/questions.js";
 import { SCREENING, SCREENING_GROUPS, screenFor, SITUATION_GROUPS, SITUATIONS } from "../../web/modules/sections.js";
 import { keysAfterRemoval } from "../../web/modules/values.js";
-import { CASES } from "./cases.mjs";
+import { CASES, from } from "./cases.mjs";
 import { EXAMPLES, example, run } from "./engine.mjs";
 import { get, onScreen, put } from "./screen.mjs";
 
@@ -58,6 +58,18 @@ it.each([
   const issue = result.issues.find((entry) => entry.code === code);
   expect(questionsOf(issue, shown, facts)[0]).toBe(path);
   expect(shown.get(path).page).toBe(page);
+});
+
+it.each([
+  ["a stay that is too long for the treaty", 41, {}, "treaty.0.years"],
+  ["a resident who left out the months", null, { exempt_years_before: 5, prior1_exempt: "all", prior2_exempt: "all", resident_last_year: "yes", moved_away: "no" }, "treaty.0.months"],
+])("%s leads to the months of the claim", (_, months, residency, code) => {
+  const path = "nonresident.treaty.0.months_claimed_before";
+  const facts = put(from("student_with_treaty", { residency }), path, months);
+  const result = run(facts);
+  const issue = result.issues.find((entry) => entry.code === code);
+  expect(issue.level).toBe("fix");
+  expect(questionsOf(issue, questions(facts, result), facts)).toEqual([path]);
 });
 
 describe("papers on the list", () => {

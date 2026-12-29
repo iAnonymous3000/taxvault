@@ -6,6 +6,7 @@ const wages = (await example("single_wages")).facts;
 const family = (await example("family_two_children")).facts;
 const mover = (await example("moved_to_california")).facts;
 const student = (await example("student_from_india")).facts;
+const german = (await example("student_with_treaty")).facts;
 const goTo = (page, id) => page.evaluate((to) => { location.hash = `#/${to}`; }, id);
 const make = (page) => page.getByRole("button", { name: "Make the return" });
 
@@ -211,6 +212,19 @@ test("an open item leads to its question", async ({ page }) => {
   await answer(page, /At any time during 2026/, "No");
   await goTo(page, "review");
   await expect(page.locator(".finding.fix")).toHaveCount(0);
+});
+
+test("a wrong answer that keeps the return open is not called a missing one", async ({ page }) => {
+  const [claim] = german.nonresident.treaty;
+  await open(page, { ...german, nonresident: { ...german.nonresident, treaty: [{ ...claim, months_claimed_before: 41 }] } }, "#/review");
+  await page.locator(".finding.fix").getByRole("link", { name: "Your stay is longer than the 4 years of the treaty with Germany" }).click();
+  await heading(page, "Tax treaty");
+  const months = page.getByLabel("Months claimed before 2026");
+  await expect(months).toBeFocused();
+  const said = page.locator('[data-path="nonresident.treaty.0.months_claimed_before"] .asked');
+  await expect(said).toHaveText("Check this answer");
+  await months.fill("");
+  await expect(said).toHaveText("Still to answer");
 });
 
 test("a stop about California does not speak for the federal return", async ({ page }) => {

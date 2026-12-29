@@ -3,7 +3,7 @@
 
 use rust_decimal::Decimal;
 use serde::Serialize;
-use taxvault_core::{dollars, money, pos, ExemptGroup, FilingStatus, ImmigrationGroup, Owner, Return, TreatyPlace, YesNo};
+use taxvault_core::{dollars, money, pos, DateYmd, ExemptGroup, FilingStatus, ImmigrationGroup, Owner, Return, TreatyPlace, YesNo};
 
 use crate::income::Income;
 use crate::issues::Issues;
@@ -446,6 +446,11 @@ pub fn claims(facts: &Return, wages: Decimal, income: &Income, resident: bool, i
     }
     let list = if nr.treaty_claim.yes() { nr.treaty.as_slice() } else { &[] };
     let joint = facts.filing.status == FilingStatus::MarriedJoint;
+    let whole_year = DateYmd::year_end(facts.tax_year).ordinal();
+    // The days in 2026 are only asked of the first person, and not of someone with a green card all year.
+    let r = &facts.residency;
+    let asked = r.group == ImmigrationGroup::Visa || (r.group == ImmigrationGroup::GreenCard && r.all_year.no());
+    let days = r.days_current.filter(|_| asked);
     let mut on_forms = OnForms::default();
     let mut claimed_on_forms = Decimal::ZERO;
     let mut notes = Vec::new();
@@ -569,8 +574,9 @@ pub fn claims(facts: &Return, wages: Decimal, income: &Income, resident: bool, i
             );
         }
         let timed = rules.iter().filter(|row| !row.years.is_empty()).max_by_key(|row| row.years);
+        let days = days.filter(|_| !joint || claim.owner == Owner::You);
         match (timed, claim.months_claimed_before) {
-            (Some(row), Some(before)) => years_left(row, before, &key("years"), issues),
+            (Some(row), Some(before)) => years_left(row, before, days, whole_year, &key("years"), issues),
             (Some(row), None) if resident => issues.fix(
                 &key("months"),
                 SECTION,
@@ -715,8 +721,9 @@ fn kind_of_pay(kind: &str) -> &'static str {
     }
 }
 
-/// Compares the months of earlier use with the years that the table lists.
-fn years_left(row: &Row, before: u16, code: &str, issues: &mut Issues) {
+/// Compares the months of earlier use with the years that the table lists. `days` are those in 2026,
+/// if they are known.
+fn years_left(row: &Row, before: u16, days: Option<u16>, whole_year: u16, code: &str, issues: &mut Issues) {
     let Row { article, taken_back, .. } = row;
     let country = named(row.country);
     let Ok(years) = row.years.parse::<u16>() else { return };
@@ -745,13 +752,24 @@ fn years_left(row: &Row, before: u16, code: &str, issues: &mut Issues) {
             format!("{used} Take the claim out, because the income is taxed after that.{back} If you lived in {country} again and a new period has started, use a preparer."),
         );
     } else if *taken_back {
-        issues.review(
-            code,
-            SECTION,
-            format!("The treaty with {country} exempts nothing if the stay is longer than {years} years"),
-            format!("{used} A longer stay takes the exemption back from the first day. If you have stayed longer, or will, take the claim out and use a preparer for the returns of the earlier years."),
-            SOURCE,
-        );
+        // The months may be rounded up, so one less counts.
+        let year = u32::from(whole_year);
+        let stay = |days: u16| u32::from(before.saturating_sub(1)) * year / 12 + u32::from(days);
+        match days.filter(|days| stay(*days) > u32::from(years) * year) {
+            Some(days) => issues.fix(
+                code,
+                SECTION,
+                format!("Your stay is longer than the {years} years of the treaty with {country}"),
+                format!("{used} Your {days} days in 2026 make the stay longer than that, and Publication 901 says that the exemption is then lost for the whole visit. Take the claim out, and use a preparer for the returns of the earlier years. If you lived in {country} again and a new period has started, use a preparer for this return too."),
+            ),
+            None => issues.review(
+                code,
+                SECTION,
+                format!("The treaty with {country} exempts nothing if the stay is longer than {years} years"),
+                format!("{used} A longer stay takes the exemption back from the first day. If you have stayed longer, or will, take the claim out and use a preparer for the returns of the earlier years."),
+                SOURCE,
+            ),
+        }
     } else if left < 12 {
         issues.review(
             code,
@@ -766,6 +784,7 @@ fn years_left(row: &Row, before: u16, code: &str, issues: &mut Issues) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::issues::Level;
     use taxvault_core::{Amt, TreatyClaim};
 
     #[test]
@@ -1050,7 +1069,7 @@ mod tests {
     fn earlier_months_are_compared_with_the_years_in_the_table() {
         let run = |country: &str, kind, before| {
             let mut issues = Issues::default();
-            years_left(&listed(country, kind).unwrap(), before, "code", &mut issues);
+            years_left(&listed(country, kind).unwrap(), before, None, 365, "code", &mut issues);
             issues.0.into_iter().map(|issue| issue.title).next().unwrap_or_default()
         };
         assert!(run("Germany", "teaching", 24).contains("used up"));
@@ -1063,6 +1082,70 @@ mod tests {
         // A longer stay takes these back from the first day, so the months alone do not settle it.
         assert_eq!(run("Germany", "study", 12), "The treaty with Germany exempts nothing if the stay is longer than 4 years");
         assert!(run("United Kingdom", "teaching", 24).contains("treaty with the United Kingdom are used up"));
+    }
+
+    /// Whether the claim has to come out, because the stay is longer than the years of the treaty.
+    fn stayed_longer(facts: &Return, resident: bool) -> bool {
+        let mut issues = Issues::default();
+        claims(facts, dollars(4_000), &Income::default(), resident, &mut issues);
+        issues.0.iter().any(|issue| issue.level == Level::Fix && issue.title.starts_with("Your stay is longer than"))
+    }
+
+    fn staying(row: &Row, months: u16, days: Option<u16>) -> Return {
+        let status = if row.kind == "teaching" { ExemptGroup::Teacher } else { ExemptGroup::Student };
+        let mut facts = claiming(row.country, row.article, Some(months), status);
+        facts.tax_year = 2026;
+        facts.residency.days_current = days;
+        facts
+    }
+
+    #[test]
+    fn months_and_days_that_prove_a_longer_stay_take_the_exemption_back() {
+        let limited: Vec<_> = rows().filter(|row| !row.years.is_empty()).collect();
+        assert_eq!(limited.iter().filter(|row| row.taken_back).count(), 6);
+        for row in limited {
+            let limit = row.years.parse::<u16>().unwrap() * 12;
+            for (months, days, longer) in [
+                // With one month less for rounding, all of 2026 just fills the years.
+                (limit - 11, Some(365), false),
+                (limit - 10, Some(365), true),
+                (limit - 1, Some(365), true),
+                // With one month less for rounding, two months are left.
+                (limit - 1, Some(61), false),
+                (limit - 1, Some(62), true),
+                (limit - 1, None, false),
+                (0, Some(365), false),
+                (1, Some(365), false),
+            ] {
+                let facts = staying(&row, months, days);
+                for resident in [false, true] {
+                    let found = stayed_longer(&facts, resident);
+                    assert_eq!(found, longer && row.taken_back, "{} {}, {months} months, {days:?} days", row.country, row.article);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_longer_stay_is_proven_only_by_the_days_of_the_same_person() {
+        let mut facts = staying(&listed("Germany", "study").unwrap(), 41, Some(365));
+        facts.filing.status = FilingStatus::MarriedJoint;
+        for (owner, longer) in [(Owner::You, true), (Owner::Spouse, false), (Owner::Unanswered, false)] {
+            facts.nonresident.treaty[0].owner = owner;
+            assert_eq!(stayed_longer(&facts, true), longer, "{owner:?}");
+        }
+        // Someone with a green card all year and a citizen are not asked for the days. A number there is
+        // left from an earlier answer.
+        facts.filing.status = FilingStatus::Single;
+        for (group, all_year, longer) in [
+            (ImmigrationGroup::Visa, YesNo::Yes, true),
+            (ImmigrationGroup::GreenCard, YesNo::No, true),
+            (ImmigrationGroup::GreenCard, YesNo::Yes, false),
+            (ImmigrationGroup::Citizen, YesNo::No, false),
+        ] {
+            (facts.residency.group, facts.residency.all_year) = (group, all_year);
+            assert_eq!(stayed_longer(&facts, true), longer, "{group:?} {all_year:?}");
+        }
     }
 
     #[test]

@@ -4,6 +4,7 @@
 import { html, useEffect, useId, useLayoutEffect, useRef, useState } from "../vendor/ui.js";
 import { add, get, isSeen, remove, set, setUnread, store, unread } from "./store.js";
 import { dollars, MONTHS, readCount, readDate, readMoney, showDate, showMoney } from "./values.js";
+import { isBlank } from "./questions.js";
 import { entryName, isJoint, LISTS } from "./sections.js";
 import { forgetField, watchField } from "./paper.js";
 
@@ -34,7 +35,9 @@ const isSought = (path) => store.target === path || store.target.startsWith(`${p
 
 /** A question the return still needs. Nothing is said on a page that the person has not finished with. */
 const isAsked = (path) => store.asks.has(path) && isSeen(location.hash.split("/")[1]);
-const Asked = ({ path }) => isAsked(path) && html`<span class="asked">Still to answer</span>`;
+/** One answer is there, and it can be the wrong one. A list can have gaps. */
+const isGiven = (value) => !isBlank(value) && value !== false && !Array.isArray(value);
+const Asked = ({ path }) => isAsked(path) && html`<span class="asked">${isGiven(get(path)) ? "Check this answer" : "Still to answer"}</span>`;
 
 function Label({ def, id, path }) {
   return html`<span class="label-row"><label class="label" for=${id}>${def.box && html`<b class="box-number">${def.box}</b> `}${def.label}</label>${path && html`<${Asked} path=${path} />`}</span>`;
