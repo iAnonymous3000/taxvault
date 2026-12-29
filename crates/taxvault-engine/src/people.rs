@@ -28,12 +28,15 @@ pub struct DependentResult {
     pub earned_income_child_without_number: bool,
     /// Under 13, or unable to care for themselves.
     pub care_person: bool,
+    /// Meets every other test for care costs, at any age.
+    pub care_if_unable: bool,
     /// For more than half of the year, or of the time since a birth during the year.
     pub lived_with_you: bool,
     /// For all of it.
     pub all_year: bool,
-    /// The number Schedule EIC asks for.
     pub months: u8,
+    /// The number Schedule EIC asks for.
+    pub months_in_us: u8,
     /// The other parent claims this child with Form 8332. Only the credits that stay behind count.
     pub released: bool,
     /// Aged 19 to 23 and in school, which is when the forms ask.
@@ -231,7 +234,7 @@ fn community_property(facts: &Return, track: Track, issues: &mut Issues) {
     }
     let california = facts.california.status.resident();
     if !california && filing.community_state.unanswered() {
-        issues.fix("filing.community_state", "filing", "Say whether you lived in a community property state", "Arizona, California, Idaho, Louisiana, Nevada, New Mexico, Texas, Washington and Wisconsin divide most income between spouses, which changes a separate return.");
+        issues.fix("filing.community_state", "filing", "Say whether one of you had a permanent home under community property laws", "Arizona, California, Idaho, Louisiana, Nevada, New Mexico, Texas, Washington, Wisconsin and many other countries divide most income between spouses, which changes a separate return. What counts is the permanent legal home of either of you, also while you lived elsewhere for a time.");
     }
     if !california && !filing.community_state.yes() {
         return;
@@ -241,7 +244,11 @@ fn community_property(facts: &Return, track: Track, issues: &mut Issues) {
         YesNo::Unanswered => issues.fix("filing.community", "filing", "Say whether your income is only your own under state law", "In a community property state, each spouse usually reports half of what both earned while the marriage lasted, and half of the tax withheld."),
         YesNo::No if ended => issues.unsupported("filing.community", "filing", "Part of your income has to be split with your former spouse under state law", "In a community property state, each of you reports half of what both earned until the marriage ended, and attaches Form 8958. TaxVault does not make that split.", "Use a preparer or software that prepares Form 8958."),
         YesNo::No => issues.unsupported("filing.community", "filing", "Your income has to be split with your spouse under state law", "On separate returns in a community property state, each spouse reports half of the community income and attaches Form 8958. TaxVault does not make that split.", "Compare a joint return first. If you still want separate returns, use a preparer."),
-        YesNo::Yes => issues.review("filing.community_own", "filing", format!("Check that none of your income is shared with your {}", if ended { "former spouse" } else { "spouse" }), "This holds with a written agreement that keeps your earnings separate, when you lived apart all year without passing earnings to each other, or when your spouse was a nonresident for tax purposes. Interest, dividends and gains can still be shared even then.", "Publication 555; Publication 504, Community Property"),
+        YesNo::Yes => {
+            issues.review("filing.community_own", "filing", format!("Check that none of your income is shared with your {}", if ended { "former spouse" } else { "spouse" }), "This holds with a written agreement that keeps your earnings separate, when you lived apart all year without passing earnings to each other, or when your spouse was a nonresident for tax purposes and is not treated as a resident by a choice of the two of you. Interest, dividends and gains can still be shared even then.", "Publication 555; Publication 504, Community Property");
+            // The instructions name no exception for income that needs no split.
+            issues.review("filing.form_8958", "filing", "Add Form 8958 to your return", "Someone who files a separate return under community property laws attaches Form 8958, which shows whose income is whose. The instructions make no exception when all of it belongs to one of you. TaxVault does not make that form. Fill it in from irs.gov and mail it with this return. You can leave it out only if the two of you gave up all rights to community property, for example by a written agreement.", "Form 8958 (November 2023), Purpose of Form; Publication 555");
+        }
     }
 }
 
@@ -332,6 +339,21 @@ fn status_checks(facts: &Return, rules: &Rules, track: Track, issues: &mut Issue
                 Some(death) if death == year - 1 || death == year - 2 => {}
                 Some(death) if death == year => issues.fix("filing.qss_year", "filing", "File jointly for the year your spouse died", "Qualifying surviving spouse status starts the year after. If your spouse died in 2026 and you did not remarry, choose married filing jointly."),
                 _ => issues.fix("filing.qss_year", "filing", "Enter the year your spouse died", "This status is only for the two years after the death, so it has to be 2024 or 2025 for a 2026 return."),
+            }
+            if filing.unmarried_since_death.unanswered() {
+                issues.fix(
+                    "filing.unmarried_since_death",
+                    "filing",
+                    "Say whether you stayed unmarried after your spouse died",
+                    "Another marriage before the end of 2026 closes this status, even one that has ended. You also must have been able to file jointly for the year of the death.",
+                );
+            } else if filing.unmarried_since_death.no() {
+                issues.fix(
+                    "filing.qss_closed",
+                    "filing",
+                    "This status is not open to you",
+                    "It is for people who did not marry again before the end of 2026, and who could have filed jointly for the year of the death. If you are unmarried now, look at head of household, and otherwise at single. If you are married, choose a joint or a separate return.",
+                );
             }
             if !filing.paid_over_half_of_home.yes() {
                 issues.fix(
@@ -459,6 +481,11 @@ fn classify(facts: &Return, d: &Dependent, index: usize, rules: &Rules, track: T
         SinceBirth::Unanswered => (None, false),
     };
     let at_home = months.unwrap_or(0) > 6;
+    let months_in_us = match d.lived_in_us {
+        YesNo::Yes if at_home => months.unwrap_or(0),
+        YesNo::No if at_home && !born => d.months_in_us.unwrap_or(0).min(months.unwrap_or(0)),
+        _ => 0,
+    };
     let mut result = DependentResult {
         index,
         name: name.clone(),
@@ -466,6 +493,7 @@ fn classify(facts: &Return, d: &Dependent, index: usize, rules: &Rules, track: T
         lived_with_you: at_home,
         all_year,
         months: months.unwrap_or(0),
+        months_in_us,
         ..DependentResult::default()
     };
     if d.first_name.trim().is_empty() || d.last_name.trim().is_empty() {
@@ -635,13 +663,30 @@ fn classify(facts: &Return, d: &Dependent, index: usize, rules: &Rules, track: T
     if track != Track::Nonresident {
         result.child_tax_credit = result.claimable && result.qualifying_child && age < 17 && work_ssn;
         result.other_dependent_credit = result.claimable && !result.child_tax_credit;
-        let eic_child = child && d.lived_in_us.yes();
-        if child && d.lived_in_us.unanswered() {
+        let eic_child = child && months_in_us > 6;
+        let listed = child || (at_home && result.claimable);
+        if listed && d.lived_in_us.unanswered() {
             issues.fix(
                 &key("lived_in_us"),
                 "dependents",
                 format!("Say whether {name} lived with you in the United States"),
-                "The earned income credit needs more than half the year in the United States.",
+                "The earned income credit needs more than half the year in the United States, and Form 1040 has a box for it.",
+            );
+        } else if listed && d.lived_in_us.no() && !born && d.months_in_us.is_none() {
+            issues.fix(
+                &key("months_in_us"),
+                "dependents",
+                format!("Enter the months in which {name} lived with you in the United States"),
+                "More than half of the year counts for the earned income credit and for a box on Form 1040. Schedule EIC shows the number.",
+            );
+        }
+        // On a joint return, the home of the other spouse can be the reason for the no.
+        if listed && months_in_us > 6 && !joint && facts.filing.us_home_over_half.no() {
+            issues.fix(
+                &key("us_home"),
+                "dependents",
+                format!("Check where you and {name} lived"),
+                format!("You said that {name} lived with you in the United States for more than half of 2026, but that your own main home was somewhere else for that long. Correct one of the two answers."),
             );
         }
         result.earned_income_child = eic_child && work_ssn;
@@ -650,12 +695,14 @@ fn classify(facts: &Return, d: &Dependent, index: usize, rules: &Rules, track: T
         issues.unsupported(&key("nonresident"), "dependents", "Dependents on Form 1040-NR need a closer look", "Only residents of Canada, Mexico and South Korea, U.S. nationals, and students under Article 21(2) of the India treaty can claim dependents, each with its own rules.", "Use a preparer who handles Form 1040-NR.");
     }
     // Under 13 for care purposes. Someone who turned 13 in 2026 counts for part of the year,
-    // so the expenses entered have to be from before the birthday. For someone disabled, their
-    // income, a joint return and being claimed yourself do not matter.
-    let young = result.qualifying_child && age <= 13 && (result.claimable || result.released);
+    // so the expenses entered have to be from before the birthday. A birthday on January 1 leaves
+    // no day. For someone disabled, their income, a joint return and being claimed yourself do
+    // not matter.
+    let under_13 = d.dob().zip(DateYmd::new(year, 1, 1)).is_some_and(|(born, new_year)| born.age_on(new_year) < 13);
+    let young = result.qualifying_child && under_13 && (result.claimable || result.released);
     let own_child = d.relationship.child_type() && d.self_supporting.no();
-    let helpless = d.disabled && status_ok && (own_child || (related && d.you_supported.yes()));
-    result.care_person = at_home && (young || helpless);
+    result.care_if_unable = at_home && status_ok && (own_child || (related && d.you_supported.yes()));
+    result.care_person = (at_home && young) || (result.care_if_unable && d.unable_to_self_care.yes());
     if result.why.is_empty() {
         result.why = match (result.child_tax_credit, result.other_dependent_credit) {
             (true, _) => format!("Qualifying child, age {age} at the end of 2026, with a Social Security number valid for work"),

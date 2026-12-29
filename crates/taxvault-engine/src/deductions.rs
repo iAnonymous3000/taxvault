@@ -57,6 +57,18 @@ pub fn non_itemizer_gifts(facts: &Return, rules: &Rules, status: FilingStatus) -
     pos(facts.itemized.cash_gifts.v() - facts.itemized.gifts_to_dafs.v()).min(cap)
 }
 
+/// Which gifts do not count there. It decides nothing for someone who itemizes.
+pub fn ask_about_gifts(facts: &Return, issues: &mut Issues) {
+    if facts.itemized.cash_gifts.v() > Decimal::ZERO && facts.itemized.gifts_to_dafs.is_blank() {
+        issues.fix(
+            "gifts.kind",
+            "itemized",
+            "Say how much of your cash gifts went to special kinds of charities",
+            "Without itemizing, gifts to donor-advised funds, supporting organizations and private foundations do not count. Type 0 if there were none.",
+        );
+    }
+}
+
 pub struct ItemizedInputs {
     pub agi: Decimal,
     pub state_income_tax: Decimal,
@@ -144,7 +156,7 @@ pub fn schedule_a(facts: &Return, rules: &Rules, status: FilingStatus, input: &I
     a.set("8b", "Mortgage interest not on Form 1098", i.mortgage_not_on_1098.v(), "Amount you entered");
     a.set("8c", "Points not on Form 1098", i.points_not_on_1098.v(), "Amount you entered");
     let premium = i.mortgage_insurance.v();
-    let (step, width) = if separate { (dollars(500), dollars(5_000)) } else { (dollars(1_000), dollars(10_000)) };
+    let (step, width) = (r.mortgage_insurance_step / half, r.mortgage_insurance_range / half);
     let excess = pos(input.agi - r.mortgage_insurance_phaseout_start / half);
     let lost = ((excess / step).ceil() * step / width).min(Decimal::ONE);
     a.set("8d", "Mortgage insurance premiums", premium * (Decimal::ONE - lost), "Shrinks by 10% for each step of income over the limit");
@@ -158,7 +170,7 @@ pub fn schedule_a(facts: &Return, rules: &Rules, status: FilingStatus, input: &I
     let gifts = a.get("11") + a.get("12") + a.get("14");
     let floor = pos(input.agi) * rules.federal.charity.itemizer_floor_rate;
     a.set("15", "Deductible gifts", pos(gifts - floor), format!("{} of gifts minus 0.5% of income ({})", money(gifts), money(floor)));
-    if gifts > Decimal::ZERO && gifts > pos(input.agi) * Decimal::new(20, 2) {
+    if gifts > Decimal::ZERO && gifts > pos(input.agi) * rules.federal.charity.limits_start_rate {
         issues.unsupported("itemized.gift_limits", "itemized", "Your gifts are more than 20% of your income", "Yearly limits of 20% to 60% of income apply, depending on the type of gift and charity. The rest carries over. Publication 526 has the worksheet.", "Use a preparer or full tax software.");
     }
     if i.noncash_gifts.v() > rules.federal.charity.form_8283_threshold {
@@ -220,7 +232,7 @@ pub fn schedule_1a(
     f.set("1", "Adjusted gross income", agi, "Form 1040, line 11b");
     f.set("2e", "Excluded foreign and territory income", Decimal::ZERO, "None");
     f.sum("3", "Modified adjusted gross income", &["1", "2e"]);
-    let steps = |excess: Decimal| (excess / dollars(1000)).floor();
+    let steps = |excess: Decimal| (excess / r.income_step).floor();
 
     // Only wages of a person with a Social Security number valid for work count.
     let counts = |spouse: bool| {
@@ -318,13 +330,13 @@ pub fn schedule_1a(
         if loan.interest.v().is_zero() {
             continue;
         }
-        let answers = [loan.new_vehicle, loan.us_assembled, loan.personal_use, loan.loan_after_2024];
+        let answers = [loan.new_vehicle, loan.us_assembled, loan.personal_use, loan.loan_after_2024, loan.lender_unrelated];
         if answers.iter().any(|answer| answer.unanswered()) || loan.vin.trim().len() != 17 {
-            issues.fix(&key, "car_loan", format!("Finish the questions about car loan {}", index + 1), "The deduction needs the 17-character VIN and a new vehicle, assembled in the United States, for personal use, with a loan from 2025 or later.");
+            issues.fix(&key, "car_loan", format!("Finish the questions about car loan {}", index + 1), "The deduction needs the 17-character VIN and a new vehicle, assembled in the United States, for personal use, with a loan from 2025 or later that does not come from your family.");
             continue;
         }
         if answers.iter().any(|answer| answer.no()) {
-            issues.note(&key, "car_loan", format!("Car loan {} does not qualify", index + 1), "The vehicle must be new to you as its first owner, assembled in the United States and for personal use, and the loan must have started after 2024.", "Schedule 1-A (2026), Part IV");
+            issues.note(&key, "car_loan", format!("Car loan {} does not qualify", index + 1), "The vehicle must be new to you as its first owner, assembled in the United States and for personal use. The loan must have started after 2024, and the lender cannot be a relative or a company or trust of your family.", "Schedule 1-A (2026), Part IV; section 163(h)(4)");
             continue;
         }
         let business = loan.deducted_in_business.v();
@@ -366,7 +378,7 @@ pub fn schedule_1a(
         f.count(
             "34",
             "Thousands over, rounded up",
-            (f.get("33") / dollars(1000)).ceil().try_into().unwrap_or(0),
+            (f.get("33") / r.income_step).ceil().try_into().unwrap_or(0),
             "Line 33 divided by $1,000",
         );
         f.set("35", "Reduction", f.get("34") * r.car_loan_step, "$200 for each $1,000 or part of it");
@@ -410,6 +422,18 @@ pub fn schedule_1a(
             if spouse { "Age 65 or older with a Social Security number" } else { "Does not apply" },
         );
         f.sum("43", "Enhanced deduction for seniors", &["42a", "42b"]);
+    }
+    // Lines 4 and 16 print the number of each employer in a column of its own.
+    for (index, w2) in facts.w2.iter().enumerate() {
+        let used = |code: &str, line: &str| w2.code(code) > Decimal::ZERO && f.get(line) > Decimal::ZERO && counts(w2.owner.is_spouse());
+        if (used("TP", "15") || used("TT", "27")) && w2.ein.chars().filter(char::is_ascii_digit).count() != 9 {
+            issues.fix(
+                &format!("w2.{index}.ein"),
+                "wages",
+                format!("Enter the employer number of {}", if w2.employer.trim().is_empty() { "this job" } else { w2.employer.trim() }),
+                "Schedule 1-A lists the employer's nine-digit number next to your tips or overtime. It is in box b of Form W-2.",
+            );
+        }
     }
     let total = f.sum("44", "Total additional deductions", &["15", "27", "36", "43"]);
     if total > Decimal::ZERO {

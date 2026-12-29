@@ -373,12 +373,36 @@ pub fn hsa(facts: &Return, rules: &Rules, people: &People, wages: &Wages, status
             );
         }
         let exempt = older || h.penalty_free.yes();
-        f.check("17a", "Exception to the 20% tax", exempt && taxed);
+        // Only the part from before the birthday or the disability owes it.
+        let part = if !exempt && h.penalty_free.no() { h.penalty_free_part.v() } else { Decimal::ZERO };
+        if taxed && !exempt && h.penalty_free.no() && h.penalty_free_part.is_blank() {
+            issues.fix(
+                &format!("hsa.penalty_part.{suffix}"),
+                "hsa",
+                format!("{who}: enter how much of that money came out after age 65 or a disability"),
+                "That part does not owe the extra 20%. Type 0 if there was none.",
+            );
+        } else if part > f.get("16") {
+            issues.fix(
+                &format!("hsa.penalty_part_high.{suffix}"),
+                "hsa",
+                format!("{who}: check the money that came out after age 65 or a disability"),
+                format!("It cannot be more than the {} that did not pay for medical costs.", money(f.get("16"))),
+            );
+        }
+        let owing = pos(f.get("16") - part);
+        f.check("17a", "Exception to the 20% tax", taxed && (exempt || part > Decimal::ZERO));
         f.set(
             "17b",
             "Additional 20% tax",
-            if exempt { Decimal::ZERO } else { f.get("16") * r.penalty_rate },
-            if exempt { "Not due after age 65 or a disability" } else { "20% of line 16" },
+            if exempt { Decimal::ZERO } else { owing * r.penalty_rate },
+            if exempt {
+                "Not due after age 65 or a disability".to_string()
+            } else if part > Decimal::ZERO {
+                format!("20% of the {} from before age 65 or the disability", money(owing))
+            } else {
+                "20% of line 16".to_string()
+            },
         );
         result.deduction += f.get("13");
         result.taxable += f.get("16");
@@ -537,18 +561,18 @@ pub fn ira(rules: &Rules, status: FilingStatus, who: &str, input: &IraInputs, is
     if input.contribution + input.roth > cap {
         issues.fix(&format!("adjustments.ira_over.{who}"), SECTION, format!("IRA contributions for {who} are over the limit of {}", money(cap)), "The limit covers traditional and Roth IRAs together and cannot be more than your earnings. Take the extra and its earnings out before the due date to avoid a 6% yearly tax.");
     }
+    // A limit that income reduces goes up to the next $10, and to $200 at least.
+    let rounded_up = |share: Decimal| ((share / r.reduced_step).ceil() * r.reduced_step).max(r.reduced_minimum);
     if input.roth > Decimal::ZERO {
-        let (end, joint_limit) = (r.roth_end, r.roth_end_joint);
-        let top = match status {
-            FilingStatus::MarriedJoint | FilingStatus::SurvivingSpouse => joint_limit,
-            FilingStatus::MarriedSeparate if !input.lived_apart => r.separate_end,
-            _ => end,
+        let (top, range) = match status {
+            FilingStatus::MarriedJoint | FilingStatus::SurvivingSpouse => (r.roth_end_joint, r.roth_range_joint),
+            FilingStatus::MarriedSeparate if !input.lived_apart => (r.separate_end, r.separate_range),
+            _ => (r.roth_end, r.roth_range),
         };
-        let range = if top == r.separate_end || top == joint_limit { dollars(10_000) } else { dollars(15_000) };
         // Publication 590-A, Worksheet 2-2.
         let room = pos(top - input.modified_agi).min(range);
         let share = cap - cap * (range - room) / range;
-        let by_income = if room.is_zero() { Decimal::ZERO } else { ((share / dollars(10)).ceil() * dollars(10)).max(dollars(200)) };
+        let by_income = if room.is_zero() { Decimal::ZERO } else { rounded_up(share) };
         let allowed = by_income.min(cap).min(pos(cap - input.contribution));
         if input.roth > allowed {
             issues.fix(&format!("adjustments.roth_income.{who}"), SECTION, format!("The Roth IRA contribution for {who} is over the limit of {}", money(allowed)), format!("At this income the limit shrinks from {} and is gone at {}. Take the extra out with its earnings, or move it to a traditional IRA, by April 15, 2027. Then enter only what stays. Earnings you take out are income for 2026 on Form 1040, line 4b, and TaxVault has no entry for them, so use full tax software if there are any. If the extra stays in, you owe 6% of it every year on Form 5329, which TaxVault does not prepare for this.", money(top - range), money(top)));
@@ -559,13 +583,13 @@ pub fn ira(rules: &Rules, status: FilingStatus, who: &str, input: &IraInputs, is
     }
     let lives_like_single = status == FilingStatus::MarriedSeparate && input.lived_apart;
     let range = match status {
-        FilingStatus::MarriedJoint | FilingStatus::SurvivingSpouse if input.covered => Some((r.covered_end_joint, dollars(20_000))),
-        FilingStatus::MarriedJoint if input.spouse_covered => Some((r.uncovered_spouse_end, dollars(10_000))),
+        FilingStatus::MarriedJoint | FilingStatus::SurvivingSpouse if input.covered => Some((r.covered_end_joint, r.covered_range_joint)),
+        FilingStatus::MarriedJoint if input.spouse_covered => Some((r.uncovered_spouse_end, r.uncovered_spouse_range)),
         FilingStatus::MarriedJoint | FilingStatus::SurvivingSpouse => None,
         FilingStatus::MarriedSeparate if !lives_like_single && (input.covered || input.spouse_covered) => {
-            Some((r.separate_end, dollars(10_000)))
+            Some((r.separate_end, r.separate_range))
         }
-        _ if input.covered => Some((r.covered_end, dollars(10_000))),
+        _ if input.covered => Some((r.covered_end, r.covered_range)),
         _ => None,
     };
     let mut w = Form::new("ws_ira", "Worksheet", "IRA Deduction Worksheet", "");
@@ -586,8 +610,7 @@ pub fn ira(rules: &Rules, status: FilingStatus, who: &str, input: &IraInputs, is
             w.set("end", "Deduction ends at", end, "Set for your filing status when a workplace plan covers you or your spouse");
             let room = pos(end - input.modified_agi);
             let share = if room >= width { limit } else { room * limit / width };
-            // Round up to the next $10, with a $200 minimum when anything is allowed.
-            let rounded = if share.is_zero() { share } else { ((share / dollars(10)).ceil() * dollars(10)).max(dollars(200)).min(limit) };
+            let rounded = if share.is_zero() { share } else { rounded_up(share).min(limit) };
             w.set(
                 "reduced",
                 "Deductible limit",
@@ -634,8 +657,8 @@ pub fn student_loan(
         );
         return (Decimal::ZERO, None);
     }
-    if !facts.adjustments.student_loan_confirmed.yes() {
-        issues.fix("adjustments.student_loan", SECTION, "Confirm the student loan rules", "You have to be legally responsible for the loan, and it has to have paid only for education costs of you, your spouse or your dependent. Loans from relatives do not count.");
+    if !facts.adjustments.student_loan_confirmed.yes() || !facts.adjustments.student_loan_unrelated.yes() {
+        issues.fix("adjustments.student_loan", SECTION, "Confirm the student loan rules", "You have to be legally responsible for the loan, and it has to have paid only for education costs of you, your spouse or your dependent. A loan from a relative or from a retirement plan at work does not count. If one of these rules is not met, take the interest out.");
         return (Decimal::ZERO, None);
     }
     let (start, range) = if joint { (r.phaseout_start_joint, r.phaseout_range_joint) } else { (r.phaseout_start, r.phaseout_range) };
@@ -689,8 +712,16 @@ mod tests {
         assert_eq!(ira_case(FilingStatus::Single, true, false, 91_000, 7_500), Decimal::ZERO);
         // Joint, covered: 10,000 left x 37.5% = 3,750.
         assert_eq!(ira_case(FilingStatus::MarriedJoint, true, false, 139_000, 7_500), dollars(3_750));
+        assert_eq!(ira_case(FilingStatus::MarriedJoint, true, false, 129_000, 7_500), dollars(7_500));
+        assert_eq!(ira_case(FilingStatus::MarriedJoint, true, false, 149_000, 7_500), Decimal::ZERO);
         // Joint, only the spouse is covered.
         assert_eq!(ira_case(FilingStatus::MarriedJoint, false, true, 247_000, 7_500), dollars(3_750));
+        assert_eq!(ira_case(FilingStatus::MarriedJoint, false, true, 242_000, 7_500), dollars(7_500));
+        assert_eq!(ira_case(FilingStatus::MarriedJoint, false, true, 252_000, 7_500), Decimal::ZERO);
+        // Separate, with a shared home: 10,000 to 0.
+        assert_eq!(ira_case(FilingStatus::MarriedSeparate, true, false, 0, 7_500), dollars(7_500));
+        assert_eq!(ira_case(FilingStatus::MarriedSeparate, true, false, 5_000, 7_500), dollars(3_750));
+        assert_eq!(ira_case(FilingStatus::MarriedSeparate, true, false, 10_000, 7_500), Decimal::ZERO);
     }
 
     /// Limits on line 6 of both Forms 8889 for a couple.
@@ -793,6 +824,7 @@ mod tests {
         let mut facts = Return::default();
         facts.adjustments.student_loan_interest = Amt::from(3_000);
         facts.adjustments.student_loan_confirmed = YesNo::Yes;
+        facts.adjustments.student_loan_unrelated = YesNo::Yes;
         let mut issues = Issues::default();
         let mut at = |status, magi| student_loan(&facts, rules(), status, dollars(magi), &mut issues).0;
         assert_eq!(at(FilingStatus::Single, 85_000), dollars(2_500));

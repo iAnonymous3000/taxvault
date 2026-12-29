@@ -63,7 +63,16 @@ pub struct Meta {
 }
 
 group!(Brackets { rates: Vec<Decimal>, single: Vec<Decimal>, joint: Vec<Decimal>, separate: Vec<Decimal>, head: Vec<Decimal>, });
-group!(CapitalGains { zero_rate_max: ByStatus, fifteen_rate_max: ByStatus, loss_limit: Decimal, loss_limit_separate: Decimal });
+group!(CapitalGains {
+    zero_rate_max: ByStatus,
+    fifteen_rate_max: ByStatus,
+    loss_limit: Decimal,
+    loss_limit_separate: Decimal,
+    middle_rate: Decimal,
+    top_rate: Decimal,
+    section_1250_rate: Decimal,
+    collectibles_rate: Decimal,
+});
 group!(StandardDeduction {
     amount: ByStatus,
     extra_unmarried: Decimal,
@@ -77,8 +86,10 @@ group!(Charity {
     itemizer_floor_rate: Decimal,
     receipt_threshold: Decimal,
     form_8283_threshold: Decimal,
+    limits_start_rate: Decimal,
 });
 group!(AdditionalDeductions {
+    income_step: Decimal,
     tips_max: Decimal,
     overtime_max: Decimal,
     overtime_max_joint: Decimal,
@@ -101,6 +112,8 @@ group!(ItemizedRules {
     salt_phaseout_rate: Decimal,
     salt_floor: Decimal,
     mortgage_insurance_phaseout_start: Decimal,
+    mortgage_insurance_step: Decimal,
+    mortgage_insurance_range: Decimal,
     gambling_loss_rate: Decimal,
     overall_limit_question: Decimal,
     overall_limit_start: ByStatus,
@@ -120,6 +133,7 @@ group!(Payroll {
     medicare_rate: Decimal,
     additional_medicare_rate: Decimal,
     additional_medicare_threshold: ByStatus,
+    extra_withholding_start: Decimal,
 });
 group!(NetInvestmentIncome { rate: Decimal, threshold: ByStatus });
 group!(Amt {
@@ -136,6 +150,7 @@ group!(ChildCredit {
     refundable_per_child: Decimal,
     phaseout_start: Decimal,
     phaseout_start_joint: Decimal,
+    phaseout_step: Decimal,
     phaseout_rate: Decimal,
     earned_income_floor: Decimal,
     earned_income_rate: Decimal,
@@ -155,12 +170,21 @@ group!(Ira {
     limit: Decimal,
     limit_age_50: Decimal,
     covered_end: Decimal,
+    covered_range: Decimal,
     covered_end_joint: Decimal,
+    covered_range_joint: Decimal,
     uncovered_spouse_end: Decimal,
+    uncovered_spouse_range: Decimal,
     separate_end: Decimal,
+    separate_range: Decimal,
     roth_end: Decimal,
+    roth_range: Decimal,
     roth_end_joint: Decimal,
+    roth_range_joint: Decimal,
+    reduced_step: Decimal,
+    reduced_minimum: Decimal,
 });
+group!(EarlyWithdrawals { rate: Decimal });
 group!(Deferrals {
     limit: Decimal,
     catch_up: Decimal,
@@ -170,6 +194,7 @@ group!(Deferrals {
     simple_catch_up_higher: Decimal,
     simple_catch_up: Decimal,
     simple_catch_up_60_to_63: Decimal,
+    trump_account_limit: Decimal,
 });
 group!(CharityFromIra { maximum: Decimal });
 group!(Educator { maximum: Decimal });
@@ -184,11 +209,38 @@ group!(BusinessRules {
     information_return_threshold: Decimal,
 });
 group!(Sep { self_employed_rate: Decimal, maximum: Decimal });
-group!(SaversCredit { contribution_cap: Decimal, half: ByStatus, fifth: ByStatus, tenth: ByStatus });
-group!(EducationCredits { phaseout_end: Decimal, phaseout_end_joint: Decimal, phaseout_range: Decimal, phaseout_range_joint: Decimal });
-group!(DependentCareRules { one_person: Decimal, two_people: Decimal, benefit_exclusion: Decimal, benefit_exclusion_separate: Decimal });
+group!(SaversCredit { contribution_cap: Decimal, half: ByStatus, fifth: ByStatus, tenth: ByStatus, rates: [Decimal; 3] });
+group!(EducationCredits {
+    phaseout_end: Decimal,
+    phaseout_end_joint: Decimal,
+    phaseout_range: Decimal,
+    phaseout_range_joint: Decimal,
+    opportunity_expenses: Decimal,
+    opportunity_full: Decimal,
+    opportunity_rate: Decimal,
+    refundable_rate: Decimal,
+    lifetime_expenses: Decimal,
+    lifetime_rate: Decimal,
+});
+group!(DependentCareRules {
+    one_person: Decimal,
+    two_people: Decimal,
+    first_rate: Decimal,
+    first_start: Decimal,
+    first_step: Decimal,
+    first_lowest: Decimal,
+    second_start: Decimal,
+    second_start_joint: Decimal,
+    second_step: Decimal,
+    second_step_joint: Decimal,
+    lowest_rate: Decimal,
+    student_month: Decimal,
+    student_month_two: Decimal,
+    benefit_exclusion: Decimal,
+    benefit_exclusion_separate: Decimal,
+});
 group!(ForeignTaxCredit { no_form_1116_max: Decimal, no_form_1116_max_joint: Decimal });
-group!(PremiumCredit { poverty_first: Decimal, poverty_each: Decimal });
+group!(PremiumCredit { poverty_first: Decimal, poverty_each: Decimal, lowest_percent: Decimal, highest_percent: Decimal });
 group!(Penalty {
     minimum_due: Decimal,
     current_year_share: Decimal,
@@ -196,15 +248,29 @@ group!(Penalty {
     high_income_share: Decimal,
     payment_dates: Vec<String>,
 });
-group!(SocialSecurityBenefits { base: Decimal, base_joint: Decimal, second: Decimal, second_joint: Decimal });
+group!(SocialSecurityBenefits {
+    base: Decimal,
+    base_joint: Decimal,
+    second: Decimal,
+    second_joint: Decimal,
+    first_rate: Decimal,
+    second_rate: Decimal,
+});
 group!(DependentRules { qualifying_relative_income: Decimal, kiddie_tax_unearned: Decimal });
+group!(FilingRules { separate_gross: Decimal });
+group!(ScheduleB { over: Decimal });
 group!(NonresidentRules {
     flat_rate: Decimal,
     presence_days: Decimal,
     presence_minimum: u16,
     student_exempt_years: u8,
+    presence_parts: [Decimal; 2],
+    closer_connection_days: u16,
     gain_presence_days: u16,
+    column_rates: [Decimal; 3],
+    high_pay: Decimal,
 });
+group!(TreatyRules { living_costs: Decimal });
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -225,6 +291,7 @@ pub struct Federal {
     pub eic: Eic,
     pub student_loan: StudentLoan,
     pub ira: Ira,
+    pub early_withdrawals: EarlyWithdrawals,
     pub business_loss: BusinessLoss,
     pub deferrals: Deferrals,
     pub charity_from_ira: CharityFromIra,
@@ -240,7 +307,10 @@ pub struct Federal {
     pub penalty: Penalty,
     pub social_security_benefits: SocialSecurityBenefits,
     pub dependents: DependentRules,
+    pub filing: FilingRules,
+    pub schedule_b: ScheduleB,
     pub nonresident: NonresidentRules,
+    pub treaty: TreatyRules,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -265,6 +335,7 @@ group!(CaDeductions {
     itemized_reduction_rate: Decimal,
     itemized_reduction_cap: Decimal,
     job_expense_floor: Decimal,
+    gift_limit_rate: Decimal,
 });
 group!(CaCredits {
     personal: Decimal,
@@ -278,9 +349,9 @@ group!(CaCredits {
     renter_agi_joint: Decimal,
     eitc_agi: Decimal,
 });
-group!(CaAmt { exemption: ByStatus, phaseout_start: ByStatus, rate: Decimal });
+group!(CaAmt { exemption: ByStatus, phaseout_start: ByStatus, phaseout_rate: Decimal, rate: Decimal });
 group!(CaEarly { rate: Decimal });
-group!(CaDifferences { care_exclusion: Decimal, care_exclusion_separate: Decimal });
+group!(CaDifferences { care_exclusion: Decimal, care_exclusion_separate: Decimal, care_credit_agi: Decimal });
 group!(CaFiling {
     gross_single: Decimal,
     gross_joint: Decimal,
@@ -303,10 +374,22 @@ pub struct CaliforniaRules {
     pub filing: CaFiling,
 }
 
+/// What a table has to look like: its columns and, when it is read by amount, where the first row
+/// starts, where the last one ends, and the step from the end of a row to the start of the next.
+type Shape = (&'static str, Option<(u32, u32, u32)>);
+
+const FEDERAL_SHAPE: Shape = ("at_least,less_than,single,joint,separate,head", Some((0, 100_000, 0)));
+const EIC_SHAPE: Shape = ("at_least,less_than,other_0,other_1,other_2,other_3,joint_0,joint_1,joint_2,joint_3", Some((1, 70_250, 0)));
+const CALIFORNIA_SHAPE: Shape = ("at_least,not_over,single,joint,head", Some((1, 100_000, 1)));
+const PREMIUM_SHAPE: Shape = ("at_least,less_than,figure", Some((0, 401, 0)));
+const TREATY_SHAPE: Shape = ("country,kind,article,years,amount,taken_back", None);
+
 /// A published table: rows of `[from, to)` with one value per column.
 pub struct Table {
     rows: Vec<(u32, u32, Vec<i32>)>,
     lines: usize,
+    /// Every row and column that belongs in the table is there and can be read.
+    complete: bool,
     pub status: String,
     pub source: String,
     pub method: String,
@@ -316,33 +399,42 @@ pub struct Table {
 impl Table {
     /// `closed` tables print "at least / but not over"; they are shifted to `[from, to)` on
     /// whole dollars, which is what these tables are defined for.
-    fn parse(text: &str) -> Self {
+    fn parse(text: &str, (columns, range): Shape) -> Self {
+        let mut lines = text.lines().filter(|line| !line.starts_with('#'));
         let mut table = Table {
             rows: Vec::with_capacity(2100),
-            // One line holds the names of the columns.
-            lines: text.lines().filter(|line| !line.starts_with('#')).count() - 1,
+            complete: lines.next() == Some(columns),
+            lines: 0,
             status: "unverified".into(),
             source: String::new(),
             method: String::new(),
             reviewed_by: String::new(),
         };
-        for line in text.lines() {
-            if let Some(comment) = line.strip_prefix("# ") {
-                if let Some((key, value)) = comment.split_once('=') {
-                    match key {
-                        "verification.status" => table.status = value.into(),
-                        "verification.method" => table.method = value.into(),
-                        "verification.reviewed_by" => table.reviewed_by = value.into(),
-                        "source" => table.source = value.into(),
-                        _ => {}
-                    }
+        for (key, value) in text.lines().filter_map(|line| line.strip_prefix("# ")?.split_once('=')) {
+            match key {
+                "verification.status" => table.status = value.into(),
+                "verification.method" => table.method = value.into(),
+                "verification.reviewed_by" => table.reviewed_by = value.into(),
+                "source" => table.source = value.into(),
+                _ => {}
+            }
+        }
+        let width = columns.split(',').count();
+        for line in lines {
+            table.lines += 1;
+            let cells: Vec<&str> = line.split(',').collect();
+            table.complete &= cells.len() == width;
+            if range.is_some() {
+                match cells.iter().map(|cell| cell.parse::<i32>()).collect::<Result<Vec<_>, _>>().as_deref() {
+                    Ok([from, to, values @ ..]) if 0 <= *from && from < to => table.rows.push((*from as u32, *to as u32, values.to_vec())),
+                    _ => table.complete = false,
                 }
-                continue;
             }
-            let numbers: Vec<i32> = line.split(',').filter_map(|part| part.parse().ok()).collect();
-            if numbers.len() > 2 {
-                table.rows.push((numbers[0] as u32, numbers[1] as u32, numbers[2..].to_vec()));
-            }
+        }
+        table.complete &= table.lines > 0;
+        if let Some((first, last, step)) = range {
+            let ends = (table.rows.first().map(|row| row.0), table.rows.last().map(|row| row.1));
+            table.complete &= ends == (Some(first), Some(last)) && table.rows.windows(2).all(|pair| pair[1].0 == pair[0].1 + step);
         }
         // A table can only claim a human check if it names the person.
         if table.status == "human_verified" && table.reviewed_by.is_empty() {
@@ -365,8 +457,13 @@ impl Table {
         (Decimal::from(row.0) <= amount).then(|| Decimal::from(row.2[column]))
     }
 
+    /// Where the last row ends. Larger amounts have a rate schedule.
+    pub fn end(&self) -> Decimal {
+        Decimal::from(self.rows.last().map_or(0, |row| row.1))
+    }
+
     pub fn allows_compute(&self) -> bool {
-        matches!(self.status.as_str(), "machine_checked" | "human_verified")
+        self.complete && matches!(self.status.as_str(), "machine_checked" | "human_verified")
     }
 
     #[allow(clippy::len_without_is_empty)]
@@ -387,17 +484,37 @@ pub struct Rules {
     pub treaty_table: Table,
 }
 
+impl Rules {
+    pub fn tables(&self) -> [(&'static str, &Table); 5] {
+        [
+            ("Federal tax table", &self.tax_table),
+            ("Earned income credit table", &self.eic_table),
+            ("Premium tax credit figures", &self.premium_table),
+            ("California tax table", &self.california_table),
+            ("Tax treaty benefits by country", &self.treaty_table),
+        ]
+    }
+
+    /// A result needs all of the tables, checked and without a gap.
+    pub fn check_tables(&self) -> Result<(), String> {
+        match self.tables().into_iter().find(|(_, table)| !table.allows_compute()) {
+            Some((name, _)) => Err(format!("A table in this build is incomplete or has not been checked ({name}), so TaxVault does not calculate anything. Use a checked build.")),
+            None => Ok(()),
+        }
+    }
+}
+
 /// The rules compiled into this build.
 pub fn rules() -> &'static Rules {
     static RULES: OnceLock<Rules> = OnceLock::new();
     RULES.get_or_init(|| Rules {
         federal: toml::from_str(FEDERAL_TOML).expect("rules/federal_2026.toml is valid"),
         california: toml::from_str(CALIFORNIA_TOML).expect("rules/california_2026.toml is valid"),
-        tax_table: Table::parse(FEDERAL_TABLE),
-        eic_table: Table::parse(EIC_TABLE),
-        california_table: Table::parse(CALIFORNIA_TABLE),
-        premium_table: Table::parse(PREMIUM_TABLE),
-        treaty_table: Table::parse(TREATY_TABLE),
+        tax_table: Table::parse(FEDERAL_TABLE, FEDERAL_SHAPE),
+        eic_table: Table::parse(EIC_TABLE, EIC_SHAPE),
+        california_table: Table::parse(CALIFORNIA_TABLE, CALIFORNIA_SHAPE),
+        premium_table: Table::parse(PREMIUM_TABLE, PREMIUM_SHAPE),
+        treaty_table: Table::parse(TREATY_TABLE, TREATY_SHAPE),
     })
 }
 
@@ -425,9 +542,10 @@ mod tests {
         assert_eq!(rules.tax_table.len(), 2062);
         assert_eq!(rules.eic_table.len(), 1405);
         assert_eq!(rules.california_table.len(), 1001);
+        assert_eq!(rules.premium_table.len(), 169);
         assert_eq!(rules.treaty_table.len(), 213);
         assert_eq!(business_codes().count(), 304);
-        assert!(rules.tax_table.allows_compute());
+        assert_eq!(rules.check_tables(), Ok(()));
     }
 
     #[test]
@@ -516,9 +634,61 @@ mod tests {
 
     #[test]
     fn a_table_cannot_claim_human_review_without_a_name() {
-        let table = Table::parse("# verification.status=human_verified\n# verification.reviewed_by=\n0,5,1");
-        assert_eq!(table.status, "machine_checked");
-        let named = Table::parse("# verification.status=human_verified\n# verification.reviewed_by=A. Reviewer\n0,5,1");
-        assert_eq!(named.status, "human_verified");
+        let status = |text: &str| Table::parse(text, PREMIUM_SHAPE).status;
+        assert_eq!(status("# verification.status=human_verified\n# verification.reviewed_by=\n0,5,1"), "machine_checked");
+        assert_eq!(status("# verification.status=human_verified\n# verification.reviewed_by=A. Reviewer\n0,5,1"), "human_verified");
+    }
+
+    /// Each table alone keeps everything from being calculated, whatever is wrong with it.
+    #[test]
+    fn no_result_from_a_table_that_is_unchecked_or_has_a_gap() {
+        let load = || Rules {
+            federal: rules().federal.clone(),
+            california: rules().california.clone(),
+            tax_table: Table::parse(FEDERAL_TABLE, FEDERAL_SHAPE),
+            eic_table: Table::parse(EIC_TABLE, EIC_SHAPE),
+            california_table: Table::parse(CALIFORNIA_TABLE, CALIFORNIA_SHAPE),
+            premium_table: Table::parse(PREMIUM_TABLE, PREMIUM_SHAPE),
+            treaty_table: Table::parse(TREATY_TABLE, TREATY_SHAPE),
+        };
+        type Place = fn(&mut Rules) -> &mut Table;
+        let all: [(&str, Shape, &str, Place); 5] = [
+            (FEDERAL_TABLE, FEDERAL_SHAPE, "Federal tax table", |r| &mut r.tax_table),
+            (EIC_TABLE, EIC_SHAPE, "Earned income credit table", |r| &mut r.eic_table),
+            (PREMIUM_TABLE, PREMIUM_SHAPE, "Premium tax credit figures", |r| &mut r.premium_table),
+            (CALIFORNIA_TABLE, CALIFORNIA_SHAPE, "California tax table", |r| &mut r.california_table),
+            (TREATY_TABLE, TREATY_SHAPE, "Tax treaty benefits by country", |r| &mut r.treaty_table),
+        ];
+        for (text, shape, name, place) in all {
+            let lines: Vec<&str> = text.lines().collect();
+            let heading = lines.iter().position(|line| *line == shape.0).unwrap();
+            let without =
+                |gone: usize| lines.iter().enumerate().filter(|(at, _)| *at != gone).map(|(_, line)| *line).collect::<Vec<_>>().join("\n");
+            let middle = heading + 60;
+            let mut damaged = vec![
+                ("unchecked", text.replace("status=machine_checked", "status=unverified")),
+                ("no status", text.replace("# verification.status=machine_checked\n", "")),
+                ("no columns", without(heading)),
+                ("another column", text.replace(shape.0, &shape.0.replacen(',', ",x", 1))),
+                ("a cell short", text.replace(lines[middle], lines[middle].rsplit_once(',').unwrap().0)),
+                ("no rows", lines[..=heading].join("\n")),
+            ];
+            if shape.1.is_some() {
+                damaged.extend([
+                    ("one row", lines[..=heading + 1].join("\n")),
+                    ("no first row", without(heading + 1)),
+                    ("no last row", without(lines.len() - 1)),
+                    ("a gap", without(middle)),
+                    ("a letter", text.replace(lines[middle], &format!("{}x", lines[middle]))),
+                    ("a row twice", text.replace(lines[middle], &format!("{0}\n{0}", lines[middle]))),
+                ]);
+            }
+            for (what, text) in damaged {
+                let mut rules = load();
+                assert_eq!(rules.check_tables(), Ok(()));
+                *place(&mut rules) = Table::parse(&text, shape);
+                assert!(rules.check_tables().unwrap_err().contains(name), "{name}: {what}");
+            }
+        }
     }
 }

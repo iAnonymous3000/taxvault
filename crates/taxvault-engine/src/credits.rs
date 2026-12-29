@@ -27,13 +27,13 @@ impl Earned {
     }
 }
 
-/// Decimal on Form 2441, line 8. Starts at 50% and falls in two stages to 20%.
-pub fn care_rate(agi: Decimal, joint: bool) -> Decimal {
-    let steps = |excess: Decimal, size: Decimal| (pos(excess) / size).ceil();
-    let first = steps(agi - dollars(15_000), dollars(2_000)).min(dollars(15));
-    let (start, size) = if joint { (150_000, 4_000) } else { (75_000, 2_000) };
-    let second = steps(agi - dollars(start), dollars(size)).min(dollars(15));
-    Decimal::new(50, 2) - (first + second) * Decimal::new(1, 2)
+/// Decimal on Form 2441, line 8. It falls in two stages, by one point for each step of income.
+pub fn care_rate(rules: &Rules, agi: Decimal, joint: bool) -> Decimal {
+    let r = &rules.federal.dependent_care;
+    let points = |start: Decimal, step: Decimal| (pos(agi - start) / step).ceil() / dollars(100);
+    let (start, step) = if joint { (r.second_start_joint, r.second_step_joint) } else { (r.second_start, r.second_step) };
+    let first = (r.first_rate - points(r.first_start, r.first_step)).max(r.first_lowest);
+    (first - points(start, step)).max(r.lowest_rate)
 }
 
 /// Someone whose care was paid for.
@@ -83,7 +83,18 @@ pub fn dependent_care(
     }
     let year = rules.federal.meta.tax_year;
     let dob = |index: usize| facts.dependents[index].dob();
-    let disabled = |index: usize| facts.dependents[index].disabled && dob(index).is_some_and(|day| day.age_at_year_end(year) > 12);
+    let over_12 = |index: usize| dob(index).is_some_and(|day| day.age_at_year_end(year) > 12);
+    let unable = |index: usize| facts.dependents[index].unable_to_self_care;
+    let disabled = |index: usize| unable(index).yes() && over_12(index);
+    // Being disabled for work is another test than being unable to care for oneself.
+    let ask_about = |index: usize, issues: &mut Issues| {
+        issues.fix(
+            &format!("dependent.{index}.unable_to_self_care"),
+            "dependents",
+            format!("Say whether {} was unable to care for themselves", people.dependents[index].name),
+            "Care for someone over 12 counts only for a person who cannot dress, wash or feed themselves, or who needs someone there all the time to stay safe. Being unable to work does not decide it. A second person who qualifies also raises the limit, even without costs.",
+        );
+    };
     let turned_13 =
         |index: usize| dob(index).filter(|day| day.year() + 13 == year).and_then(|day| DateYmd::new(year, day.month(), day.day()));
     let mut persons: Vec<Cared> = Vec::new();
@@ -111,13 +122,29 @@ pub fn dependent_care(
                     );
                 }
             }
+            Some(d) if d.care_if_unable && unable(dependent).unanswered() => ask_about(dependent, issues),
             Some(d) => issues.fix(&format!("care.{index}.person"), "care", format!("{} does not qualify for the care credit", d.name), "The person has to be your dependent child under 13, or a dependent who cannot care for themselves, who lived with you for more than half the year."),
             None => issues.fix(&format!("care.{index}.person"), "care", "Choose who the care was for", "Pick one of the dependents on this return."),
         }
     }
+    if care.people.iter().any(|person| person.expenses.is_blank()) {
+        issues.fix(
+            "care.expenses",
+            "care",
+            "Enter the cost of care for each person",
+            "Form 2441, lines 2 and 16. Enter the whole cost, also what your employer or a dependent care account paid. Type 0 only for someone whose care cost nothing.",
+        );
+    }
     let expenses: Decimal = persons.iter().map(|cared| cared.expenses).sum();
     if expenses.is_zero() && benefits.is_zero() {
         return CareResult { form: None, taxable_benefits: Decimal::ZERO, allowed: false };
+    }
+    for d in people.dependents.iter().filter(|d| d.care_if_unable && facts.dependents[d.index].disabled && over_12(d.index)) {
+        // Anyone on the list who does not count so far was asked about above.
+        let listed = !d.care_person && care.people.iter().any(|person| person.dependent == Some(d.index));
+        if unable(d.index).unanswered() && !listed {
+            ask_about(d.index, issues);
+        }
     }
     // Two people double the limit, even when only one of them had costs. The others are listed with 0.
     for d in people.dependents.iter().filter(|d| d.care_person) {
@@ -151,7 +178,7 @@ pub fn dependent_care(
             &format!("care.{index}.related"),
             "care",
             format!("Money paid to {} does not count", if provider.name.trim().is_empty() { "this provider" } else { provider.name.trim() }),
-            "Care by your spouse, the child's parent, your dependent or your own child under 19 brings no credit. Remove this provider, and take the cost out for the person cared for.",
+            "Care by your spouse, the child's parent, your dependent or your own child under 19 brings no credit. Neither does a center for more than six people that breaks state or local rules. Remove this provider, and take the cost out for the person cared for.",
         );
     }
     if care.providers.iter().any(|p| p.household_employee.yes()) {
@@ -161,14 +188,6 @@ pub fn dependent_care(
             "A household employee brings employer taxes",
             "If you paid a nanny or sitter more than the yearly limit, Schedule H is required.",
             "Use a preparer or full tax software that includes Schedule H.",
-        );
-    }
-    if care.people.iter().any(|person| person.expenses.is_blank()) {
-        issues.fix(
-            "care.expenses",
-            "care",
-            "Enter the cost of care for each person",
-            "Form 2441, lines 2 and 16. Enter the whole cost, also what your employer or a dependent care account paid. Type 0 only for someone whose care cost nothing.",
         );
     }
     if care.paid_last_year_expenses.unanswered() {
@@ -193,7 +212,7 @@ pub fn dependent_care(
     if separate && !separated && benefits > Decimal::ZERO && care.spouse_earned.is_blank() {
         issues.fix("care.spouse_earned", "care", "Enter what your spouse earned in 2026", "On a separate return, care money from an employer is tax-free only up to the lower of your earnings and your spouse's. Type 0 if your spouse earned nothing.");
     }
-    let each = if persons.len() > 1 { dollars(500) } else { dollars(250) };
+    let each = if persons.len() > 1 { r.student_month_two } else { r.student_month };
     let own = [earned.you, if joint { earned.spouse } else { care.spouse_earned.v() }];
     let short = [own[0] < needed, two && own[1] < needed];
     let answers = [care.your_student_months, care.spouse_student_months];
@@ -203,6 +222,10 @@ pub fn dependent_care(
     let months =
         [0, 1].map(|index| if short[index] && (!few[index] || disability[index].yes()) { answers[index].unwrap_or(0).min(12) } else { 0 });
     let during = [&care.your_student_earnings, &care.spouse_student_earnings];
+    // The amount for a month replaces lower earnings in that month and leaves higher ones alone.
+    let low_answers = [care.your_low_months, care.spouse_low_months];
+    let low =
+        [0, 1].map(|index| if own[index] > Decimal::ZERO { low_answers[index].unwrap_or(0).min(months[index]) } else { months[index] });
     for (index, code, title) in [
         (0, "you", "Say how many months you were a full-time student or disabled"),
         (1, "spouse", "Say how many months your spouse was a full-time student or disabled"),
@@ -224,16 +247,43 @@ pub fn dependent_care(
                 if index == 0 { "Say whether those months were a disability" } else { "Say whether your spouse's months were a disability" },
                 "Full-time study counts as earnings only for someone who studied in 5 or more months of 2026. A disability counts from the first month.",
             );
-        } else if months[index] > 0 && own[index] > Decimal::ZERO && during[index].is_blank() {
-            issues.fix(
-                &format!("care.during.{code}"),
-                "care",
-                if index == 0 { "Enter what you earned during those months" } else { "Enter what your spouse earned during those months" },
-                "Earnings from the other months count on top of the student or disability amount. Type 0 if everything was earned in the other months.",
-            );
+        } else if months[index] > 0 && own[index] > Decimal::ZERO {
+            let inside = during[index].v();
+            if low_answers[index].is_none() {
+                issues.fix(
+                    &format!("care.low.{code}"),
+                    "care",
+                    format!(
+                        "Say in how many of those months {} earned less than {}",
+                        if index == 0 { "you" } else { "your spouse" },
+                        money(each)
+                    ),
+                    format!(
+                        "Each of them counts as {} of earnings. A month with more counts with what was earned. Type 0 if there was none.",
+                        money(each)
+                    ),
+                );
+            } else if low[index] > 0 && during[index].is_blank() {
+                issues.fix(
+                    &format!("care.during.{code}"),
+                    "care",
+                    if index == 0 { "Enter what you earned in the months with low earnings" } else { "Enter what your spouse earned in the months with low earnings" },
+                    "Earnings from the other months count on top of the student or disability amount. Type 0 if everything was earned in the other months.",
+                );
+            } else if low_answers[index].is_some_and(|given| given > months[index])
+                || (low[index] > 0 && inside >= each * Decimal::from(low[index]))
+                || own[index] - inside < each * Decimal::from(months[index] - low[index])
+            {
+                issues.fix(
+                    &format!("care.low_fit.{code}"),
+                    "care",
+                    if index == 0 { "Check your months with low earnings" } else { "Check your spouse's months with low earnings" },
+                    format!("The numbers do not fit together. Every month with low earnings brought less than {limit}, and each of the other months as a student or disabled at least {limit}. The earnings to enter are only those from the low months.", limit = money(each)),
+                );
+            }
         }
     }
-    let shared = if months[0] > 0 && months[1] > 0 {
+    let shared = if low[0] > 0 && low[1] > 0 {
         if care.both_student_months.is_none() {
             issues.fix(
                 "care.months.both",
@@ -242,7 +292,7 @@ pub fn dependent_care(
                 "In one month, only one of you can count as earning the student or disability amount.",
             );
         }
-        care.both_student_months.unwrap_or(0).min(months[0]).min(months[1])
+        care.both_student_months.unwrap_or(0).min(low[0]).min(low[1])
     } else {
         0
     };
@@ -253,10 +303,23 @@ pub fn dependent_care(
         let inside = during[index].v().min(own[index]);
         own[index] - inside + inside.max(each * Decimal::from(given))
     };
-    let split = |yours: u8| [counted(0, months[0] - shared + yours), counted(1, months[1] - yours)];
+    let split = |yours: u8| [counted(0, low[0] - shared + yours), counted(1, low[1] - yours)];
     let best = (0..=shared).map(split).max_by_key(|pair| pair[0].min(pair[1])).unwrap_or(own);
     let you = best[0];
     let spouse = if two { best[1] } else { you };
+    // Which of the shared months the low earnings fell in is not known, so the least they can bring counts.
+    if shared > 0
+        && you.min(spouse) < needed
+        && [0, 1].iter().any(|index| own[*index] > Decimal::ZERO && during[*index].v() > Decimal::ZERO)
+    {
+        issues.review(
+            "care.both_low",
+            "care",
+            "The care credit can be a little higher",
+            "Both of you were students or disabled in the same months and earned something then. TaxVault counts the least that these months can bring. Work out each month with the Form 2441 instructions if you want the exact amount.",
+            "Instructions for Form 2441 (2026), Student or Disabled",
+        );
+    }
 
     let mut f = Form::new("f2441", "Form 2441", "Child and Dependent Care Expenses", "21");
     let used_deemed = you > own[0] || (two && spouse > own[1]);
@@ -340,7 +403,7 @@ pub fn dependent_care(
             "care.check",
             "care",
             "Check what is in the cost of care",
-            "It counts only for hours when you worked or looked for work, and on a joint return when both of you did. Kindergarten and higher grades, summer school, tutoring and overnight camps do not count. Day camps and care before and after school do.",
+            "It counts only for hours when you worked or looked for work, and on a joint return when both of you did. A full-time student, or a spouse who cannot care for themselves, counts as working. Kindergarten and higher grades, summer school, tutoring and overnight camps do not count. Day camps and care before and after school do.",
             "Instructions for Form 2441 (2026), Qualified Expenses",
         );
     }
@@ -371,7 +434,7 @@ pub fn dependent_care(
 }
 
 /// Form 2441, lines 7 to 11, once AGI and the tax limit are known.
-pub fn finish_care(care: &mut CareResult, agi: Decimal, joint: bool, tax_limit: Decimal) -> Decimal {
+pub fn finish_care(rules: &Rules, care: &mut CareResult, agi: Decimal, joint: bool, tax_limit: Decimal) -> Decimal {
     let Some(f) = care.form.as_mut() else {
         return Decimal::ZERO;
     };
@@ -379,7 +442,7 @@ pub fn finish_care(care: &mut CareResult, agi: Decimal, joint: bool, tax_limit: 
         return Decimal::ZERO;
     }
     f.set("7", "Adjusted gross income", agi, "Form 1040, line 11a");
-    let rate = care_rate(agi, joint);
+    let rate = care_rate(rules, agi, joint);
     f.ratio("8", "Credit rate", rate, format!("{} at this income, from the table in the instructions", percent(rate)));
     f.set("9a", "Line 6 times line 8", f.get("6") * rate, "Expenses times the credit rate");
     f.set("9b", "2025 expenses paid in 2026", Decimal::ZERO, "Not supported");
@@ -578,7 +641,7 @@ pub fn education(
             }
         }
         if aotc {
-            let most = dollars(4_000);
+            let most = r.opportunity_expenses;
             if expenses + books < most && !share.is_zero() {
                 let taxed = if who.parse::<usize>().is_ok() {
                     "That part becomes income of the student, often without any tax."
@@ -599,12 +662,12 @@ pub fn education(
                 (expenses + books).min(most),
                 "Tuition, fees and course books, minus tax-free help",
             );
-            let line28 = f.set(&format!("28.{row}"), "Over $2,000", pos(line27 - dollars(2_000)), "Line 27 minus $2,000");
-            let line29 = f.set(&format!("29.{row}"), "25% of line 28", line28 * Decimal::new(25, 2), "Line 28 times 25%");
+            let line28 = f.set(&format!("28.{row}"), "Over $2,000", pos(line27 - r.opportunity_full), "Line 27 minus $2,000");
+            let line29 = f.set(&format!("29.{row}"), "25% of line 28", line28 * r.opportunity_rate, "Line 28 times 25%");
             aotc_total += f.set(
                 &format!("30.{row}"),
                 "American Opportunity Credit",
-                if line28.is_zero() { line27 } else { dollars(2_000) + line29 },
+                if line28.is_zero() { line27 } else { r.opportunity_full + line29 },
                 "100% of the first $2,000 and 25% of the next $2,000",
             );
         } else {
@@ -642,15 +705,15 @@ pub fn education(
         f.set(
             "8",
             "Refundable part",
-            if blocked { Decimal::ZERO } else { f.get("7") * Decimal::new(40, 2) },
+            if blocked { Decimal::ZERO } else { f.get("7") * r.refundable_rate },
             if blocked { "Not allowed for a student under 24 supported by parents" } else { "40% of line 7" },
         );
     }
     f.minus("9", "Nonrefundable American Opportunity Credit", "7", "8");
     f.set("10", "Lifetime Learning expenses", llc_total, "Total of line 31 for every student");
     if llc_total > Decimal::ZERO {
-        f.set("11", "Up to $10,000", llc_total.min(dollars(10_000)), "The smaller of line 10 and $10,000");
-        f.times("12", "20% of line 11", "11", Decimal::new(20, 2));
+        f.set("11", "Up to $10,000", llc_total.min(r.lifetime_expenses), "The smaller of line 10 and $10,000");
+        f.times("12", "20% of line 11", "11", r.lifetime_rate);
         phase(&mut f, ["13", "14", "15", "16", "17"]);
         f.set("18", "After the income limit", f.get("12") * share, "Line 12 times line 17");
     } else {
@@ -732,8 +795,10 @@ pub fn savers(
     let r = &rules.federal.savers_credit;
     let joint = status == FilingStatus::MarriedJoint;
     let a = &facts.adjustments;
-    let you_total = a.ira_you.v() + a.roth_you.v() + wages.you.deferrals;
-    let spouse_total = if joint { a.ira_spouse.v() + a.roth_spouse.v() + wages.spouse.deferrals } else { Decimal::ZERO };
+    let accounts = [a.ira_you.v() + a.roth_you.v() + a.able_you.v(), a.ira_spouse.v() + a.roth_spouse.v() + a.able_spouse.v()];
+    let at_work = [wages.you.deferrals + a.after_tax_you.v(), wages.spouse.deferrals + a.after_tax_spouse.v()];
+    let you_total = accounts[0] + at_work[0];
+    let spouse_total = if joint { accounts[1] + at_work[1] } else { Decimal::ZERO };
     if agi > r.tenth.joint_return_only(status) || tax_limit <= Decimal::ZERO {
         return (Decimal::ZERO, None);
     }
@@ -752,32 +817,42 @@ pub fn savers(
         return (Decimal::ZERO, None);
     }
     let rate = if agi <= r.half.joint_return_only(status) {
-        Decimal::new(5, 1)
+        r.rates[0]
     } else if agi <= r.fifth.joint_return_only(status) {
-        Decimal::new(2, 1)
+        r.rates[1]
     } else {
-        Decimal::new(1, 1)
+        r.rates[2]
     };
     let withdrawals = if a.recent_distributions.is_blank() { withdrawn_this_year } else { a.recent_distributions.v() };
+    // Both people's withdrawals lower both columns, except in the column of the other person for a
+    // year without a joint return.
+    let apart = if joint && withdrawals > Decimal::ZERO { withdrawn_apart(a, withdrawals, issues) } else { [Decimal::ZERO; 2] };
     let mut f = Form::new("f8880", "Form 8880", "Credit for Qualified Retirement Savings Contributions", "54");
-    let sums = [
-        ("a", a.ira_you.v() + a.roth_you.v(), wages.you.deferrals, you),
-        ("b", a.ira_spouse.v() + a.roth_spouse.v(), wages.spouse.deferrals, spouse),
-    ];
-    for (column, ira, deferral, counted) in sums {
+    let sums = [("a", accounts[0], at_work[0], you, apart[1]), ("b", accounts[1], at_work[1], spouse, apart[0])];
+    for (column, ira, deferral, counted, not_shared) in sums {
         if column == "b" && !joint {
             continue;
         }
         let zero = counted.is_zero();
-        f.set(&format!("1{column}"), "IRA contributions", if zero { Decimal::ZERO } else { ira }, "Traditional and Roth");
+        f.set(
+            &format!("1{column}"),
+            "IRA contributions",
+            if zero { Decimal::ZERO } else { ira },
+            "Traditional and Roth, and your own ABLE account",
+        );
         f.set(
             &format!("2{column}"),
             "Workplace plan contributions",
             if zero { Decimal::ZERO } else { deferral },
-            "Form W-2, box 12, codes D, E, F, G, S, AA, BB and EE",
+            "Form W-2, box 12, codes D, E, F, G, S, AA, BB and EE, and voluntary after-tax money",
         );
         f.sum(&format!("3{column}"), "Total contributions", &[&format!("1{column}"), &format!("2{column}")]);
-        f.set(&format!("4{column}"), "Recent withdrawals", withdrawals, "Taken after 2023 and before the due date of this return");
+        f.set(
+            &format!("4{column}"),
+            "Recent withdrawals",
+            pos(withdrawals - not_shared),
+            "Taken after 2023 and before the due date of this return",
+        );
         f.minus_floor(&format!("5{column}"), "Contributions minus withdrawals", &format!("3{column}"), &format!("4{column}"));
         f.set(&format!("6{column}"), "Up to $2,000", f.get(&format!("5{column}")).min(r.contribution_cap), "Limit for each person");
     }
@@ -793,8 +868,8 @@ pub fn savers(
         issues.fix(
             "savers.withdrawals",
             "adjustments",
-            "Enter what you took out of retirement accounts since January 1, 2024",
-            format!("You may get a saver's credit of up to {}. Money taken from IRAs or workplace plans in 2024, 2025, 2026, or in 2027 before the return is due, lowers it. Military pensions, rollovers and IRAs inherited from someone other than your spouse do not count. Enter 0 if there was none.", money(round_dollar(most))),
+            "Enter what you took out of retirement and ABLE accounts since January 1, 2024",
+            format!("You may get a saver's credit of up to {}. Money taken from IRAs, workplace plans or ABLE accounts in 2024, 2025, 2026, or in 2027 before the return is due, lowers it. Military pensions, rollovers and IRAs inherited from someone other than your spouse do not count. Enter 0 if there was none.", money(round_dollar(most))),
         );
     }
     if credit > Decimal::ZERO {
@@ -814,12 +889,45 @@ pub fn savers(
                 "savers.check",
                 "adjustments",
                 "Check your retirement withdrawals since 2024",
-                "Count every IRA and workplace plan, and on a joint return both spouses. Leave out rollovers, conversions to a Roth IRA, military pensions, and IRAs inherited from someone other than your spouse.",
+                "Count every IRA, workplace plan and ABLE account, and on a joint return both spouses. Money from an ABLE account counts even when it paid for disability costs. Leave out rollovers, conversions to a Roth IRA, military pensions, and IRAs inherited from someone other than your spouse.",
                 "Form 8880 (2026), line 4",
             );
         }
     }
     (credit, Some(f))
+}
+
+/// What you and your spouse each took out in a year for which the two of you did not file together.
+/// Form 8880, line 4, leaves it out of the other person's column.
+fn withdrawn_apart(a: &taxvault_core::Adjustments, total: Decimal, issues: &mut Issues) -> [Decimal; 2] {
+    if a.withdrawn_on_joint_returns.unanswered() {
+        issues.fix(
+            "savers.joint_years",
+            "adjustments",
+            "Say whether you filed together for the years of the withdrawals",
+            "A withdrawal lowers the saver's credit of both of you, unless it came from a year for which you did not file a joint return. Then it counts only for the one who took it.",
+        );
+    }
+    if !a.withdrawn_on_joint_returns.no() {
+        return [Decimal::ZERO; 2];
+    }
+    let apart = [a.withdrawn_apart_you.v(), a.withdrawn_apart_spouse.v()];
+    if a.withdrawn_apart_you.is_blank() || a.withdrawn_apart_spouse.is_blank() {
+        issues.fix(
+            "savers.apart",
+            "adjustments",
+            "Enter what each of you took out in a year without a joint return",
+            "Type 0 for the one who took nothing in such a year.",
+        );
+    } else if apart[0] + apart[1] > total {
+        issues.fix(
+            "savers.apart_high",
+            "adjustments",
+            "The withdrawals from years without a joint return are more than all of them",
+            format!("Together they cannot be more than the {} that came out since January 1, 2024.", money(total)),
+        );
+    }
+    apart
 }
 
 /// Schedule 8812, Part I.
@@ -846,7 +954,7 @@ pub fn child_credit(rules: &Rules, status: FilingStatus, people: &People, agi: D
     f.sum("8", "Total before the income limit", &["5", "7"]);
     f.set("9", "Income limit", if joint { r.phaseout_start_joint } else { r.phaseout_start }, "Set by law for your filing status");
     let over = pos(f.get("3") - f.get("9"));
-    f.set("10", "Income over the limit", (over / dollars(1000)).ceil() * dollars(1000), "Rounded up to the next $1,000");
+    f.set("10", "Income over the limit", (over / r.phaseout_step).ceil() * r.phaseout_step, "Rounded up to the next $1,000");
     f.times("11", "Reduction", "10", r.phaseout_rate);
     f.minus_floor("12", "Credit after the income limit", "8", "11");
     if f.get("12") > Decimal::ZERO {
@@ -1069,7 +1177,7 @@ pub fn earned_income(
                 }
             }
             s.text(&format!("5.{index}"), "Relationship", d.relationship.clone());
-            s.text(&format!("6.{index}"), "Months lived with you", d.months.to_string());
+            s.text(&format!("6.{index}"), "Months lived with you in the United States", d.months_in_us.to_string());
         }
         forms.push(s);
     }
@@ -1180,14 +1288,14 @@ pub fn premium_credit(
                 "Use full tax software.",
             );
         }
-        for month in 0..12 {
-            months[month].0 += policy.premiums[month].v();
-            let (seen, here) = (months[month].1, policy.benchmark[month].v());
+        for (month, sums) in months.iter_mut().enumerate() {
+            sums.0 += policy.premiums[month].v();
+            let (seen, here) = (sums.1, policy.benchmark[month].v());
             if seen > Decimal::ZERO && here > Decimal::ZERO && seen != here {
                 issues.unsupported("marketplace.benchmarks", "marketplace", "Your policies show different benchmark premiums for the same month", "Column B should be the same on every Form 1095-A for one household. When it is not, Publication 974 has you work out the right amount.", "Check for a corrected Form 1095-A, or use full tax software.");
             }
-            months[month].1 = seen.max(here);
-            months[month].2 += policy.advance[month].v();
+            sums.1 = seen.max(here);
+            sums.2 += policy.advance[month].v();
             if policy.premiums[month].v() > Decimal::ZERO && policy.benchmark[month].v().is_zero() {
                 issues.fix(
                     &format!("marketplace.{index}.benchmark"),
@@ -1220,8 +1328,8 @@ pub fn premium_credit(
     f.check("4c", "Other 48 states and DC", true);
     let ratio = (f.get("3") * dollars(100) / poverty).floor();
     // The instructions cap the entry at 401, and anything above exactly 400% is 401.
-    let over = f.get("3") > poverty * dollars(4);
-    let line5 = if over { dollars(401) } else { ratio };
+    let over = f.get("3") * dollars(100) > poverty * r.highest_percent;
+    let line5 = if over { r.highest_percent + Decimal::ONE } else { ratio };
     f.count("5", "Income as a percent of the poverty line", line5.try_into().unwrap_or(0), "Line 3 divided by line 4, rounded down");
     // Someone married without a joint return goes from line 5 to line 9.
     let still_married = head_and_still_married(facts, people);
@@ -1230,7 +1338,7 @@ pub fn premium_credit(
         f.check("6_no", "Not over 400%", !over);
         f.check("6_yes", "Over 400%", over);
     }
-    let too_low = line5 < dollars(100);
+    let too_low = line5 < r.lowest_percent;
     let mut credit_total = Decimal::ZERO;
     let eligible = !over && !separate && !(too_low && advance_total.is_zero());
     if too_low && !separate {
@@ -1247,7 +1355,8 @@ pub fn premium_credit(
     }
     if eligible {
         issues.review("marketplace.months", "marketplace", "Check that every month of coverage counts", "A month does not count if the person could have joined an affordable employer plan, Medicare or Medicaid, if an employer paid the premium back through an individual coverage HRA, or if the coverage ended because the premium was not paid. New for 2026: no month counts when you could only join because of a special enrollment period for people with low income.", "Instructions for Form 8962 (2026), What's New and Coverage month");
-        let figure = rules.premium_table.half_open(line5, 0).unwrap_or(dollars(996)) / dollars(10_000);
+        // The table holds ten-thousandths.
+        let figure = rules.premium_table.half_open(line5, 0).expect("the table covers everything up to 400%") / dollars(10_000);
         f.ratio("7", "Applicable figure", figure, "Table 2 in the instructions");
         f.set("8a", "Your yearly share", f.get("3") * figure, "Line 3 times line 7");
         f.set("8b", "Your monthly share", f.get("8a") / dollars(12), "Line 8a divided by 12");
@@ -1388,7 +1497,7 @@ pub fn additional_medicare(rules: &Rules, status: FilingStatus, wages: &Wages, s
     f.set("24", "Total additional withholding", f.get("22"), "Line 22");
     // The form is only filed when tax is due or an employer withheld the extra 0.9%.
     // A one-dollar difference on line 22 is rounding, not extra withholding.
-    let extra_withheld = f.get("22") > dollars(1) && wages.medicare_wages > dollars(200_000);
+    let extra_withheld = f.get("22") > dollars(1) && wages.medicare_wages > r.extra_withholding_start;
     if f.get("12") + f.get("18") > Decimal::ZERO || extra_withheld {
         f.attach_because("Wages or self-employment income are above the Additional Medicare Tax threshold");
     } else {
@@ -1463,7 +1572,7 @@ mod tests {
 
     #[test]
     fn care_rate_follows_the_2026_table() {
-        let rate = |agi: i64, joint| (care_rate(dollars(agi), joint) * dollars(100)).normalize();
+        let rate = |agi: i64, joint| (care_rate(rules(), dollars(agi), joint) * dollars(100)).normalize();
         assert_eq!(rate(15_000, false), dollars(50));
         assert_eq!(rate(15_001, false), dollars(49));
         assert_eq!(rate(43_000, false), dollars(36));

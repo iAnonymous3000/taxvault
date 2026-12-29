@@ -20,12 +20,16 @@ separate = [0, 12400, 50400, 105700, 201775, 256225, 384350]
 head = [0, 17700, 67450, 105700, 201750, 256200, 640600]
 
 [capital_gains]
-source = "Rev. Proc. 2025-32, section 4.03; Schedule D (Form 1040) 2026, line 21"
+source = "Rev. Proc. 2025-32, section 4.03; Schedule D (Form 1040) 2026, line 21; Form 6251 (2026), lines 31 to 37; IRS Topic 409 for collectibles"
 status = "final"
 zero_rate_max = { single = 49450, joint = 98900, separate = 49450, head = 66200 }
 fifteen_rate_max = { single = 545500, joint = 613700, separate = 306850, head = 579600 }
 loss_limit = 3000
 loss_limit_separate = 1500
+middle_rate = "0.15"
+top_rate = "0.20"
+section_1250_rate = "0.25"
+collectibles_rate = "0.28"
 
 [standard_deduction]
 source = "Rev. Proc. 2025-32, section 4.14; Form 1040 (2026), line 12e margin"
@@ -44,10 +48,14 @@ non_itemizer_max_joint = 2000
 itemizer_floor_rate = "0.005"
 receipt_threshold = 250
 form_8283_threshold = 500
+# The lowest of the yearly limits, which run from 20% to 60% of income
+limits_start_rate = "0.20"
 
 [additional_deductions]
 source = "Schedule 1-A (Form 1040) 2026"
 status = "final"
+# Tips, overtime and car loan interest shrink for each step of income over the threshold
+income_step = 1000
 tips_max = 25000
 overtime_max = 12500
 overtime_max_joint = 25000
@@ -72,6 +80,8 @@ salt_phaseout_start = 505000
 salt_phaseout_rate = "0.30"
 salt_floor = 10000
 mortgage_insurance_phaseout_start = 100000
+mortgage_insurance_step = 1000
+mortgage_insurance_range = 10000
 gambling_loss_rate = "0.90"
 # The line 18 question names this amount for every filing status
 overall_limit_question = 384350
@@ -96,16 +106,18 @@ wage_base = 184500
 minimum = 400
 
 [payroll]
-source = "Instructions for Form 1040 (2026), Schedule 3 line 11; Form 8959 (2026)"
+source = "Instructions for Form 1040 (2026), Schedule 3 line 11; Form 8959 (2026); General Instructions for Forms W-2 and W-3 (2026)"
 status = "draft"
 social_security_rate = "0.062"
 max_social_security = "11439.00"
 medicare_rate = "0.0145"
 additional_medicare_rate = "0.009"
 additional_medicare_threshold = { single = 200000, joint = 250000, separate = 125000, head = 200000 }
+# Every employer withholds the additional tax above this, whatever the filing status
+extra_withholding_start = 200000
 
 [deferrals]
-source = "Notice 2025-67; Instructions for Form 1040 (2026), line 1h"
+source = "Notice 2025-67; Instructions for Form 1040 (2026), line 1h; General Instructions for Forms W-2 and W-3 (2026) for Trump accounts"
 status = "draft"
 limit = 24500
 catch_up = 8000
@@ -116,6 +128,7 @@ simple_limit_higher = 18100
 simple_catch_up_higher = 3850
 simple_catch_up = 4000
 simple_catch_up_60_to_63 = 5250
+trump_account_limit = 2500
 
 [net_investment_income]
 source = "Form 8960 (2026) and instructions"
@@ -141,6 +154,7 @@ other_dependent = 500
 refundable_per_child = 1700
 phaseout_start = 200000
 phaseout_start_joint = 400000
+phaseout_step = 1000
 phaseout_rate = "0.05"
 earned_income_floor = 2500
 earned_income_rate = "0.15"
@@ -171,11 +185,25 @@ status = "draft"
 limit = 7500
 limit_age_50 = 8600
 covered_end = 91000
+covered_range = 10000
 covered_end_joint = 149000
+covered_range_joint = 20000
 uncovered_spouse_end = 252000
+uncovered_spouse_range = 10000
 separate_end = 10000
+separate_range = 10000
 roth_end = 168000
+roth_range = 15000
 roth_end_joint = 252000
+roth_range_joint = 10000
+# A reduced limit is rounded up to a multiple of the step, and is never less than the minimum
+reduced_step = 10
+reduced_minimum = 200
+
+[early_withdrawals]
+source = "Form 5329 (2026), line 4"
+status = "final"
+rate = "0.10"
 
 [charity_from_ira]
 source = "Instructions for Form 1040 (2026), lines 4a and 4b"
@@ -224,6 +252,7 @@ contribution_cap = 2000
 half = { single = 24250, joint = 48500, separate = 24250, head = 36375 }
 fifth = { single = 26250, joint = 52500, separate = 26250, head = 39375 }
 tenth = { single = 40250, joint = 80500, separate = 40250, head = 60375 }
+rates = ["0.5", "0.2", "0.1"]
 
 [education_credits]
 source = "Form 8863 (2026)"
@@ -232,12 +261,32 @@ phaseout_end = 90000
 phaseout_end_joint = 180000
 phaseout_range = 10000
 phaseout_range_joint = 20000
+opportunity_expenses = 4000
+# The first dollars count in full, the rest at the rate
+opportunity_full = 2000
+opportunity_rate = "0.25"
+refundable_rate = "0.40"
+lifetime_expenses = 10000
+lifetime_rate = "0.20"
 
 [dependent_care]
 source = "Form 2441 (2026) and instructions, line 8 table"
 status = "final"
 one_person = 3000
 two_people = 6000
+# The rate falls by one point for each step of income, first to first_lowest and then to lowest_rate
+first_rate = "0.50"
+first_start = 15000
+first_step = 2000
+first_lowest = "0.35"
+second_start = 75000
+second_start_joint = 150000
+second_step = 2000
+second_step_joint = 4000
+lowest_rate = "0.20"
+# Earnings that count for each month of a student or disabled spouse, for one person in care or more
+student_month = 250
+student_month_two = 500
 benefit_exclusion = 7500
 benefit_exclusion_separate = 3750
 
@@ -252,6 +301,8 @@ source = "Form 8962 (2026) and instructions, Tables 1-1 and 2"
 status = "draft"
 poverty_first = 15650
 poverty_each = 5500
+lowest_percent = 100
+highest_percent = 400
 
 [penalty]
 source = "Section 6654; Form 1040-ES (2026); Instructions for Form 1040 (2026), line 38"
@@ -269,12 +320,24 @@ base = 25000
 base_joint = 32000
 second = 9000
 second_joint = 12000
+first_rate = "0.50"
+second_rate = "0.85"
 
 [dependents]
 source = "Rev. Proc. 2025-32, section 4.23; Instructions for Form 1040 (2026)"
 status = "draft"
 qualifying_relative_income = 5300
 kiddie_tax_unearned = 2700
+
+[filing]
+source = "Instructions for Form 1040 (2026), Chart A"
+status = "draft"
+separate_gross = 5
+
+[schedule_b]
+source = "Schedule B (Form 1040) 2026, Part III"
+status = "final"
+over = 1500
 
 [nonresident]
 source = "Form 1040-NR and Schedules OI and NEC (2026); Publication 519 (2025), chapters 1, 4 and 5; Instructions for Form 1040-NR (2026)"
@@ -283,4 +346,15 @@ flat_rate = "0.30"
 presence_days = 183
 presence_minimum = 31
 student_exempt_years = 5
+# A third of the days of the year before count, and a sixth of those of the year before that
+presence_parts = [3, 6]
+closer_connection_days = 183
 gain_presence_days = 183
+column_rates = ["0.10", "0.15", "0.30"]
+# Item K of Schedule OI
+high_pay = 250000
+
+[treaty]
+source = "Publication 901 (September 2024), Commonwealth of Independent States"
+status = "final"
+living_costs = 10000

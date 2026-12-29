@@ -7,15 +7,17 @@ use taxvault_core::{dollars, money, pos, ExemptGroup, FilingStatus, ImmigrationG
 
 use crate::income::Income;
 use crate::issues::Issues;
-use crate::rules::TREATY_TABLE;
+use crate::rules::{rules, TREATY_TABLE};
 
 const SECTION: &str = "treaty";
 pub const SOURCE: &str = "IRS Publication 4011 (Rev. 10-2026); Tax Treaty Tables 1 and 2; Publication 901";
 const RESIDENTS: &str =
     "Publication 519, chapter 9, Students, Apprentices, Trainees, Teachers, Professors, and Researchers Who Became Resident Aliens";
 
-/// "limited" in the table. Publication 901, Commonwealth of Independent States: less than this in a year.
-const LIVING_COSTS: i64 = 10_000;
+/// "limited" in the table: money for living costs is exempt when it is less than this in a year.
+fn living_costs_limit() -> Decimal {
+    rules().federal.treaty.living_costs
+}
 
 #[derive(Clone, Copy)]
 struct Row {
@@ -196,7 +198,7 @@ fn exemptions(country: &str, student: bool) -> String {
     let list: Vec<String> = [
         row("scholarship").map(|r| match r.amount {
             "limited" => {
-                format!("less than {} a year of scholarship money for living costs{}", money(dollars(LIVING_COSTS)), time(&r))
+                format!("less than {} a year of scholarship money for living costs{}", money(living_costs_limit()), time(&r))
             }
             _ => format!("scholarship money{}", time(&r)),
         }),
@@ -282,6 +284,8 @@ pub struct Claims {
     pub in_1042s: Decimal,
     /// Pay on Forms 1042-S that the payer left untaxed, without a claim for it.
     pub taxed_pay: Decimal,
+    /// Claims for income that no payer left untaxed. Their reasons have to go with the return.
+    pub not_left_untaxed: Decimal,
     pub taxed_by_state: Decimal,
     /// Country, article and amount of each claim, for Schedule 1, line 8z.
     pub note: String,
@@ -646,11 +650,11 @@ pub fn claims(facts: &Return, wages: Decimal, income: &Income, resident: bool, i
             );
         }
     }
-    if let Some((country, sum)) = living_costs.filter(|(_, sum)| *sum >= dollars(LIVING_COSTS)) {
+    if let Some((country, sum)) = living_costs.filter(|(_, sum)| *sum >= living_costs_limit()) {
         issues.fix(
             "treaty.living_costs",
             SECTION,
-            format!("The treaty with {} exempts less than {} a year", named(country), money(dollars(LIVING_COSTS))),
+            format!("The treaty with {} exempts less than {} a year", named(country), money(living_costs_limit())),
             format!("It covers a scholarship for ordinary living costs, and you claimed {}. Lower the claim. What a Form 1042-S shows above that is taxed, and TaxVault adds it to your income.", money(sum)),
         );
     }
@@ -674,6 +678,8 @@ pub fn claims(facts: &Return, wages: Decimal, income: &Income, resident: bool, i
     without_a_claim(&mut claims, &on_forms, facts, income, resident, issues);
     claims.in_w2 = claims.in_w2.min(wages.max(Decimal::ZERO));
     claims.in_other_income = claims.in_other_income.min(other);
+    let on_no_paper: Decimal = list.iter().filter(|claim| claim.entered == TreatyPlace::Nowhere).map(|claim| claim.amount.v()).sum();
+    claims.not_left_untaxed = claims.in_other_income + on_no_paper + pos(claims.in_1042s);
     if claims.total > dollars(0) {
         let limits = "Each treaty sets its own yearly amount and number of years, and some take the benefit back if you stay too long. Employers often stop applying a treaty early.";
         if resident {

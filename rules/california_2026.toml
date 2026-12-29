@@ -23,7 +23,7 @@ behavioral_health_start = 1000000
 behavioral_health_rate = "0.01"
 
 [deductions]
-source = "FTB Tax News, October 2026, 2026 Indexing; FTB indexing memorandum of September 3, 2026; Form 540 booklet and Schedule CA (540), 2025, for dependents and the 2% floor"
+source = "FTB Tax News, October 2026, 2026 Indexing; FTB indexing memorandum of September 3, 2026; Form 540 booklet and Schedule CA (540), 2025, for dependents and the 2% floor; Internal Revenue Code, section 170(b)(1)(A), as of January 1, 2025, for gifts"
 status = "prior_year"
 standard = { single = 5900, joint = 11800, separate = 5900, head = 11800 }
 dependent_minimum = 1350
@@ -32,6 +32,9 @@ high_income = { single = 260778, joint = 521561, separate = 260778, head = 39117
 itemized_reduction_rate = "0.06"
 itemized_reduction_cap = "0.80"
 job_expense_floor = "0.02"
+# For gifts to public charities. California follows federal law as of January 1, 2025. That law has a
+# higher limit for cash. No state document has confirmed whether it counts here, so this is the lower one.
+gift_limit_rate = "0.50"
 
 [credits]
 source = "FTB indexing memorandum of September 3, 2026"
@@ -53,17 +56,20 @@ status = "final"
 rate = "0.025"
 
 [amt]
-source = "FTB indexing memorandum of September 3, 2026; Schedule P (540), 2025, for the rate"
+source = "FTB indexing memorandum of September 3, 2026; Schedule P (540), 2025, for the rate; Internal Revenue Code, section 55(d)(2), as of January 1, 2025, for the phase-out"
 status = "prior_year"
 exemption = { single = 95902, joint = 127872, separate = 63932, head = 95902 }
 phaseout_start = { single = 359633, joint = 479512, separate = 239752, head = 359633 }
+phaseout_rate = "0.25"
 rate = "0.07"
 
 [differences]
-source = "Instructions for Schedule CA (540) 2025; FTB conformity date of January 1, 2025"
+source = "Instructions for Schedule CA (540) 2025; FTB conformity date of January 1, 2025; Revenue and Taxation Code, section 17052.6, for care"
 status = "prior_year"
 care_exclusion = 5000
 care_exclusion_separate = 2500
+# No state credit for care above this federal income
+care_credit_agi = 100000
 
 [filing]
 source = "FTB indexing memorandum of September 3, 2026"

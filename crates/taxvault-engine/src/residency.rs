@@ -6,14 +6,14 @@
 
 use rust_decimal::Decimal;
 use serde::Serialize;
-use taxvault_core::{DateYmd, ExemptDays, ExemptGroup, FilingStatus, ImmigrationGroup, Return, YesNo};
+use taxvault_core::{DateYmd, ElectionHistory, ExemptDays, ExemptGroup, FilingStatus, ImmigrationGroup, Return};
 
 use crate::issues::Issues;
 use crate::rules::Rules;
 
 const SECTION: &str = "residency";
 const PUB519: &str = "Publication 519, chapter 1; Instructions for Form 1040-NR (2026)";
-const ELECTION: &str = "In the first year, both of you sign a statement that declares the choice and gives each person's name, address and taxpayer number. The return then has to include the worldwide income of both. If one of you was still a nonresident on December 31, the choice also covers later years until it is ended. It can cost treaty benefits. Compare it with filing separately before you choose.";
+const ELECTION: &str = "In the first year, both of you sign a statement that declares the choice and gives each person's name, address and taxpayer number. The return then has to include the worldwide income of both. If one of you was still a nonresident on December 31, the choice also covers later years until it is ended. If both of you were residents by then, it covers this year only, and neither of you can make it a second time. It can cost treaty benefits. Compare it with filing separately before you choose.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -41,8 +41,9 @@ pub struct Determination {
     /// Nonresident in F, J, M or Q status, whose authorized job is outside Social Security. This
     /// does not end with the exempt years.
     pub payroll_tax_exempt: bool,
-    /// Taxed as a resident by election with a spouse.
-    pub spouse_election: bool,
+    /// Nonresidents for all or part of the year whom the choice with a spouse makes residents.
+    pub elected_you: bool,
+    pub elected_spouse: bool,
     /// Questions that only matter for some people, and matter for this one. The screen
     /// shows them, and each has to be answered.
     pub asks: Vec<&'static str>,
@@ -62,7 +63,8 @@ impl Determination {
             steps,
             needs_8843: false,
             payroll_tax_exempt: false,
-            spouse_election: false,
+            elected_you: false,
+            elected_spouse: false,
             asks: vec![],
         }
     }
@@ -70,6 +72,11 @@ impl Determination {
     fn asking(mut self, asks: &[&'static str]) -> Self {
         self.asks = asks.to_vec();
         self
+    }
+
+    /// Someone on this return is taxed as a resident only by the choice with a spouse.
+    pub fn elected(&self) -> bool {
+        self.elected_you || self.elected_spouse
     }
 }
 
@@ -137,78 +144,113 @@ pub fn determine(facts: &Return, rules: &Rules, issues: &mut Issues) -> Determin
                 "residency.spouse_election",
                 SECTION,
                 "Say whether you and your spouse choose to be taxed as residents",
-                "Someone whose spouse was a U.S. citizen or resident on December 31, 2026 can choose to file a joint Form 1040 on worldwide income. Answer no to keep Form 1040-NR.",
+                "Someone whose spouse was a U.S. citizen or resident on December 31, 2026 can choose to file a joint Form 1040 on worldwide income. A choice from an earlier year can still apply too. Answer no to keep Form 1040-NR.",
             );
         }
     }
+    let joint = facts.filing.status == FilingStatus::MarriedJoint;
+    let ended = r.election_history == ElectionHistory::Ended;
     if election_open && r.spouse_election.yes() {
-        // The choice covers income tax only. Social Security and Medicare still see a nonresident.
-        let payroll_tax_exempt = result.payroll_tax_exempt;
-        result = Determination::new(
-            Track::Resident,
-            "You file a joint Form 1040 because you and your spouse choose to be taxed as residents.",
-            vec![
-                "Your spouse is a U.S. citizen or resident at the end of 2026, and you both elect to treat you as a resident for the whole year.".into(),
-                "Your worldwide income for the whole year goes on the return.".into(),
-            ],
-        );
-        result.spouse_election = true;
-        result.payroll_tax_exempt = payroll_tax_exempt;
-        result.asks.push("spouse_election");
-        issues.0.retain(|issue| issue.code != "residency.dual");
-        if facts.filing.status != FilingStatus::MarriedJoint {
-            issues.fix(
-                "residency.election_joint",
-                "filing",
-                "The election with your spouse needs a joint return",
-                "Couples who choose to treat a nonresident spouse as a resident must file jointly in the first year.",
+        if ended {
+            result.asks.push("election_history");
+            issues.note(
+                "residency.election_ended",
+                SECTION,
+                "The choice to be taxed as residents has ended",
+                "Neither of you can make it again, so the rules for your own days decide which return you file.",
+                "Publication 519, chapter 1, Ending the Choice",
             );
+        } else {
+            // The choice covers income tax only. Social Security and Medicare still see a nonresident,
+            // and the days that did not count still need their form.
+            let before = result;
+            let (headline, first_step) = if r.election_history == ElectionHistory::Applies {
+                (
+                    "You file Form 1040 because an earlier choice of you and your spouse still applies.",
+                    "You and your spouse chose in an earlier year to treat you as a resident. Until that choice ends, it covers every year in which one of you is a U.S. citizen or resident for some time.",
+                )
+            } else {
+                (
+                    "You file a joint Form 1040 because you and your spouse choose to be taxed as residents.",
+                    "Your spouse is a U.S. citizen or resident at the end of 2026, and you both elect to treat you as a resident for the whole year.",
+                )
+            };
+            let steps = vec![first_step.into(), "Your worldwide income for the whole year goes on the return.".into()];
+            result = Determination::new(Track::Resident, headline, steps);
+            result.elected_you = true;
+            result.payroll_tax_exempt = before.payroll_tax_exempt;
+            result.needs_8843 = before.needs_8843;
+            // The same answers decide about the days, so they stay on screen.
+            result.asks = before.asks;
+            issues.0.retain(|issue| !["residency.dual", "residency.prior_form"].contains(&issue.code.as_str()));
+            // An earlier choice made Form 1040 the right one for last year too. Without it the questions
+            // about last year's return are not on screen.
+            if r.election_history == ElectionHistory::First {
+                prior_form("", issues);
+            }
+            earlier_choice(r.election_history, joint, SECTION, "Attach a signed statement for the resident election", &mut result, issues);
         }
-        issues.review(
-            "residency.election_statement",
-            SECTION,
-            "Attach a signed statement for the resident election",
-            ELECTION,
-            "Publication 519, chapter 1, Nonresident Spouse Treated as a Resident",
-        );
     }
 
-    // The same choice, seen from a citizen or resident whose spouse is the nonresident.
-    if result.track == Track::Resident && !result.spouse_election && facts.filing.status == FilingStatus::MarriedJoint {
+    // The same choice, seen from a citizen or resident whose spouse is the nonresident. It goes on
+    // when the two of them file separately. In some couples it makes residents of both.
+    if result.track == Track::Resident && (joint || facts.filing.status == FilingStatus::MarriedSeparate) {
         result.asks.push("spouse_resident");
         if r.spouse_resident.unanswered() {
             issues.fix(
                 "residency.spouse_resident",
                 "people",
                 "Say whether your spouse was a U.S. citizen or resident for all of 2026",
-                "A couple can file together only if both were, or if both choose to treat the other one as a resident for the whole year.",
+                if joint {
+                    "A couple can file together only if both were, or if both choose to treat the other one as a resident for the whole year. The return names everyone who is treated that way."
+                } else {
+                    "If the two of you once chose to treat a nonresident spouse as a resident, that choice can still apply, and Form 1040 has a box for it."
+                },
             );
+        } else if r.spouse_resident.no() && result.elected_you {
+            result.elected_spouse = true;
         } else if r.spouse_resident.no() {
             result.asks.push("spouse_treated");
-            match r.spouse_election {
-                YesNo::Unanswered => issues.fix(
+            if r.spouse_election.yes() && !ended {
+                result.elected_spouse = true;
+                earlier_choice(r.election_history, joint, "people", "Attach a signed statement about your spouse", &mut result, issues);
+            } else if r.spouse_election.unanswered() {
+                issues.fix(
                     "residency.spouse_treated",
                     "people",
-                    "Say whether you both choose to treat your spouse as a resident",
-                    "Without that choice a couple with a nonresident spouse cannot file a joint return.",
-                ),
-                YesNo::No => issues.fix(
-                    "residency.spouse_joint",
-                    "filing",
-                    "You cannot file a joint return without that choice",
-                    "Choose married filing separately. If you keep a home for a child or another relative, look at head of household too.",
-                ),
-                YesNo::Yes => {
-                    result.spouse_election = true;
-                    issues.review(
-                        "residency.election_statement",
-                        "people",
-                        "Attach a signed statement about your spouse",
-                        ELECTION,
-                        "Publication 519, chapter 1, Nonresident Spouse Treated as a Resident",
+                    if joint {
+                        "Say whether you both choose to treat your spouse as a resident"
+                    } else {
+                        "Say whether an earlier choice still treats your spouse as a resident"
+                    },
+                    if joint {
+                        "Without that choice a couple with a nonresident spouse cannot file a joint return."
+                    } else {
+                        "Couples make this choice on a joint return, and it goes on when they file separately later. Form 1040 then asks for a mark and the name of your spouse."
+                    },
+                );
+            } else {
+                if ended {
+                    result.asks.push("election_history");
+                }
+                if joint {
+                    issues.fix(
+                        "residency.spouse_joint",
+                        "filing",
+                        "You cannot file a joint return without that choice",
+                        format!("{}Choose married filing separately. If you keep a home for a child or another relative, look at head of household too.", if ended { "Your earlier choice has ended, and neither of you can make it again. " } else { "" }),
                     );
                 }
             }
+        }
+        if joint && result.elected_spouse {
+            issues.review(
+                "residency.spouse_8843",
+                "people",
+                "Add Form 8843 for your spouse, if days of your spouse did not count",
+                "Your spouse needs a Form 8843 of their own if days in the United States in 2026 did not count, because your spouse was a student, teacher or trainee in F, J, M or Q status or the family of one. The choice to be taxed as a resident does not change that. TaxVault does not make that form. Fill it in from irs.gov and mail it with this return. Without such days there is nothing to add.",
+                "Form 8843 (2026) instructions, Who Must File; Publication 519, chapter 1",
+            );
         }
     }
 
@@ -226,6 +268,37 @@ pub fn determine(facts: &Return, rules: &Rules, issues: &mut Issues) -> Determin
         );
     }
     result
+}
+
+/// What follows from when a couple made the choice. The first year takes a joint return and a statement.
+fn earlier_choice(history: ElectionHistory, joint: bool, section: &str, statement: &str, result: &mut Determination, issues: &mut Issues) {
+    result.asks.push("election_history");
+    match history {
+        ElectionHistory::Unanswered => issues.fix(
+            "residency.election_history",
+            section,
+            "Say when the two of you made the choice to be taxed as residents",
+            "The first year takes a joint return and a statement that you both sign. Later years do not. Once the choice has ended, neither of you can make it again.",
+        ),
+        ElectionHistory::First => {
+            if !joint {
+                issues.fix(
+                    "residency.election_joint",
+                    "filing",
+                    "The election with your spouse needs a joint return",
+                    "Couples who choose to treat a nonresident spouse as a resident must file jointly in the first year.",
+                );
+            }
+            issues.review(
+                "residency.election_statement",
+                section,
+                statement,
+                ELECTION,
+                "Publication 519, chapter 1, Nonresident Spouse Treated as a Resident",
+            );
+        }
+        ElectionHistory::Applies | ElectionHistory::Ended => {}
+    }
 }
 
 fn dual(issues: &mut Issues, why: &str) -> Determination {
@@ -382,6 +455,31 @@ fn presence(facts: &Return, rules: &Rules, issues: &mut Issues) -> Determination
     } else {
         days
     };
+    // Days stay out of the count only for someone who kept to the rules of the status.
+    let left_out = countable < days;
+    let mut asks = Vec::new();
+    if left_out {
+        asks.push("followed_rules");
+        // Blank, the return still counts as the likelier one, and the open question holds it back.
+        if r.followed_rules.unanswered() {
+            issues.fix(
+                "residency.followed_rules",
+                SECTION,
+                "Say whether you followed the rules of your F, J, M or Q status in 2026",
+                "Days in that status stay out of the count only if you did not break its rules in a way that could cost you the status, for example by working without permission.",
+            );
+        }
+        if r.followed_rules.no() {
+            return stopped(
+                issues,
+                "residency.followed_rules",
+                "Your days may count after all",
+                "Your days in F, J, M or Q status may count toward the presence test if you broke the rules of the status, even if nobody took your visa away. That can change which return you file and how much tax you owe.",
+                steps,
+            )
+            .asking(&asks);
+        }
+    }
 
     // Earlier years only matter once there are enough countable days in 2026.
     let prior = |days: Option<u16>, exempt: ExemptDays, counted: Option<u16>| match exempt {
@@ -390,8 +488,8 @@ fn presence(facts: &Return, rules: &Rules, issues: &mut Issues) -> Determination
         ExemptDays::None | ExemptDays::Unanswered => days.unwrap_or(0),
     };
     let earlier_years_count = countable >= nr.presence_minimum;
-    let mut asks = if earlier_years_count { vec!["prior_exempt"] } else { vec![] };
     if earlier_years_count {
+        asks.push("prior_exempt");
         if r.days_prior1.is_none() || r.days_prior2.is_none() {
             issues.fix(
                 "residency.prior_days",
@@ -416,7 +514,8 @@ fn presence(facts: &Return, rules: &Rules, issues: &mut Issues) -> Determination
     }
     let first = prior(r.days_prior1, r.prior1_exempt, r.prior1_counted);
     let second = prior(r.days_prior2, r.prior2_exempt, r.prior2_counted);
-    let weighted = Decimal::from(countable) + Decimal::from(first) / Decimal::from(3) + Decimal::from(second) / Decimal::from(6);
+    let [third, sixth] = nr.presence_parts;
+    let weighted = Decimal::from(countable) + Decimal::from(first) / third + Decimal::from(second) / sixth;
     let met = countable >= nr.presence_minimum && weighted >= nr.presence_days;
     steps.push(if earlier_years_count {
         format!(
@@ -461,13 +560,19 @@ fn presence(facts: &Return, rules: &Rules, issues: &mut Issues) -> Determination
         }
         let arrived_late = first_day.is_some_and(|day| day.ordinal() > 1);
         let counted_from_january = !exempt_now;
-        if r.moved_away.yes() {
-            return dual(issues, "You meet the presence test but left the United States for good during 2026. Your residency lasts through December 31 unless you file a statement that it ended on the day you left. A preparer can tell you which is better.").asking(&asks);
+        let split = if r.moved_away.yes() {
+            Some("You meet the presence test but left the United States for good during 2026. Your residency lasts through December 31 unless you file a statement that it ended on the day you left. A preparer can tell you which is better.")
+        } else if !r.resident_last_year.yes() && (arrived_late || !counted_from_january) {
+            Some("You meet the presence test, but your residency started part way through 2026.")
+        } else {
+            None
+        };
+        if let Some(why) = split {
+            let mut result = dual(issues, why).asking(&asks);
+            result.needs_8843 = left_out;
+            return result;
         }
-        if !r.resident_last_year.yes() && (arrived_late || !counted_from_january) {
-            return dual(issues, "You meet the presence test, but your residency started part way through 2026.").asking(&asks);
-        }
-        if days < 183 {
+        if days < nr.closer_connection_days {
             issues.review(
                 "residency.closer_connection",
                 SECTION,
@@ -549,6 +654,7 @@ mod tests {
     use super::*;
     use crate::issues::Level;
     use crate::rules::rules;
+    use taxvault_core::YesNo;
 
     fn student(years_before: u8) -> Return {
         let mut facts = Return { tax_year: 2026, ..Return::default() };
@@ -557,6 +663,7 @@ mod tests {
         r.exempt_group = ExemptGroup::Student;
         r.exempt_years_before = Some(years_before);
         r.exempt_all_year = YesNo::Yes;
+        r.followed_rules = YesNo::Yes;
         r.days_current = Some(350);
         r.days_prior1 = Some(360);
         r.days_prior2 = Some(360);
@@ -685,15 +792,63 @@ mod tests {
         }
     }
 
-    /// Sections 6013(g) and 3121(b)(19): the choice with a spouse changes income tax only.
+    /// Sections 6013(g) and 3121(b)(19): the choice with a spouse changes income tax only. The days
+    /// that did not count still need Form 8843.
     #[test]
-    fn the_election_keeps_the_payroll_tax_exemption() {
+    fn the_election_keeps_the_payroll_tax_exemption_and_form_8843() {
         let mut facts = student(2);
         facts.filing.status = FilingStatus::MarriedJoint;
         facts.residency.spouse_election = YesNo::Yes;
         let (result, _) = run(&facts);
         assert_eq!(result.track, Track::Resident);
-        assert!(result.spouse_election && result.payroll_tax_exempt);
+        assert!(result.elected_you && result.payroll_tax_exempt && result.needs_8843);
+        // The same after a spring change of status, which would split the year.
+        (facts.residency.exempt_all_year, facts.residency.nonexempt_days) = (YesNo::No, Some(200));
+        assert!(run(&facts).0.needs_8843);
+    }
+
+    /// Section 6013(g)(4) and (6): a choice from an earlier year goes on, and it ends only once.
+    #[test]
+    fn an_earlier_election_goes_on_or_has_ended() {
+        let mut facts = student(2);
+        facts.residency.spouse_election = YesNo::Yes;
+        facts.residency.spouse_resident = YesNo::Yes;
+        let with = |facts: &Return, history, status| {
+            let mut facts = facts.clone();
+            facts.residency.election_history = history;
+            facts.filing.status = status;
+            let (result, issues) = run(&facts);
+            (result.track, issues.0.into_iter().filter(|issue| issue.level == Level::Fix).map(|issue| issue.code).collect::<Vec<_>>())
+        };
+        let (joint, separate) = (FilingStatus::MarriedJoint, FilingStatus::MarriedSeparate);
+        for status in [joint, separate] {
+            assert_eq!(
+                with(&facts, ElectionHistory::Unanswered, status),
+                (Track::Resident, vec!["residency.election_history".to_string()])
+            );
+            assert_eq!(with(&facts, ElectionHistory::Applies, status), (Track::Resident, vec![]));
+            assert_eq!(with(&facts, ElectionHistory::Ended, status), (Track::Nonresident, vec![]));
+        }
+        assert_eq!(with(&facts, ElectionHistory::First, joint), (Track::Resident, vec![]));
+        assert_eq!(with(&facts, ElectionHistory::First, separate), (Track::Resident, vec!["residency.election_joint".to_string()]));
+    }
+
+    /// Treasury Regulation 301.7701(b)-3(b)(6): days count for someone who broke the rules of the status.
+    #[test]
+    fn days_stay_out_of_the_count_only_for_those_who_followed_the_rules() {
+        let mut facts = student(2);
+        assert!(run(&facts).0.asks.contains(&"followed_rules"));
+        for (answer, track, level) in [(YesNo::Unanswered, Track::Nonresident, Level::Fix), (YesNo::No, Track::Unknown, Level::Unsupported)]
+        {
+            facts.residency.followed_rules = answer;
+            let (result, issues) = run(&facts);
+            assert_eq!(result.track, track);
+            assert!(issues.0.iter().any(|issue| issue.code == "residency.followed_rules" && issue.level == level));
+        }
+        // Once the exempt years are used up, every day counts anyway.
+        let mut facts = student(5);
+        facts.residency.followed_rules = YesNo::Unanswered;
+        assert_eq!(run(&facts).0.track, Track::Resident);
     }
 
     #[test]
@@ -741,8 +896,8 @@ mod tests {
             assert_eq!(result.track, Track::Unknown, "{code}");
             assert!(issues.0.iter().any(|issue| issue.code == code && issue.level == Level::Fix), "{code}");
         }
-        // Exempt all year: 2025 and 2024 cannot change the form, so nothing more is asked.
-        assert!(run(&student(2)).0.asks.is_empty() || run(&student(2)).0.asks == ["spouse_election"]);
+        // Exempt all year: 2025 and 2024 cannot change the form, so nobody asks about them.
+        assert_eq!(run(&student(2)).0.asks, ["followed_rules", "spouse_election"]);
     }
 
     #[test]
@@ -776,12 +931,13 @@ mod tests {
         let codes = |facts: &Return| {
             let (result, issues) = run(facts);
             assert_eq!(result.track, Track::Resident);
-            (result.spouse_election, issues.0.into_iter().map(|issue| issue.code).collect::<Vec<_>>())
+            (result.elected_spouse, issues.0.into_iter().map(|issue| issue.code).collect::<Vec<_>>())
         };
-        facts.filing.status = FilingStatus::MarriedSeparate;
-        assert_eq!(codes(&facts), (false, vec![]));
-        facts.filing.status = FilingStatus::MarriedJoint;
-        assert_eq!(codes(&facts), (false, vec!["residency.spouse_resident".into()]));
+        // A choice from an earlier joint return can go on, so a separate return asks too.
+        for status in [FilingStatus::MarriedSeparate, FilingStatus::MarriedJoint] {
+            facts.filing.status = status;
+            assert_eq!(codes(&facts), (false, vec!["residency.spouse_resident".into()]));
+        }
         facts.residency.spouse_resident = YesNo::Yes;
         assert_eq!(codes(&facts), (false, vec![]));
         facts.residency.spouse_resident = YesNo::No;
@@ -789,13 +945,25 @@ mod tests {
         facts.residency.spouse_election = YesNo::No;
         assert_eq!(codes(&facts), (false, vec!["residency.spouse_joint".into()]));
         facts.residency.spouse_election = YesNo::Yes;
-        assert_eq!(codes(&facts), (true, vec!["residency.election_statement".into()]));
+        assert_eq!(codes(&facts), (true, vec!["residency.election_history".into(), "residency.spouse_8843".into()]));
+        facts.residency.election_history = ElectionHistory::First;
+        assert_eq!(codes(&facts), (true, vec!["residency.election_statement".into(), "residency.spouse_8843".into()]));
+        facts.residency.election_history = ElectionHistory::Applies;
+        assert_eq!(codes(&facts), (true, vec!["residency.spouse_8843".into()]));
+        facts.residency.election_history = ElectionHistory::Ended;
+        assert_eq!(codes(&facts), (false, vec!["residency.spouse_joint".into()]));
+        // On a separate return there is nothing to choose, and an earlier choice needs no statement.
+        facts.filing.status = FilingStatus::MarriedSeparate;
+        assert_eq!(codes(&facts), (false, vec![]));
+        facts.residency.election_history = ElectionHistory::Applies;
+        assert_eq!(codes(&facts), (true, vec![]));
     }
 
     #[test]
     fn spouse_election_overrides_nonresident_and_requires_joint() {
         let mut facts = student(2);
         facts.residency.spouse_election = YesNo::Yes;
+        facts.residency.election_history = ElectionHistory::First;
         let (result, issues) = run(&facts);
         assert_eq!(result.track, Track::Resident);
         assert!(issues.0.iter().any(|i| i.code == "residency.election_joint"));

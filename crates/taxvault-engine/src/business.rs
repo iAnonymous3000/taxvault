@@ -23,13 +23,14 @@ pub struct BusinessResult {
 }
 
 impl BusinessResult {
-    /// The rows of Form 8995, line 1.
-    pub fn trades(&self) -> Vec<Trade> {
+    /// The rows of Form 8995, line 1. There is one Schedule C for each business, in the same order.
+    pub fn trades(&self, facts: &Return) -> Vec<Trade> {
         self.schedules
             .iter()
-            .map(|s| {
+            .zip(&facts.businesses)
+            .map(|(s, business)| {
                 let name = Some(s.text_of("C")).filter(|name| !name.is_empty()).unwrap_or_else(|| s.text_of("A"));
-                Trade { name, number: s.text_of("D"), profit: s.get("31") }
+                Trade { name, number: s.text_of("D"), profit: s.get("31"), active: business.materially_participated.yes() }
             })
             .collect()
     }
@@ -544,7 +545,6 @@ pub struct QbiInputs {
     pub taxable_income: Decimal,
     /// Qualified dividends plus net capital gain.
     pub capital_gain: Decimal,
-    pub materially_participated: bool,
 }
 
 /// One row of Form 8995, line 1.
@@ -552,6 +552,8 @@ pub struct Trade {
     pub name: String,
     pub number: String,
     pub profit: Decimal,
+    /// The owner works in it regularly (material participation).
+    pub active: bool,
 }
 
 /// Form 8995. Returns `None` if there is no qualified income, and raises an issue when
@@ -603,7 +605,10 @@ pub fn form_8995(rules: &Rules, status: FilingStatus, input: &QbiInputs, trades:
     f.minus_floor("13", "Line 11 minus line 12", "11", "12");
     f.times("14", "Income limit", "13", r.rate);
     f.smaller("15", "Smaller of line 10 or line 14", "10", "14");
-    let minimum = if f.get("4") >= r.minimum_income && input.materially_participated { r.minimum_deduction } else { Decimal::ZERO };
+    // Section 199A(i): the businesses that the owner works in have to reach the minimum by themselves.
+    let rows = trades.iter().enumerate().filter(|(_, trade)| trade.active);
+    let active = rows.map(|(row, _)| f.get(&format!("1.{row}.c"))).sum::<Decimal>() + f.get("3");
+    let minimum = if active >= r.minimum_income { r.minimum_deduction } else { Decimal::ZERO };
     f.set(
         "16",
         "Minimum deduction",
@@ -660,7 +665,7 @@ mod tests {
     }
 
     fn trades(profits: &[i64]) -> Vec<Trade> {
-        profits.iter().map(|p| Trade { name: "Consulting".into(), number: String::new(), profit: dollars(*p) }).collect()
+        profits.iter().map(|p| Trade { name: "Consulting".into(), number: String::new(), profit: dollars(*p), active: true }).collect()
     }
 
     fn run(b: Business) -> (Form, Issues) {
@@ -730,7 +735,6 @@ mod tests {
             loss_carryover: Decimal::ZERO,
             taxable_income: dollars(220_000),
             capital_gain: Decimal::ZERO,
-            materially_participated: true,
         };
         for (status, stopped) in [(FilingStatus::SurvivingSpouse, true), (FilingStatus::MarriedJoint, false)] {
             let mut issues = Issues::default();
@@ -752,7 +756,6 @@ mod tests {
                 loss_carryover: Decimal::ZERO,
                 taxable_income: dollars(60_000),
                 capital_gain: Decimal::ZERO,
-                materially_participated: true,
             },
             &trades(&[1_200]),
             &mut issues,
@@ -760,6 +763,34 @@ mod tests {
         .unwrap();
         assert_eq!(f.get("15"), dollars(223));
         assert_eq!(f.get("17"), dollars(400));
+    }
+
+    #[test]
+    fn qbi_minimum_deduction_looks_at_active_businesses_only() {
+        // Profit of each business, whether the owner works in it, the loss from last year, line 16.
+        let cases = [
+            (vec![(450, true), (1_450, false)], 0, 0),
+            (vec![(450, true), (1_450, true)], 0, 400),
+            (vec![(1_000, true), (5, false)], 0, 400),
+            (vec![(999, true), (5_000, false)], 0, 0),
+            (vec![(1_500, true), (-800, false)], 0, 400),
+            (vec![(1_500, true), (-800, true)], 0, 0),
+            (vec![(1_500, true)], 800, 0),
+        ];
+        for (businesses, loss, line_16) in cases {
+            let trades: Vec<Trade> =
+                businesses.iter().map(|(profit, active)| Trade { active: *active, ..trades(&[*profit]).remove(0) }).collect();
+            let input = QbiInputs {
+                net_profit: trades.iter().map(|trade| trade.profit).sum(),
+                reductions: Decimal::ZERO,
+                reit_dividends: Decimal::ZERO,
+                loss_carryover: dollars(loss),
+                taxable_income: dollars(60_000),
+                capital_gain: Decimal::ZERO,
+            };
+            let f = form_8995(rules(), FilingStatus::Single, &input, &trades, &mut Issues::default()).unwrap();
+            assert_eq!(f.get("16"), dollars(line_16), "{businesses:?} minus {loss}");
+        }
     }
 
     #[test]
@@ -771,7 +802,6 @@ mod tests {
             loss_carryover: Decimal::ZERO,
             taxable_income: dollars(90_000),
             capital_gain: Decimal::ZERO,
-            materially_participated: true,
         };
         let mut issues = Issues::default();
         let f = form_8995(rules(), FilingStatus::Single, &input, &trades(&[20_000, -5_000, 10_000]), &mut issues).unwrap();

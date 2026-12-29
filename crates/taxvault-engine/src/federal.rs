@@ -85,7 +85,6 @@ pub struct StateBasis {
     /// The federal return was Form 1040-NR.
     pub federal_nonresident: bool,
     pub agi: Decimal,
-    pub total_income: Decimal,
     pub wages: Decimal,
     pub interest: Decimal,
     pub us_obligations: Decimal,
@@ -102,6 +101,8 @@ pub struct StateBasis {
     pub hsa_employer: Decimal,
     pub hsa_taxable: Decimal,
     pub educator: Decimal,
+    pub ira: Decimal,
+    pub half_se: Decimal,
     pub earned: Decimal,
     /// Counts as earned income only for a dependent's standard deduction.
     pub scholarship: Decimal,
@@ -147,6 +148,7 @@ struct Base {
     worksheets: Vec<Form>,
     agi: Decimal,
     state_income_tax: Decimal,
+    form_8843: Option<Form>,
 }
 
 pub fn compute(facts: &Return, rules: &Rules, residency: &Determination, issues: &mut Issues) -> FederalReturn {
@@ -253,8 +255,8 @@ fn before_deductions(facts: &Return, rules: &Rules, residency: &Determination, p
     }
 
     // The choice to be taxed as residents does not reach self-employment tax (section 6013(g)).
-    let electing = if facts.residency.spouse_resident.no() { business.net_spouse } else { business.net_you };
-    if residency.spouse_election && electing > Decimal::ZERO {
+    let elected = [(residency.elected_you, business.net_you), (residency.elected_spouse, business.net_spouse)];
+    if elected.iter().any(|(elected, net)| *elected && *net > Decimal::ZERO) {
         issues.unsupported(
             "business.electing_spouse",
             "business",
@@ -284,7 +286,7 @@ fn before_deductions(facts: &Return, rules: &Rules, residency: &Determination, p
         if joint { adjustments::self_employed(facts, rules, Owner::Spouse, &profits, half_spouse, issues) } else { Default::default() };
     let sep = mine.sep + theirs.sep;
     let health = mine.health + theirs.health;
-    let (early_tax, forms_5329) = income::early_distribution_tax(&income);
+    let (early_tax, forms_5329) = income::early_distribution_tax(rules, &income);
 
     // Form 1040, income section.
     let mut f = Form::new("f1040", "Form 1040", "U.S. Individual Income Tax Return", "00");
@@ -468,7 +470,9 @@ fn before_deductions(facts: &Return, rules: &Rules, residency: &Determination, p
     let total_adjustments = s1.sum("26", "Adjustments to income", &["11", "13", "15", "16", "17", "18", "20", "21", "25"]);
     // An exempt scholarship is on line 8r and comes off on line 8z, so line 9 can be zero.
     let part_one = ["1", "3", "7", "8z", "9"].iter().any(|line| !s1.get(line).is_zero());
-    if part_one || !total_adjustments.is_zero() || !s1.get("1099k").is_zero() {
+    // Line 7 shows unemployment pay that was paid back, even when nothing of it is left.
+    let repaid = income.unemployment_repaid > Decimal::ZERO;
+    if part_one || repaid || !total_adjustments.is_zero() || !s1.get("1099k").is_zero() {
         s1.attach_because("You have income or adjustments that do not fit on Form 1040 itself");
     }
     f.set("10", "Adjustments to income", total_adjustments, "Schedule 1, line 26");
@@ -477,6 +481,7 @@ fn before_deductions(facts: &Return, rules: &Rules, residency: &Determination, p
 
     earned.you += care.taxable_benefits;
     let state_income_tax = state_tax_paid(facts, &wages, &income);
+    let form_8843 = residency.needs_8843.then(|| crate::nonresident::form_8843(facts, false, issues));
     Base {
         income,
         treaty,
@@ -503,6 +508,7 @@ fn before_deductions(facts: &Return, rules: &Rules, residency: &Determination, p
         worksheets,
         agi,
         state_income_tax,
+        form_8843,
     }
 }
 
@@ -531,6 +537,7 @@ pub fn state_tax_paid(facts: &Return, wages: &Wages, income: &Income) -> Decimal
     let paid_california = if ca.status.files() {
         ca.estimated.iter().filter(|payment| in_2026(&payment.date)).map(|payment| payment.amount.v()).sum::<Decimal>()
             + ca.prior_overpayment.v()
+            + ca.withheld_592b.v()
             + ca.other_withheld.v()
     } else {
         Decimal::ZERO
@@ -586,18 +593,19 @@ fn header(
     f.check("us_home", "Main home in the United States for more than half of 2026", filing.us_home_over_half.yes());
     f.check("presidential_you", "Presidential Election Campaign", filing.presidential_fund_you);
     f.check("presidential_spouse", "Presidential Election Campaign, spouse", joint && filing.presidential_fund_spouse);
-    f.check("spouse_election", "Nonresident spouse treated as a resident", residency.spouse_election);
-    if residency.spouse_election {
-        let nonresident = if facts.residency.spouse_resident.no() { &facts.spouse } else { &facts.you };
-        let name = format!("{} {}", nonresident.first_name.trim(), nonresident.last_name.trim());
-        f.text("spouse_election_name", "Name of the nonresident spouse", name);
+    f.check("spouse_election", "Nonresident spouse treated as a resident", residency.elected());
+    if residency.elected() {
+        let people = [(residency.elected_you, &facts.you), (residency.elected_spouse, &facts.spouse)];
+        let names: Vec<String> = people.iter().filter(|(elected, _)| *elected).map(|(_, person)| person.name()).collect();
+        f.text("spouse_election_name", "Name of the nonresident spouse", names.join(" and "));
     }
 
     // Digital asset question. Income or sales force the answer.
     let must_be_yes = income.digital > Decimal::ZERO || capital.digital_sales || business.digital_receipts;
     match facts.digital_asset_answer {
-        YesNo::Unanswered => issues.fix("digital.question", "digital_income", "Answer the digital asset question", "Every filer has to answer it on page 1 of Form 1040. Buying with dollars, holding, or moving tokens between your own wallets alone is a No. Getting tokens as pay or rewards, selling them, trading them or spending them is a Yes."),
+        YesNo::Unanswered => issues.fix("digital.question", "digital_income", "Answer the digital asset question", "Every filer has to answer it on page 1 of Form 1040. Buying with dollars, holding, or moving tokens between your own wallets alone is a No. Getting tokens as pay or rewards, selling them, trading them, spending them or paying a fee with them is a Yes."),
         YesNo::No if must_be_yes => issues.fix("digital.question", "digital_income", "Your entries mean the digital asset answer is Yes", "You reported digital asset sales, income or payments."),
+        YesNo::Yes if !must_be_yes => digital_without_an_entry(issues),
         _ => {}
     }
     f.check("digital_yes", "Digital assets: Yes", facts.digital_asset_answer.yes());
@@ -639,7 +647,7 @@ fn header(
         f.text(&format!("dep.{row}.index"), "Dependent number", d.index.to_string());
         f.text(&format!("dep.{row}.relationship"), "Relationship", d.relationship.clone());
         f.check(&format!("dep.{row}.lived"), "Lived with you more than half of 2026", d.lived_with_you);
-        f.check(&format!("dep.{row}.us"), "And in the United States", d.lived_with_you && person.lived_in_us.yes());
+        f.check(&format!("dep.{row}.us"), "And in the United States", d.lived_with_you && d.months_in_us > 6);
         f.check(&format!("dep.{row}.student"), "Full-time student", d.full_time_student);
         f.check(&format!("dep.{row}.disabled"), "Permanently and totally disabled", person.disabled);
         let taxpayer_ssn = people.you_ssn || (joint && people.spouse_ssn);
@@ -701,8 +709,11 @@ fn finish(
     let additional = deductions::schedule_1a(facts, rules, status, people, &base.wages, agi, issues);
     let line_13a = additional.get("44");
     let line_12f = if itemize { Decimal::ZERO } else { deductions::non_itemizer_gifts(facts, rules, status) };
+    if !itemize {
+        deductions::ask_about_gifts(facts, issues);
+    }
     if line_12f > Decimal::ZERO {
-        issues.review("charity.receipts", "itemized", "Check that your cash gifts qualify", format!("Only charities in the United States count, not a person, a fundraiser for a person, a political group or a charity abroad. Gifts to donor-advised funds and supporting organizations do not count here. Every gift needs a bank record or receipt, and any single gift of {} or more needs a letter from the charity.", money(rules.federal.charity.receipt_threshold)), "Instructions for Form 1040 (2026), line 12f");
+        issues.review("charity.receipts", "itemized", "Check that your cash gifts qualify", format!("Only charities in the United States count, not a person, a fundraiser for a person, a political group or a charity abroad. Gifts to donor-advised funds, supporting organizations and private foundations do not count here. Every gift needs a bank record or receipt, and any single gift of {} or more needs a letter from the charity.", money(rules.federal.charity.receipt_threshold)), "Instructions for Form 1040 (2026), line 12f");
     }
     let itemized_before_limit: Decimal = ["4", "7", "10", "15", "17z"].iter().map(|line| schedule_a.get(line)).sum();
     let before_qbi = agi - line_13a - if itemize { itemized_before_limit } else { standard.get("total") + line_12f };
@@ -719,9 +730,8 @@ fn finish(
             loss_carryover: base.business.qbi_loss_carryover,
             taxable_income: pos(before_qbi),
             capital_gain: base.income.qualified_dividends + net_capital_gain,
-            materially_participated: facts.businesses.iter().any(|b| b.materially_participated.yes()),
         },
-        &base.business.trades(),
+        &base.business.trades(facts),
         issues,
     );
     let line_13b = form_8995.as_ref().map_or(Decimal::ZERO, |form| form.get("17"));
@@ -774,7 +784,25 @@ fn finish(
     let foreign = &rules.federal.foreign_tax_credit;
     let foreign_max = if joint { foreign.no_form_1116_max_joint } else { foreign.no_form_1116_max };
     let foreign_tax = base.income.foreign_tax;
-    let foreign_credit = if foreign_tax.is_zero() || facts.choices.skip_foreign_tax_credit {
+    let claimed = foreign_tax > Decimal::ZERO && !facts.choices.skip_foreign_tax_credit;
+    if claimed && foreign_tax <= foreign_max && facts.choices.foreign_income_on_forms.unanswered() {
+        issues.fix(
+            "choices.foreign_income_on_forms",
+            "credits",
+            "Say whether your tax papers show all of your foreign income",
+            "Only then can the foreign tax credit go on the return without Form 1116, even when it is small.",
+        );
+    }
+    let foreign_credit = if !claimed {
+        Decimal::ZERO
+    } else if facts.choices.foreign_income_on_forms.no() {
+        issues.unsupported(
+            "foreign.form_1116",
+            "credits",
+            format!("Foreign tax of {} needs Form 1116", money(foreign_tax)),
+            "A credit without that form is only for people whose whole foreign income is interest and dividends on Forms 1099 or like papers.",
+            "Use full tax software, or skip the credit on the Choices page.",
+        );
         Decimal::ZERO
     } else if foreign_tax > foreign_max {
         issues.unsupported(
@@ -837,7 +865,7 @@ fn finish(
     let mut s3 = Form::new("f1040s3", "Schedule 3", "Additional Credits and Payments", "03");
     s3.set("1", "Foreign tax credit", foreign_credit, "Forms 1099-INT box 6 and 1099-DIV box 7. Form 1116 is not required at this amount.");
     let mut care = credits::CareResult { form: base.care.form.clone(), ..base.care };
-    let care_credit = credits::finish_care(&mut care, agi, joint, line_18 - s3.get("1"));
+    let care_credit = credits::finish_care(rules, &mut care, agi, joint, line_18 - s3.get("1"));
     s3.set("2", "Child and dependent care credit", care_credit, "Form 2441, line 11");
     let mut education = credits::education(facts, rules, status, people, agi, issues);
     let education_credit = credits::finish_education(&mut education, line_18 - s3.get("1") - s3.get("2"));
@@ -865,9 +893,17 @@ fn finish(
     let form_8959 = credits::additional_medicare(rules, status, &base.wages, base.se_income);
     let profit = base.business.net_total;
     let form_8960 = credits::net_investment_income(facts, rules, status, &base.income, profit, base.capital.line_7a, agi, issues);
-    if residency.spouse_election
-        && form_8960.get("8") > Decimal::ZERO
-        && agi > rules.federal.net_investment_income.threshold.for_status(FilingStatus::MarriedSeparate)
+    // For this tax the two of them are apart, so losses of one do not lower the income of the other.
+    // Neither can have more than the couple had before any loss.
+    let gains = base.income.capital_gain_distributions + base.capital.gains.iter().map(|sale| pos(sale.gain)).sum::<Decimal>();
+    let investments = form_8960.get("1") + form_8960.get("2") + form_8960.get("3") + gains;
+    let lost: Decimal = base.business.schedules.iter().map(|schedule| pos(-schedule.get("31"))).sum();
+    let most = f.get("9") - base.capital.line_7a + gains + lost;
+    // On a separate return, a citizen or resident owes it by the ordinary rules.
+    let joint = status == FilingStatus::MarriedJoint;
+    if (residency.elected_you || (joint && residency.elected_spouse))
+        && investments > Decimal::ZERO
+        && most > rules.federal.net_investment_income.threshold.for_status(FilingStatus::MarriedSeparate)
     {
         issues.unsupported(
             "niit.spouse_election",
@@ -1015,7 +1051,7 @@ fn finish(
         effective_rate: if total_income > Decimal::ZERO { (total_tax / total_income).round_dp(4) } else { Decimal::ZERO },
         marginal_rate: tax::marginal_rate(rules, status, result.ordinary_part),
     };
-    let filing_need = filing_need(facts, rules, people, base, &s2, status);
+    let filing_need = filing_need(facts, rules, people, base, &s2, issues);
     let basis = state_basis(base, &f, earned_total);
 
     // Packet order.
@@ -1052,6 +1088,7 @@ fn finish(
     forms.push(form_8959);
     forms.push(form_8960);
     forms.extend(premium.form);
+    forms.extend(base.form_8843.clone());
     forms.extend(worksheets);
     let statements = base.income.statements.iter().cloned().chain(business::small_equipment_election(facts)).collect();
     FederalReturn { forms, summary, comparison: None, carryforwards, filing_need, statements, basis }
@@ -1106,6 +1143,17 @@ fn federal_public_benefit(facts: &Return, f: &mut Form, employment_taxes: Decima
     Some(s)
 }
 
+/// Only a few things make the answer Yes without an amount on the return.
+pub fn digital_without_an_entry(issues: &mut Issues) {
+    issues.review(
+        "digital.no_entry",
+        "digital_income",
+        "You answered yes about digital assets, and none is entered",
+        "A sale, a trade, a payment or a fee in tokens goes under Sales of investments, also when a wallet took the fee by itself. Rewards go under Digital asset income. Only a gift to a person or a charity has no entry.",
+        "Instructions for Form 1040 (2026), Digital Assets; Digital asset FAQs on IRS.gov",
+    );
+}
+
 /// What the underpayment rules look at.
 #[derive(Default)]
 pub struct Paid {
@@ -1117,9 +1165,60 @@ pub struct Paid {
     pub from_april: bool,
 }
 
+pub fn penalty_check(facts: &Return, rules: &Rules, paid: &Paid, issues: &mut Issues) {
+    safe_harbors(facts, rules, paid, issues);
+    joint_in_one_year(facts, rules, paid, issues);
+}
+
+/// Form 2210, box E: a joint return for only one of two years, and last year's tax (line 8) below 90%
+/// of this year's (line 5). Then page 1 goes with the return, whether or not enough was paid.
+fn joint_in_one_year(facts: &Return, rules: &Rules, paid: &Paid, issues: &mut Issues) {
+    let r = &rules.federal.penalty;
+    let ninety = paid.current_tax * r.current_year_share;
+    let (tax, agi) = (facts.payments.prior_year_tax, facts.payments.prior_year_agi);
+    // Line 7 leaves estimated payments out.
+    if paid.current_tax - paid.withheld < r.minimum_due || (!tax.is_blank() && tax.v() >= ninety) {
+        return;
+    }
+    let joint = facts.filing.status == FilingStatus::MarriedJoint;
+    if facts.payments.joint_last_year.unanswered() {
+        issues.fix(
+            "payments.joint_last_year",
+            "payments",
+            "Say whether your 2025 return was a joint one",
+            "After a marriage, a divorce or a death, the IRS may need one more page with this return, even if you paid enough during the year.",
+        );
+    }
+    if facts.payments.joint_last_year.unanswered() || facts.payments.joint_last_year.yes() == joint {
+        return;
+    }
+    let asked = |code: &str| issues.0.iter().any(|issue| issue.code == code);
+    let separate = facts.filing.status == FilingStatus::MarriedSeparate;
+    let high = if separate { r.high_income_agi / dollars(2) } else { r.high_income_agi };
+    let could_be_enough = tax.v() * r.high_income_share >= ninety;
+    let why = "You filed jointly for only one of the years 2025 and 2026. If your 2025 tax is below 90% of this year's, page 1 of Form 2210 has to go with this return.";
+    if tax.is_blank() {
+        if !asked("payments.prior_tax") {
+            issues.fix("payments.prior_tax", "payments", "Enter the total tax from your 2025 return", why);
+        }
+    } else if agi.is_blank() && could_be_enough {
+        if !asked("payments.prior_agi") {
+            issues.fix("payments.prior_agi", "payments", "Enter the adjusted gross income from your 2025 return", why);
+        }
+    } else if !(agi.v() > high && could_be_enough) {
+        issues.unsupported(
+            "payments.form_2210",
+            "payments",
+            "Page 1 of Form 2210 has to go with your return",
+            "You filed jointly for only one of the years 2025 and 2026, and your 2025 tax is below 90% of this year's. The form reports that with box E, even if you owe no penalty. TaxVault does not prepare it.",
+            "Use a preparer or full tax software.",
+        );
+    }
+}
+
 /// Compares payments with the safe harbors. The IRS figures the penalty when line 38 is
 /// left blank, so this is a warning and not a number on the return.
-pub fn penalty_check(facts: &Return, rules: &Rules, paid: &Paid, issues: &mut Issues) {
+fn safe_harbors(facts: &Return, rules: &Rules, paid: &Paid, issues: &mut Issues) {
     let Paid { current_tax, withheld, estimated, owed, .. } = *paid;
     let r = &rules.federal.penalty;
     if owed < r.minimum_due {
@@ -1232,9 +1331,15 @@ pub fn estimated_payments(list: &[taxvault_core::DatedAmount], year: u16, sectio
     }
 }
 
-fn filing_need(facts: &Return, rules: &Rules, people: &People, base: &Base, s2: &Form, status: FilingStatus) -> FilingNeed {
+fn filing_need(facts: &Return, rules: &Rules, people: &People, base: &Base, s2: &Form, issues: &mut Issues) -> FilingNeed {
     let r = &rules.federal.standard_deduction;
+    let status = facts.filing.status;
+    // A broker's total has its losses taken off already, and gross income counts the gains alone.
+    let net = |sale: &taxvault_core::Sale| pos(sale.proceeds.v() - sale.basis.v());
+    let totals = || facts.sales.iter().enumerate().filter(|(_, sale)| sale.summary && !sale.basis.is_blank());
+    let hidden_gains: Decimal = totals().map(|(_, sale)| pos(sale.gains_only.v() - net(sale))).sum();
     let gross = base.f1040.get("1z")
+        + hidden_gains
         + base.income.taxable_interest
         + base.income.ordinary_dividends
         + base.capital.gains.iter().map(|g| pos(g.gain)).sum::<Decimal>()
@@ -1265,8 +1370,8 @@ fn filing_need(facts: &Return, rules: &Rules, people: &People, base: &Base, s2: 
         let earned = pos(base.earned.total() + base.scholarship);
         let blind = i64::from(people.you_blind) + if joint { i64::from(people.spouse_blind) } else { 0 };
         (earned + r.dependent_earned_plus).max(r.dependent_minimum).min(r.amount.for_status(status)) + each * dollars(older + blind)
-    } else if separate {
-        dollars(5)
+    } else if separate || (joint && facts.filing.together_at_year_end.no()) {
+        rules.federal.filing.separate_gross
     } else {
         r.amount.for_status(status) + each * dollars(older)
     };
@@ -1288,13 +1393,38 @@ fn filing_need(facts: &Return, rules: &Rules, people: &People, base: &Base, s2: 
         need.reasons.push("Advance premium tax credit was paid for you.".into());
     }
     need.required = !need.reasons.is_empty();
+    // Asked only where the answer decides.
+    if !need.required
+        && joint
+        && !dependent
+        && gross >= rules.federal.filing.separate_gross
+        && facts.filing.together_at_year_end.unanswered()
+    {
+        issues.fix(
+            "filing.together_at_year_end",
+            "filing",
+            "Say whether you and your spouse shared a home at the end of 2026",
+            "A couple with two homes has to file a return from $5 of income on. A couple with one home can have much more before that.",
+        );
+    }
+    let open: Vec<usize> = totals().filter(|(_, sale)| sale.gains_only.is_blank()).map(|(index, _)| index).collect();
+    let most: Decimal = totals().filter(|(_, sale)| sale.gains_only.is_blank()).map(|(_, sale)| sale.proceeds.v() - net(sale)).sum();
+    if !need.required && gross + most >= limit {
+        for index in open {
+            issues.fix(
+                &format!("sale.{index}.gains_only"),
+                "sales",
+                "Enter the gains inside your broker's total",
+                "Whether you have to file depends on your gains alone, before any losses. Add up the sales with a gain on the broker's list.",
+            );
+        }
+    }
     need
 }
 
 fn state_basis(base: &Base, f: &Form, earned: Decimal) -> StateBasis {
     StateBasis {
         agi: base.agi,
-        total_income: f.get("9"),
         wages: f.get("1z"),
         interest: base.income.taxable_interest,
         us_obligations: base.income.us_obligations,
@@ -1313,6 +1443,8 @@ fn state_basis(base: &Base, f: &Form, earned: Decimal) -> StateBasis {
         hsa_employer: base.hsa.employer,
         hsa_taxable: base.hsa.taxable,
         educator: base.educator,
+        ira: base.schedule_1.get("20"),
+        half_se: base.half_se_you + base.half_se_spouse,
         earned,
         federal_nonresident: false,
         treaty_exempt: base.treaty.total,
@@ -1355,8 +1487,8 @@ pub fn screening(facts: &Return, track: Track, issues: &mut Issues) {
         (
             s.home_sale,
             "home_sale",
-            "You sold a home or other real estate",
-            "The home sale exclusion and depreciation recapture need their own worksheets.",
+            "You sold a home or other real estate, or its buyer pays you interest",
+            "The home sale exclusion and depreciation recapture need their own worksheets. Interest from a buyer goes on Schedule B with the buyer's name, address and Social Security number.",
         ),
         (
             s.stock_options,
@@ -1401,8 +1533,8 @@ pub fn screening(facts: &Return, track: Track, issues: &mut Issues) {
         (
             s.foreign_trust,
             "foreign_trust",
-            "You had dealings with a foreign trust, or own part of a company abroad",
-            "These need Form 3520, 3520-A, 5471, 8865 or 8858, with penalties of $10,000 and more for missing them.",
+            "You had dealings with a foreign trust, or own part of a company or other investments abroad",
+            "These need Form 3520, 3520-A, 5471, 8865, 8858 or 8938, with penalties of $10,000 and more for missing them.",
         ),
         (
             s.opportunity_fund,
@@ -1483,8 +1615,39 @@ mod tests {
             owed: dollars(20_000 - paid),
             from_april: true,
         };
-        penalty_check(&facts, rules(), &paid, &mut issues);
+        safe_harbors(&facts, rules(), &paid, &mut issues);
         issues.0.into_iter().map(|issue| issue.code).collect()
+    }
+
+    /// Form 2210 with a tax of $20,000, so line 5 is $18,000.
+    #[test]
+    fn a_joint_return_in_one_of_two_years() {
+        let check = |withheld: i64, joint: YesNo, prior_tax: Option<i64>, prior_agi: Option<i64>| {
+            let mut facts = Return::default();
+            facts.filing.status = FilingStatus::MarriedJoint;
+            facts.payments.joint_last_year = joint;
+            facts.payments.prior_year_tax = prior_tax.map_or_else(Amt::default, Amt::from);
+            facts.payments.prior_year_agi = prior_agi.map_or_else(Amt::default, Amt::from);
+            let mut issues = Issues::default();
+            let paid = Paid { current_tax: dollars(20_000), withheld: dollars(withheld), from_april: true, ..Paid::default() };
+            joint_in_one_year(&facts, rules(), &paid, &mut issues);
+            issues.0.into_iter().map(|issue| issue.code).collect::<Vec<_>>()
+        };
+        assert!(check(19_001, YesNo::Unanswered, None, None).is_empty(), "line 7 is less than $1,000");
+        assert_eq!(
+            check(19_000, YesNo::Unanswered, None, None),
+            ["payments.joint_last_year"],
+            "enough was withheld, and box E still counts"
+        );
+        assert!(check(5_000, YesNo::Yes, None, None).is_empty());
+        assert_eq!(check(5_000, YesNo::No, None, None), ["payments.prior_tax"]);
+        assert_eq!(check(5_000, YesNo::No, Some(17_999), Some(100_000)), ["payments.form_2210"]);
+        assert!(check(5_000, YesNo::Unanswered, Some(18_000), None).is_empty(), "line 8 is not smaller than line 5");
+        // With more than $150,000 of income, line 8 is 110% of last year's tax.
+        assert_eq!(check(5_000, YesNo::No, Some(16_500), None), ["payments.prior_agi"]);
+        assert!(check(5_000, YesNo::No, Some(16_500), Some(160_000)).is_empty());
+        assert_eq!(check(5_000, YesNo::No, Some(16_500), Some(150_000)), ["payments.form_2210"]);
+        assert_eq!(check(5_000, YesNo::No, Some(16_000), Some(160_000)), ["payments.form_2210"]);
     }
 
     #[test]

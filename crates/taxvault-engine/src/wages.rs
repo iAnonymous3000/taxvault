@@ -145,7 +145,8 @@ pub fn read(facts: &Return, rules: &Rules, payroll_exempt: bool, joint: bool, is
     }
     let trump =
         |spouse: bool| -> Decimal { facts.w2.iter().filter(|w2| (w2.owner == Owner::Spouse) == spouse).map(|w2| w2.code("TA")).sum() };
-    if trump(false) > dollars(2_500) || trump(true) > dollars(2_500) {
+    let most = rules.federal.deferrals.trump_account_limit;
+    if trump(false) > most || trump(true) > most {
         issues.unsupported(
             "w2.trump_account",
             SECTION,
@@ -250,7 +251,7 @@ fn consistency_checks(w2: &W2, name: &str, index: usize, rules: &Rules, issues: 
             "General Instructions for Forms W-2 and W-3 (2026)",
         );
     }
-    let over = (w2.box5.v() - dollars(200_000)).max(Decimal::ZERO) * payroll.additional_medicare_rate;
+    let over = (w2.box5.v() - payroll.extra_withholding_start).max(Decimal::ZERO) * payroll.additional_medicare_rate;
     let medicare = w2.box5.v() * payroll.medicare_rate + over;
     if !near(w2.box6.v(), medicare) {
         issues.review(

@@ -3,7 +3,7 @@
 
 use rust_decimal::Decimal;
 use taxvault_core::{
-    dollars, money, pos, DateYmd, DigitalIncomeKind, FilingStatus, OtherIncomeKind, Owner, Retirement, Return, StateTaxDeducted, StudentWho,
+    money, pos, DateYmd, DigitalIncomeKind, FilingStatus, OtherIncomeKind, Owner, Retirement, Return, StateTaxDeducted, StudentWho,
 };
 
 use crate::form::{Form, Statement};
@@ -102,15 +102,15 @@ pub struct Income {
 
 pub fn read(facts: &Return, rules: &Rules, nonresident: bool, issues: &mut Issues) -> Income {
     let mut income = Income::default();
-    interest_and_dividends(facts, nonresident, &mut income, issues);
+    interest_and_dividends(facts, rules, nonresident, &mut income, issues);
     government(facts, &mut income, issues);
     retirement(facts, rules, &mut income, issues);
     other(facts, nonresident, &mut income, issues);
-    form_1042s::add(facts, nonresident, &mut income, issues);
+    form_1042s::add(facts, rules, nonresident, &mut income, issues);
     income
 }
 
-fn interest_and_dividends(facts: &Return, nonresident: bool, income: &mut Income, issues: &mut Issues) {
+fn interest_and_dividends(facts: &Return, rules: &Rules, nonresident: bool, income: &mut Income, issues: &mut Issues) {
     let california = facts.california.status.files();
     let mut b = Form::new("f1040sb", "Schedule B", "Interest and Ordinary Dividends", "08");
     let mut row = 0;
@@ -246,13 +246,25 @@ fn interest_and_dividends(facts: &Return, nonresident: bool, income: &mut Income
                 "It is a part of box 12, so it cannot be larger.",
             );
         }
+        let free_there = item.us_obligations.v() + if item.tax_exempt.is_zero() { Decimal::ZERO } else { item.tax_exempt_california.v() };
+        if california && free_there > Decimal::ZERO && item.california_half.unanswered() {
+            // Only the state estimate depends on it.
+            issues.fix(
+                &format!("dividend.{index}.california_half"),
+                "california",
+                format!("{label}: say whether the fund passed California's 50% test"),
+                "California leaves the part from Treasury and California bonds untaxed only when at least half of the fund was in such bonds at the end of every quarter. The fund's yearly tax letter says whether it was.",
+            );
+        }
         income.ordinary_dividends += item.ordinary.v();
         income.qualified_dividends += item.qualified.v();
         income.capital_gain_distributions += item.capital_gain.v();
         income.reit_dividends += item.section_199a.v();
         income.exempt_interest += item.tax_exempt.v();
         income.private_activity += item.private_activity.v();
-        income.us_dividends += item.us_obligations.v();
+        if item.california_half.yes() {
+            income.us_dividends += item.us_obligations.v();
+        }
         income.foreign_tax += item.foreign_tax.v();
         income.withheld_1099 += item.federal_withheld.v();
     }
@@ -330,7 +342,8 @@ fn interest_and_dividends(facts: &Return, nonresident: bool, income: &mut Income
     b.set("2", "Total interest", income.taxable_interest, "Total of the payers on line 1");
     b.set("4", "Taxable interest", income.taxable_interest, "Line 2 minus line 3 (none)");
     b.set("6", "Total ordinary dividends", income.ordinary_dividends, "Total of the payers on line 5");
-    let over = income.taxable_interest > dollars(1500) || income.ordinary_dividends > dollars(1500);
+    let limit = rules.federal.schedule_b.over;
+    let over = income.taxable_interest > limit || income.ordinary_dividends > limit;
     let foreign = screening.foreign_account.yes();
     if over || foreign {
         b.check("7a_yes", "Foreign account", foreign);
@@ -389,7 +402,8 @@ fn government(facts: &Return, income: &mut Income, issues: &mut Issues) {
             match item.deducted_last_year {
                 StateTaxDeducted::No => {}
                 StateTaxDeducted::Yes if item.state_refund_taxable.is_blank() => issues.fix(&key("refund"), "government", "Work out how much of your state tax refund is taxable", "You itemized in 2025, so part of the refund can be income. Use the State and Local Income Tax Refund Worksheet in the Schedule 1 instructions, with your 2025 return in hand. The answer is between 0 and the whole refund."),
-                StateTaxDeducted::Yes => {
+                StateTaxDeducted::NonresidentLimited if item.state_refund_taxable.is_blank() => issues.fix(&key("refund"), "government", "Work out how much of your state tax refund is taxable", "The tax that your 2025 deduction left out cannot make the refund taxable. On Schedule A of your 2025 Form 1040-NR, take line 1b from line 1a. Take that difference from the refund. What is left is taxable, or 0 if nothing is left. With more than one refund, take the difference off only once."),
+                StateTaxDeducted::Yes | StateTaxDeducted::NonresidentLimited => {
                     if item.state_refund_taxable.v() > item.state_refund.v() {
                         issues.fix(&key("refund_high"), "government", "The taxable part of the refund is more than the refund", "Check both amounts.");
                     }
@@ -398,7 +412,7 @@ fn government(facts: &Return, income: &mut Income, issues: &mut Issues) {
                 // Form 1040-NR has no standard deduction, so the whole deduction lowered the tax.
                 StateTaxDeducted::Nonresident => {
                     income.state_refund += item.state_refund.v();
-                    issues.review(&key("refund_whole"), "government", "Your whole state tax refund is income", "You deducted the state tax on Form 1040-NR, which has no standard deduction to compare it with. Less counts if you deducted less than the refund, or had no taxable income in 2025.", "Publication 525, Itemized Deduction Recoveries, Nonresident aliens");
+                    issues.review(&key("refund_whole"), "government", "Your whole state tax refund is income", "You deducted all of the state tax on Form 1040-NR, which has no standard deduction to compare it with. Less counts if line 1b of its Schedule A was less than line 1a, so choose that answer then. Less also counts if you had no taxable income in 2025.", "Publication 525, Itemized Deduction Recoveries, Nonresident aliens");
                 }
                 StateTaxDeducted::Unanswered => issues.fix(&key("deducted"), "government", "Say whether you deducted state income tax on your 2025 federal return", "A state refund is only income if you deducted state income tax the year before. Look for Schedule A in your 2025 return."),
             }
@@ -443,6 +457,44 @@ fn government(facts: &Return, income: &mut Income, issues: &mut Issues) {
     }
 }
 
+/// Deductions for IRA contributions from the year of turning 70 and a half on make the same amount of
+/// later gifts taxable, once for each person.
+fn deducted_after_70(facts: &Return, rules: &Rules, spouse: bool, issues: &mut Issues) -> Decimal {
+    let gave = facts.retirement.iter().any(|item| item.owner.is_spouse() == spouse && item.to_charity.v() > Decimal::ZERO);
+    if !gave {
+        return Decimal::ZERO;
+    }
+    let (owner, deducted, contribution, key) = if spouse {
+        (&facts.spouse, facts.ira_gifts.deducted_spouse, facts.adjustments.ira_spouse, "ira_gifts.deducted_spouse")
+    } else {
+        (&facts.you, facts.ira_gifts.deducted_you, facts.adjustments.ira_you, "ira_gifts.deducted_you")
+    };
+    // Someone who turned 70 and a half this year has no earlier year that counts.
+    let earlier = owner.dob().is_some_and(|dob| DateYmd::new(rules.federal.meta.tax_year - 71, 7, 1).is_some_and(|limit| dob < limit));
+    if earlier && deducted.is_blank() {
+        issues.fix(
+            key,
+            "retirement",
+            format!("Enter the IRA contributions {} deducted since the year of turning 70 and a half", if spouse { "your spouse" } else { "you" }),
+            format!("A gift from an IRA is tax-free only as far as it is more than these. Look for the IRA deduction on Schedule 1 of each return from that year on. A joint return shows both of you together there, so count only {} part. Type 0 if there were none.", if spouse { "your spouse's" } else { "your own" }),
+        );
+    }
+    if contribution.v() > Decimal::ZERO {
+        issues.unsupported(
+            "retirement.gift_and_contribution",
+            "retirement",
+            "A gift from an IRA and a contribution to one for the same year",
+            "The deduction for the contribution makes the same amount of the gift taxable, and the taxable part can lower the deduction. TaxVault does not work out the two together.",
+            "Use a preparer or full tax software. A contribution to a Roth IRA does not touch the gift.",
+        );
+    }
+    if earlier {
+        deducted.v()
+    } else {
+        Decimal::ZERO
+    }
+}
+
 /// The part of an IRA payment that went straight to a charity. It is not income from age 70 and a half.
 fn charity_from_ira(item: &Retirement, facts: &Return, rules: &Rules, code: &str, payer: &str, issues: &mut Issues) -> Decimal {
     let year = rules.federal.meta.tax_year;
@@ -481,6 +533,7 @@ fn charity_from_ira(item: &Retirement, facts: &Return, rules: &Rules, code: &str
 fn retirement(facts: &Return, rules: &Rules, income: &mut Income, issues: &mut Issues) {
     let year = rules.federal.meta.tax_year;
     let mut gifts = [Decimal::ZERO; 2];
+    let mut deducted = [deducted_after_70(facts, rules, false, issues), deducted_after_70(facts, rules, true, issues)];
     let (mut ira_rolled, mut ira_given) = (Decimal::ZERO, Decimal::ZERO);
     for (index, item) in facts.retirement.iter().enumerate() {
         let payer = if item.payer.trim().is_empty() { format!("Form 1099-R number {}", index + 1) } else { item.payer.trim().to_string() };
@@ -552,6 +605,11 @@ fn retirement(facts: &Return, rules: &Rules, income: &mut Income, issues: &mut I
         let roth_qualified = codes.contains('Q');
         let ira = item.is_ira.yes() || roth_qualified;
         let direct_rollover = codes.contains('G') || codes.contains('H');
+        // Inherited accounts (code 4) and gifts to charity cannot turn into a Roth IRA of the owner.
+        // Money from a workplace plan only matters here when some of it was moved.
+        let moved = ira || item.rolled_over.v() > Decimal::ZERO;
+        let can_be_roth = moved && !direct_rollover && codes.contains(['1', '2', '3', '7']);
+        let to_roth = can_be_roth && item.to_roth.yes();
         if ira && !roth_qualified && !direct_rollover {
             if item.has_basis.unanswered() {
                 issues.fix(
@@ -560,14 +618,11 @@ fn retirement(facts: &Return, rules: &Rules, income: &mut Income, issues: &mut I
                     format!("{payer}: say whether you ever put after-tax money in a traditional IRA"),
                     "Then part of every withdrawal is tax-free, and Form 8606 figures it.",
                 );
-            } else if item.has_basis.yes() || item.to_roth.yes() {
+            } else if item.has_basis.yes() || to_roth {
                 issues.unsupported(&key("form_8606"), "retirement", format!("{payer} needs Form 8606"), "After-tax contributions and Roth conversions are figured across all of your IRAs on Form 8606. TaxVault does not prepare it.", "Use a preparer or full tax software. Keep every Form 8606 you have filed.");
             }
         }
-        // Inherited accounts (code 4) and gifts to charity cannot turn into a Roth IRA of the owner.
-        // Money from a workplace plan only matters here when some of it was moved.
-        let moved = ira || item.rolled_over.v() > Decimal::ZERO;
-        if moved && !direct_rollover && codes.contains(['1', '2', '3', '7']) && item.to_roth.unanswered() {
+        if can_be_roth && item.to_roth.unanswered() {
             issues.fix(
                 &key("to_roth"),
                 "retirement",
@@ -575,7 +630,7 @@ fn retirement(facts: &Return, rules: &Rules, income: &mut Income, issues: &mut I
                 "Moving it to a Roth IRA is not tax-free, unlike a move to another plan or a traditional IRA.",
             );
         }
-        if !ira && moved && !direct_rollover && item.to_roth.yes() {
+        if !ira && to_roth {
             issues.unsupported(
                 &key("plan_to_roth"),
                 "retirement",
@@ -632,6 +687,18 @@ fn retirement(facts: &Return, rules: &Rules, income: &mut Income, issues: &mut I
             );
         }
         let given = charity_from_ira(item, facts, rules, &key("charity"), &payer, issues).min(taxable - rolled);
+        let taxed = given.min(deducted[usize::from(item.owner.is_spouse())]);
+        deducted[usize::from(item.owner.is_spouse())] -= taxed;
+        if taxed > Decimal::ZERO {
+            issues.review(
+                &key("charity_taxed"),
+                "retirement",
+                format!("{payer}: {} of your gift is taxed", money(taxed)),
+                "That much was deducted in IRA contributions since the year of turning 70 and a half. A gift that is taxed can count as an ordinary cash gift, so add this part under Home, medical and charity. Keep the numbers for next year, when only the contributions that this gift did not use up count.",
+                "Publication 590-B, Qualified charitable distributions and Appendix D",
+            );
+        }
+        let given = given - taxed;
         gifts[usize::from(item.owner.is_spouse())] += item.to_charity.v();
         let taxable = taxable - rolled - given;
         if codes.contains('Y') && item.to_charity.is_zero() {
@@ -692,7 +759,7 @@ fn retirement(facts: &Return, rules: &Rules, income: &mut Income, issues: &mut I
                 issues.opportunity(
                     &key("exceptions"),
                     "retirement",
-                    format!("{payer}: the 10% tax of {} has exceptions", money(taxable * Decimal::new(10, 2))),
+                    format!("{payer}: the 10% tax of {} has exceptions", money(taxable * rules.federal.early_withdrawals.rate)),
                     format!("It does not apply to money for {own}, {both}. The full list is in the Form 5329 instructions, line 2. Enter the part that is covered and its number."),
                     "Instructions for Form 5329 (2026), line 2",
                 );
@@ -898,6 +965,7 @@ fn other(facts: &Return, nonresident: bool, income: &mut Income, issues: &mut Is
             );
         }
         income.digital += item.amount.v();
+        income.withheld_1099 += item.federal_withheld.v();
         if item.kind == DigitalIncomeKind::Mining {
             issues.review("digital.mining", "digital_income", "Mining or validating as a business belongs on Schedule C", "Regular activity run for profit is self-employment and also owes self-employment tax. TaxVault treats what you entered here as occasional income.", "Digital asset FAQs on IRS.gov; Notice 2014-21");
         }
@@ -920,14 +988,14 @@ pub fn taxable_benefits(
     let r = &rules.federal.social_security_benefits;
     let mut w = Form::new("ws_ss", "Worksheet", "Social Security Benefits Worksheet", "");
     w.set("1", "Benefits from box 5", benefits, "All Forms SSA-1099");
-    w.times("2", "Half of the benefits", "1", Decimal::new(5, 1));
+    w.times("2", "Half of the benefits", "1", r.first_rate);
     w.set("3", "Other income", other_income, "Form 1040, lines 1z, 2b, 3b, 4b, 5b, 7a and 8");
     w.set("4", "Tax-exempt interest", exempt_interest, "Form 1040, line 2a");
     w.sum("5", "Combined income", &["2", "3", "4"]);
     w.set("6", "Adjustments", adjustments, "Schedule 1, lines 11 to 20, 23 and 25");
     let combined = w.minus_floor("7", "Line 5 minus line 6", "5", "6");
     if status == FilingStatus::MarriedSeparate && !apart_all_year {
-        w.times("16", "85% of line 7", "7", Decimal::new(85, 2));
+        w.times("16", "85% of line 7", "7", r.second_rate);
     } else {
         let joint = status == FilingStatus::MarriedJoint;
         w.set("8", "Base amount", if joint { r.base_joint } else { r.base }, "Set by law for your filing status");
@@ -939,22 +1007,22 @@ pub fn taxable_benefits(
         w.set("10", "Second step", if joint { r.second_joint } else { r.second }, "Set by law for your filing status");
         w.minus_floor("11", "Amount over the second step", "9", "10");
         w.smaller("12", "Smaller of line 9 or line 10", "9", "10");
-        w.times("13", "Half of line 12", "12", Decimal::new(5, 1));
+        w.times("13", "Half of line 12", "12", r.first_rate);
         w.smaller("14", "Smaller of line 2 or line 13", "2", "13");
-        w.times("15", "85% of line 11", "11", Decimal::new(85, 2));
+        w.times("15", "85% of line 11", "11", r.second_rate);
         w.sum("16", "Line 14 plus line 15", &["14", "15"]);
     }
-    w.times("17", "85% of the benefits", "1", Decimal::new(85, 2));
+    w.times("17", "85% of the benefits", "1", r.second_rate);
     w.smaller("18", "Taxable benefits", "16", "17");
     w
 }
 
 /// The 10% tax on early retirement distributions, with a Form 5329 for each person when an
 /// exception applies.
-pub fn early_distribution_tax(income: &Income) -> (Decimal, Vec<Form>) {
-    let tenth = Decimal::new(10, 2);
+pub fn early_distribution_tax(rules: &Rules, income: &Income) -> (Decimal, Vec<Form>) {
+    let rate = rules.federal.early_withdrawals.rate;
     if income.early.iter().all(|early| early.exception.is_zero()) {
-        return (income.early.iter().map(|early| early.taxable).sum::<Decimal>() * tenth, vec![]);
+        return (income.early.iter().map(|early| early.taxable).sum::<Decimal>() * rate, vec![]);
     }
     let mut forms = vec![];
     for (early, person) in income.early.iter().zip(["You", "Your spouse"]) {
@@ -968,7 +1036,7 @@ pub fn early_distribution_tax(income: &Income) -> (Decimal, Vec<Form>) {
         f.set("2", "Distributions not subject to the tax", early.exception, "Exception amount you entered");
         f.text("2.code", "Exception number", early.code.clone());
         f.minus("3", "Amount subject to the tax", "1", "2");
-        f.times("4", "Additional tax", "3", tenth);
+        f.times("4", "Additional tax", "3", rate);
         forms.push(f);
     }
     (forms.iter().map(|f| f.get("4")).sum(), forms)
@@ -978,6 +1046,7 @@ pub fn early_distribution_tax(income: &Income) -> (Decimal, Vec<Form>) {
 mod tests {
     use super::*;
     use crate::rules::rules;
+    use taxvault_core::dollars;
 
     fn benefits(status: FilingStatus, apart: bool, benefits: i64, other: i64) -> Decimal {
         taxable_benefits(rules(), status, apart, dollars(benefits), dollars(other), Decimal::ZERO, Decimal::ZERO).get("18")

@@ -2,19 +2,23 @@
 //! and nonresidents (Form 540NR). Uses the published 2026 rates, table and indexed amounts
 //! with the 2025 line layout, because the final 2026 forms are not out yet.
 
-use rust_decimal::Decimal;
+use rust_decimal::{Decimal, RoundingStrategy};
 use serde::Serialize;
 use taxvault_core::{dollars, money, pos, round_dollar, CaliforniaStatus, DateYmd, FilingStatus, Return};
 
 use crate::federal::StateBasis;
 use crate::form::Form;
-use crate::issues::Issues;
+use crate::issues::{Issues, Level};
 use crate::people::{spouse_death, People};
 use crate::rules::Rules;
-use crate::tax::schedule_tax;
 use crate::wages::{state_taxes_wages, Wages};
 
 const SECTION: &str = "california";
+
+/// These states give a California resident the credit for tax paid twice, on their own return for
+/// nonresidents. In turn, their residents claim it in California. With every other state it is the
+/// state of residence that gives the credit.
+const CREDIT_ELSEWHERE: [(&str, &str); 3] = [("AZ", "Arizona"), ("OR", "Oregon"), ("VA", "Virginia")];
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct StateSummary {
@@ -26,11 +30,11 @@ pub struct StateSummary {
     pub credits: Decimal,
     pub total_tax: Decimal,
     pub payments: Decimal,
-    pub refund: Decimal,
-    pub owed: Decimal,
+    /// Neither is there while a California question is open or a part is not covered.
+    pub refund: Option<Decimal>,
+    pub owed: Option<Decimal>,
     pub ready_to_file: bool,
     pub why_not_ready: String,
-    pub filing_required: bool,
     /// What this return has that CalFile, the state's free site, does not accept.
     pub calfile_blockers: Vec<&'static str>,
 }
@@ -56,14 +60,14 @@ fn column(status: FilingStatus) -> usize {
     }
 }
 
-/// Tax table up to $100,000, rate schedule above it.
+/// The tax table for every amount in it, the rate schedule above that.
 pub fn regular_tax(rules: &Rules, status: FilingStatus, income: Decimal) -> Decimal {
     let income = round_dollar(income);
     if income <= Decimal::ZERO {
         return Decimal::ZERO;
     }
-    if income <= dollars(100_000) {
-        return rules.california_table.closed(income, column(status)).expect("the published table covers amounts up to $100,000");
+    if income <= rules.california_table.end() {
+        return rules.california_table.closed(income, column(status)).expect("the published table covers every amount up to its end");
     }
     let b = &rules.california.brackets;
     let starts = match column(status) {
@@ -71,7 +75,17 @@ pub fn regular_tax(rules: &Rules, status: FilingStatus, income: Decimal) -> Deci
         2 => &b.head,
         _ => &b.single,
     };
-    round_dollar(schedule_tax(income, starts, &b.rates))
+    round_dollar(rate_schedule(income, starts, &b.rates))
+}
+
+/// The published schedules work in cents. Each range starts with a tax in cents, the part over it is
+/// rounded to cents, and only the sum of both is rounded to dollars.
+fn rate_schedule(income: Decimal, starts: &[Decimal], rates: &[Decimal]) -> Decimal {
+    let part = |(index, start): (usize, &Decimal)| {
+        let top = starts.get(index + 1).map_or(income, |next| income.min(*next));
+        (pos(top - *start) * rates[index]).round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero)
+    };
+    starts.iter().enumerate().map(part).sum()
 }
 
 /// Other states where someone lived, or where Forms W-2 or 1099-R show wages or withholding.
@@ -132,12 +146,18 @@ pub fn compute(
         }
         CaliforniaStatus::None => {
             home_state(facts, issues);
-            if wages.california_wages + wages.california_withheld > Decimal::ZERO {
+            business_split(facts, issues);
+            let from_a_job = wages.california_wages + wages.california_withheld > Decimal::ZERO;
+            if from_a_job || california_withheld_1099 > Decimal::ZERO {
                 issues.review(
                     "california.none",
                     SECTION,
-                    "A Form W-2 shows California wages or withholding",
-                    "You may need a California return even if you did not live there, and you need one to get the withholding back.",
+                    if from_a_job { "A Form W-2 shows California wages or withholding" } else { "A Form 1099-R shows California tax withheld" },
+                    if from_a_job {
+                        "You may need a California return even if you did not live there, and you need one to get the withholding back."
+                    } else {
+                        "California does not tax the retirement income of people who live elsewhere. To get this tax back you still need its return for nonresidents, Form 540NR. Choose 'I lived elsewhere and had California income' to see the amount."
+                    },
                     "FTB, Part-year and nonresident",
                 );
             }
@@ -146,6 +166,25 @@ pub fn compute(
         _ => {}
     }
     home_state(facts, issues);
+    business_split(facts, issues);
+    if status == FilingStatus::MarriedJoint {
+        if ca.spouse_same.unanswered() {
+            issues.fix(
+                "california.spouse_same",
+                SECTION,
+                "Say whether your spouse has the same California status and dates",
+                "A joint return goes on Form 540NR when one of you did not live in California all year, even if the other did.",
+            );
+        } else if ca.spouse_same.no() {
+            issues.unsupported(
+                "california.spouse",
+                SECTION,
+                "The two of you did not live in California on the same dates",
+                "A joint return then goes on Form 540NR, and the income of each of you is divided by your own dates. TaxVault does not do that.",
+                "Use tax software that covers Form 540NR for the state return. Your federal return is not affected.",
+            );
+        }
+    }
     let full_year = ca.status == CaliforniaStatus::FullYear;
     let joint_rates = column(status) == 1;
     let mut f = Form::new(
@@ -207,7 +246,8 @@ pub fn compute(
     );
     s.set("8fB", "Taxable HSA withdrawals", basis.hsa_taxable, "California taxed the money when it went in");
     let subtractions = s.sum("27B", "Total subtractions", &["6B", "7B", "1B", "2B", "3B", "8fB"]);
-    s.set("2C", "Interest from bonds of other states", bonds_of_other_states(facts), "Only California bonds are exempt here");
+    let (bond_interest, bond_dividends) = bonds_of_other_states(facts);
+    s.set("2C", "Interest from bonds of other states", bond_interest + bond_dividends, "Only California bonds are exempt here");
     s.set(
         "1C",
         "HSA money from payroll and employers",
@@ -242,7 +282,8 @@ pub fn compute(
         );
         s.set("digitalC", "Digital asset income", basis.digital, "Taxed by California but not on the main part of Form 1040-NR");
         s.set("abroadC", "Pay for work abroad", basis.pay_abroad, "California taxes its residents on it");
-        s.set("8zC", "Other income from outside the United States", ca.foreign_income.v(), "Amount you entered");
+        let other_foreign = pos(ca.foreign_income.v() - basis.pay_abroad);
+        s.set("8zC", "Other income from outside the United States", other_foreign, "Amount you entered, without the pay for work abroad");
         additions.extend(["abroadC", "investC", "digitalC", "8zC"]);
         if ca.foreign_income.is_blank() {
             issues.fix(
@@ -250,6 +291,13 @@ pub fn compute(
                 SECTION,
                 "Enter your income from outside the United States",
                 "Form 1040-NR leaves it out, but California starts from all of your income in 2026. What you earned abroad before you moved to California is not taxed there, but it raises your rate. Type 0 if there was none.",
+            );
+        } else if ca.foreign_income.v() > Decimal::ZERO && ca.foreign_income.v() < basis.pay_abroad {
+            issues.fix(
+                "california.foreign_income_low",
+                SECTION,
+                "Your income from outside the United States is less than your pay for work abroad",
+                format!("The amount has to include the {} of pay for work abroad that you entered. It counts only once. Type 0 if you had no other income from abroad.", money(basis.pay_abroad)),
             );
         }
     }
@@ -291,7 +339,7 @@ pub fn compute(
         "31",
         "Tax",
         regular_tax(rules, status, taxable_all),
-        if taxable_all <= dollars(100_000) { "2026 California Tax Table" } else { "2026 California Tax Rate Schedule" },
+        if taxable_all <= rules.california_table.end() { "2026 California Tax Table" } else { "2026 California Tax Rate Schedule" },
     );
 
     // Exemption credits shrink for high incomes.
@@ -310,7 +358,7 @@ pub fn compute(
         california_agi = agi;
         california_taxable = taxable_all;
     } else {
-        california_agi = part_year_income(facts, crate::capital::loss_limit(rules, status), basis, &mut s, issues);
+        california_agi = part_year_income(facts, crate::capital::loss_limit(rules, status), wages, basis, &mut s, issues);
         f.set(
             "32",
             "California adjusted gross income",
@@ -387,7 +435,7 @@ pub fn compute(
     f.set(after_line, "Tax after credits", pos(tax_after_exemption - f.get(credit_line)), "Not less than zero");
     let health_tax = pos(california_taxable - c.brackets.behavioral_health_start) * c.brackets.behavioral_health_rate;
     f.set(health_line, "Behavioral Health Services Tax", health_tax, "1% of taxable income over $1 million");
-    let early = if full_year { basis.early_withdrawals } else { basis.early_withdrawals.min(pos(ca.part_retirement.v())) };
+    let early = if full_year { basis.early_withdrawals } else { early_part(facts, basis, issues) };
     f.set(
         early_line,
         "Tax on early retirement withdrawals",
@@ -408,7 +456,8 @@ pub fn compute(
     // Payments.
     crate::federal::estimated_payments(&ca.estimated, facts.tax_year, SECTION, issues);
     let estimated: Decimal = ca.estimated.iter().map(|p| p.amount.v()).sum::<Decimal>() + ca.prior_overpayment.v() + ca.extension.v();
-    let (withheld_line, estimated_line, payments_line) = if full_year { ("71", "72", "78") } else { ("81", "82", "88") };
+    let (withheld_line, estimated_line, paid_592b_line, payments_line) =
+        if full_year { ("71", "72", "73", "78") } else { ("81", "82", "83", "88") };
     f.set(
         withheld_line,
         "California tax withheld",
@@ -416,7 +465,13 @@ pub fn compute(
         "Forms W-2 box 17 and 1099-R for California, and other withholding you entered",
     );
     f.set(estimated_line, "Estimated and other payments", estimated, "Estimated payments, 2025 overpayment and extension payment");
-    let payments = f.sum(payments_line, "Total payments", &[withheld_line, estimated_line]);
+    f.set(
+        paid_592b_line,
+        "Withholding on Forms 592-B and 593",
+        ca.withheld_592b.v(),
+        "Amount you entered. A copy of each form goes with the state return.",
+    );
+    let payments = f.sum(payments_line, "Total payments", &[withheld_line, estimated_line, paid_592b_line]);
     if ca.bought_without_tax.unanswered() || (ca.bought_without_tax.yes() && ca.use_tax.is_blank()) {
         issues.fix(
             "california.use_tax",
@@ -433,26 +488,23 @@ pub fn compute(
         issues.fix(
             "california.coverage",
             SECTION,
-            "Say whether everyone in your household had health coverage while living in California",
-            "California charges residents a penalty for months without coverage, unless an exemption applies.",
+            "Say whether everyone in your household had qualifying health coverage while living in California",
+            "California charges residents a penalty for months without minimum essential coverage, unless an exemption applies. Ask the insurer if you are not sure that yours counts.",
         );
     } else if ca.health_coverage_all_year.no() {
         issues.unsupported("california.coverage_penalty", SECTION, "The California health coverage penalty is not figured", format!("A year without coverage can cost {} or more for each adult and {} for each child. Form FTB 3853 lists the exemptions and figures the amount.", money(c.filing.coverage_penalty_adult), money(c.filing.coverage_penalty_child)), "Use tax software with Form FTB 3853 for the state return. Your federal return is not affected.");
     }
+    hints(facts, rules, basis, status, agi, taxable_all, tax_all, issues);
+
+    // A balance from half of the answers would look like a result.
+    let complete = !issues.0.iter().any(|issue| issue.section == SECTION && matches!(issue.level, Level::Fix | Level::Unsupported));
     let balance = payments - use_tax - total_tax;
     let (refund, owed) = (pos(balance), pos(-balance));
-    if full_year {
-        f.set("115", "Refund", refund, "Payments minus use tax and total tax");
-        f.set("111", "Amount you owe", owed, "Total tax and use tax minus payments");
-    } else {
-        f.set("125", "Refund", refund, "Payments minus use tax and total tax");
-        f.set("121", "Amount you owe", owed, "Total tax and use tax minus payments");
+    if complete {
+        let (refund_line, owed_line) = if full_year { ("115", "111") } else { ("125", "121") };
+        f.set(refund_line, "Refund", refund, "Payments minus use tax and total tax");
+        f.set(owed_line, "Amount you owe", owed, "Total tax and use tax minus payments");
     }
-
-    hints(facts, rules, basis, status, agi, taxable_all, tax_all, issues);
-    let gross_limit = if joint_rates { c.filing.gross_joint } else { c.filing.gross_single };
-    let agi_limit = if joint_rates { c.filing.agi_joint } else { c.filing.agi_single };
-    let gross = basis.total_income + additions_total;
     let why = "The Franchise Tax Board has not published the final 2026 Form 540, Form 540NR and Schedule CA. TaxVault follows the 2025 forms. The rates and amounts are the final ones for 2026, but lines and rules can still change.";
     issues.review(
         "california.forms",
@@ -473,11 +525,10 @@ pub fn compute(
         credits: f.get(credit_line),
         total_tax,
         payments,
-        refund,
-        owed,
+        refund: complete.then_some(refund),
+        owed: complete.then_some(owed),
         ready_to_file: c.meta.forms_published,
         why_not_ready: if c.meta.forms_published { String::new() } else { why.into() },
-        filing_required: gross >= gross_limit || agi >= agi_limit || total_tax > Decimal::ZERO,
         calfile_blockers: calfile_blockers(facts, full_year, basis, wages, basis.agi > c.deductions.high_income.for_status(status)),
     };
     f.attach_because("You lived in California or had California income");
@@ -489,16 +540,30 @@ fn has_hsa(facts: &Return, wages: &Wages) -> bool {
     !facts.hsa.is_empty() || wages.you.hsa_through_payroll + wages.spouse.hsa_through_payroll > Decimal::ZERO
 }
 
-/// Tax-exempt interest and fund dividends, without the part from California bonds on each paper.
-fn bonds_of_other_states(facts: &Return) -> Decimal {
-    let interest = facts.interest.iter().map(|item| (item.tax_exempt, item.tax_exempt_california));
-    let dividends = facts.dividends.iter().map(|item| (item.tax_exempt, item.tax_exempt_california));
-    interest.chain(dividends).map(|(all, california)| pos(all.v() - california.v())).sum()
+/// Tax-exempt interest, then fund dividends, without the part from California bonds on each paper.
+/// All that a fund pays is taxed when less than half of it is in bonds that California does not tax.
+fn bonds_of_other_states(facts: &Return) -> (Decimal, Decimal) {
+    let exempt = |item: &taxvault_core::Dividend| if item.california_half.yes() { item.tax_exempt_california.v() } else { Decimal::ZERO };
+    (
+        facts.interest.iter().map(|item| pos(item.tax_exempt.v() - item.tax_exempt_california.v())).sum(),
+        facts.dividends.iter().map(|item| pos(item.tax_exempt.v() - exempt(item))).sum(),
+    )
+}
+
+/// The states with an income tax where someone who lived in California all year had wages: first those
+/// for which California gives the credit, then those that give it themselves.
+fn taxed_twice(facts: &Return) -> (Vec<OtherState>, Vec<OtherState>) {
+    if facts.california.status != CaliforniaStatus::FullYear {
+        return (Vec::new(), Vec::new());
+    }
+    let states = other_states(facts).into_iter().filter(|other| other.has_income_tax && other.wages > Decimal::ZERO);
+    states.partition(|other| !CREDIT_ELSEWHERE.iter().any(|(code, _)| *code == other.state))
 }
 
 /// The common reasons on the FTB page "CalFile Qualifications 2025", updated March 16, 2026.
 fn calfile_blockers(facts: &Return, full_year: bool, basis: &StateBasis, wages: &Wages, high_income: bool) -> Vec<&'static str> {
     let gains = has_gains_or_losses(facts);
+    let bonds = bonds_of_other_states(facts);
     let uninsured = facts.california.status.resident() && facts.california.health_coverage_all_year.no();
     [
         (!full_year, "part-year and nonresident returns"),
@@ -510,9 +575,13 @@ fn calfile_blockers(facts: &Return, full_year: bool, basis: &StateBasis, wages: 
         (uninsured, "the penalty for months without health coverage"),
         (basis.treaty_exempt > Decimal::ZERO, "treaty-exempt income"),
         (basis.early_withdrawals > Decimal::ZERO, "the tax on early retirement withdrawals"),
-        (bonds_of_other_states(facts) > Decimal::ZERO, "tax-exempt interest from other states"),
+        (bonds.0 + bonds.1 > Decimal::ZERO, "tax-exempt interest from other states"),
         (basis.educator > dollars(300), "teacher costs over $300"),
-        (facts.california.other_withheld.v() > Decimal::ZERO, "withholding on papers other than Forms W-2, W-2G and 1099-R"),
+        (
+            facts.california.other_withheld.v() + facts.california.withheld_592b.v() > Decimal::ZERO,
+            "withholding on papers other than Forms W-2, W-2G and 1099-R",
+        ),
+        (!taxed_twice(facts).0.is_empty(), "a credit for tax paid to another state"),
         (high_income, "income this high"),
     ]
     .into_iter()
@@ -543,7 +612,12 @@ fn itemized(facts: &Return, rules: &Rules, status: FilingStatus, basis: &StateBa
         issues.unsupported("california.mortgage_limit", SECTION, "California has its own limit on mortgage interest", "It allows interest on up to $1 million of debt used to buy, build or improve your home, plus $100,000 of other debt on it. Separate returns get half.", "Work out the deductible part with the instructions for Schedule CA, line 8, or use a preparer.");
     }
     let gifts = i.cash_gifts.v() + i.noncash_gifts.v() + i.gift_carryover.v();
-    s.set("II_14", "Gifts to charity", gifts.min(pos(agi) * Decimal::new(50, 2)), "No 0.5% floor. Limited to half of federal income.");
+    s.set(
+        "II_14",
+        "Gifts to charity",
+        gifts.min(pos(agi) * rules.california.deductions.gift_limit_rate),
+        "No 0.5% floor. Limited to half of federal income.",
+    );
     let winnings: Decimal = facts
         .other_income
         .iter()
@@ -627,6 +701,62 @@ fn home_state(facts: &Return, issues: &mut Issues) {
     }
 }
 
+/// California taxes a service where the customer uses it, so a business in another state can have
+/// California income without anyone ever working there.
+fn business_split(facts: &Return, issues: &mut Issues) {
+    let ca = &facts.california;
+    if facts.businesses.is_empty() || ca.status == CaliforniaStatus::FullYear {
+        return;
+    }
+    let files = ca.status.files();
+    if !files && ca.customers_there.unanswered() {
+        issues.fix(
+            "california.customers_there",
+            SECTION,
+            "Say whether a customer in California used the work of your business",
+            "California taxes profit from a service where the customer uses it, even when all of the work was done in another state.",
+        );
+    }
+    if files || ca.customers_there.yes() {
+        issues.review(
+            "california.business_split",
+            SECTION,
+            if files { "Check how much of your business profit belongs to California" } else { "You may need a California return for your business" },
+            format!(
+                "Profit from a service counts where the customer uses it, not where you worked. A business with customers in several states divides its profit on Schedule R, which TaxVault does not figure.{}",
+                if files { "" } else { " Choose 'I lived elsewhere and had California income' to estimate the tax on Form 540NR." }
+            ),
+            "California Code of Regulations, title 18, sections 17951-4 and 25136-2",
+        );
+    }
+}
+
+/// Early withdrawals in the California part of the retirement income. The yearly totals cannot tell
+/// which withdrawal belongs to which part.
+fn early_part(facts: &Return, basis: &StateBasis, issues: &mut Issues) -> Decimal {
+    let early = facts.california.part_early;
+    let most = basis.early_withdrawals.min(pos(facts.california.part_retirement.v()));
+    if most.is_zero() {
+        return most;
+    }
+    if early.is_blank() {
+        issues.fix(
+            "california.part_early",
+            SECTION,
+            "Say how much of your California retirement income came out early",
+            format!("California adds 2.5% to withdrawals before age 59½ that no exception covers. You had {} of them in the whole year. Count those you took while living in California. Type 0 if none.", money(basis.early_withdrawals)),
+        );
+    } else if early.v() > most + Decimal::ONE {
+        issues.fix(
+            "california.part_early_high",
+            SECTION,
+            "The early withdrawals do not fit your California retirement income",
+            format!("Enter an amount from $0 to {}.", money(most)),
+        );
+    }
+    early.v().min(most)
+}
+
 /// What to enter when a California part does not fit the yearly total.
 fn allowed_range(label: &str, all: Decimal) -> String {
     if all.is_zero() {
@@ -641,26 +771,35 @@ fn has_gains_or_losses(facts: &Return) -> bool {
 }
 
 /// Income taxed by California for someone who lived there for part of the year.
-fn part_year_income(facts: &Return, loss_limit: Decimal, basis: &StateBasis, s: &mut Form, issues: &mut Issues) -> Decimal {
+fn part_year_income(facts: &Return, loss_limit: Decimal, wages: &Wages, basis: &StateBasis, s: &mut Form, issues: &mut Issues) -> Decimal {
     let ca = &facts.california;
     if ca.status == CaliforniaStatus::PartYear {
         residency_dates(facts, s, issues);
     }
     // A profit or gain can be larger in one part of the year than over the whole year, when the
     // other part had a loss. Every other kind of income can only be split.
+    let (bond_interest, bond_dividends) = bonds_of_other_states(facts);
+    // Without such money the box is not on screen.
+    let part_hsa = if basis.hsa_employer.is_zero() { Default::default() } else { ca.part_hsa };
     let parts = [
         ("wages", "wages", ca.part_wages, basis.wages, false),
-        ("interest", "interest", ca.part_interest, pos(basis.interest - basis.us_obligations), false),
-        ("dividends", "dividends", ca.part_dividends, pos(basis.dividends - basis.us_dividends), false),
+        ("interest", "interest", ca.part_interest, pos(basis.interest - basis.us_obligations) + bond_interest, false),
+        ("dividends", "dividends", ca.part_dividends, pos(basis.dividends - basis.us_dividends) + bond_dividends, false),
         ("business", "business profit", ca.part_business, basis.business, !facts.businesses.is_empty()),
         ("gains", "capital gains", ca.part_gains, basis.capital_gain, has_gains_or_losses(facts)),
         ("retirement", "retirement income", ca.part_retirement, basis.retirement, false),
         ("other", "other income", ca.part_other, basis.other + s.get("8zC"), false),
+        ("hsa", "HSA money from payroll", part_hsa, basis.hsa_employer, false),
     ];
     let mut total = Decimal::ZERO;
     for (code, label, amount, all, can_offset) in parts {
         if amount.is_blank() && (!all.is_zero() || can_offset) {
-            issues.fix(&format!("california.part_{code}"), SECTION, format!("Enter the California part of your {label}"), format!("You had {} in total for the year. Enter what you received while living in California, plus pay for work done in California at any time. Type 0 if none.", money(all)));
+            let from_there = if code == "business" {
+                "profit from customers who used your work in California"
+            } else {
+                "pay for work done in California"
+            };
+            issues.fix(&format!("california.part_{code}"), SECTION, format!("Enter the California part of your {label}"), format!("You had {} in total for the year. Enter what you received while living in California, plus {from_there} at any time. Type 0 if none.", money(all)));
         }
         let outside = amount.v() > pos(all) + Decimal::ONE || amount.v() < all.min(Decimal::ZERO) - Decimal::ONE;
         if outside && can_offset {
@@ -677,7 +816,8 @@ fn part_year_income(facts: &Return, loss_limit: Decimal, basis: &StateBasis, s: 
             );
         } else if outside {
             let left_out = match code {
-                "interest" => " This leaves out interest from U.S. savings bonds and Treasury securities, which states do not tax.",
+                "interest" => " This includes interest from bonds of other states, which California taxes, and leaves out interest from U.S. savings bonds and Treasury securities, which states do not tax.",
+                "dividends" if bond_dividends > Decimal::ZERO => " This includes tax-exempt dividends from bonds of other states, which California taxes.",
                 "other" => " This leaves out unemployment pay and state tax refunds, which California does not tax.",
                 _ => "",
             };
@@ -699,25 +839,45 @@ fn part_year_income(facts: &Return, loss_limit: Decimal, basis: &StateBasis, s: 
             format!("Only {} of capital losses counts in one year. Enter the loss up to that limit.", money(loss_limit)),
         );
     }
-    let adjustments = pos(basis.adjustments - basis.hsa_deduction - basis.educator);
+    // Box 16 is not always the amount that California taxes, so the person decides about a difference.
+    let entered = ca.part_wages.v() + part_hsa.v();
+    if !ca.part_wages.is_blank() && (entered - wages.california_wages).abs() > dollars(100) && !ca.part_wages_differ.yes() {
+        issues.fix(
+            "california.part_wages_differ",
+            SECTION,
+            "Compare your California wages with your Forms W-2",
+            format!(
+                "You entered {}, and box 16 for California comes to {}. Both can be right, for example when you lived in California and worked for an employer in another state. Say so, or correct the amount.",
+                money(entered),
+                money(wages.california_wages)
+            ),
+        );
+    }
+    let adjustments = pos(basis.adjustments - basis.hsa_deduction - basis.educator - basis.ira);
     if ca.part_adjustments.is_blank() && adjustments > Decimal::ZERO {
-        issues.fix("california.part_adjustments", SECTION, "Enter the California part of your adjustments", "Half of self-employment tax, IRA and student loan deductions belong to California in the same proportion as the related income. Type 0 if none.");
+        issues.fix("california.part_adjustments", SECTION, "Enter the California part of your adjustments", "Half of self-employment tax and student loan interest belong to California in the same proportion as the related income. TaxVault works out the part for an IRA itself. Type 0 if none.");
     } else if ca.part_adjustments.v() > adjustments + Decimal::ONE {
         issues.fix(
             "california.part_adjustments_high",
             SECTION,
             "The California part of your adjustments does not fit the total",
-            allowed_range("adjustments", adjustments) + " This leaves out HSA and educator deductions, which California does not allow.",
+            allowed_range("adjustments", adjustments) + " This leaves out an IRA, which TaxVault works out itself, and HSA and educator deductions, which California does not allow.",
         );
     }
     s.set("E_adjustments", "California part: adjustments", ca.part_adjustments.v(), "Amount you entered");
-    let hsa_part = if basis.wages > Decimal::ZERO {
-        round_dollar(basis.hsa_employer * (ca.part_wages.v() / basis.wages).min(Decimal::ONE))
-    } else {
-        Decimal::ZERO
-    };
-    s.set("E_hsa", "California part: HSA money from payroll", hsa_part, "Same share as your wages");
-    let result = total + hsa_part - s.get("E_adjustments");
+    // The IRA deduction is not divided. It is limited by the pay for the California part, which for a
+    // business is the profit without half of the self-employment tax.
+    let profit = pos(ca.part_business.v());
+    let half_se = if basis.business > Decimal::ZERO { basis.half_se * (profit / basis.business).min(Decimal::ONE) } else { Decimal::ZERO };
+    let stipend = if facts.adjustments.graduate_stipend.yes() { ca.part_other.v().min(basis.scholarship) } else { Decimal::ZERO };
+    let pay = pos(ca.part_wages.v() + profit - half_se + stipend);
+    s.set(
+        "E_ira",
+        "California part: IRA contributions",
+        basis.ira.min(pay),
+        "The smaller of the federal deduction and your California pay",
+    );
+    let result = total - s.get("E_adjustments") - s.get("E_ira");
     s.set("27E", "California adjusted gross income", result, "Adds the California parts, minus adjustments")
 }
 
@@ -733,9 +893,9 @@ fn hints(
     issues: &mut Issues,
 ) {
     let c = &rules.california;
-    // Not for anyone who was a nonresident alien during the year. Part-year residents need 183 days.
+    // Not for anyone who was a nonresident alien during the year. Part-year residents need more than half of it.
     let here = |ca: &taxvault_core::California| match (DateYmd::parse(&ca.resident_from), DateYmd::parse(&ca.resident_to)) {
-        (Some(from), Some(to)) => to.ordinal() + 1 >= from.ordinal() + 183,
+        (Some(from), Some(to)) => 2 * (to.ordinal() + 1) > 2 * from.ordinal() + DateYmd::year_end(facts.tax_year).ordinal(),
         _ => false,
     };
     let lived_there = facts.california.status == CaliforniaStatus::FullYear
@@ -749,12 +909,21 @@ fn hints(
     if facts.retirement.iter().any(|item| item.is_ira.no() && item.gross.v() > Decimal::ZERO) {
         issues.opportunity("california.military", SECTION, "Military retirement pay is partly free of California tax", "Up to $20,000 of pay from the uniformed services can be left out when federal income is at most $125,000, or $250,000 on a joint return. TaxVault does not subtract it.", "FTB Publication 1032; Schedule CA (540) 2025 instructions, line 5b");
     }
-    if !facts.care.people.is_empty() && basis.agi <= dollars(100_000) {
+    if !facts.care.people.is_empty() && basis.agi <= c.differences.care_credit_agi {
         issues.opportunity("california.care", SECTION, "You may get the California child care credit", "It is a share of the federal credit for care given in California, up to $100,000 of federal income. TaxVault does not figure Form FTB 3506.", "FTB 3506");
     }
-    let elsewhere: Decimal = other_states(facts).iter().filter(|s| s.has_income_tax).map(|s| s.wages).sum();
-    if elsewhere > Decimal::ZERO && facts.california.status == CaliforniaStatus::FullYear {
+    let (credit_here, credit_there) = taxed_twice(facts);
+    if !credit_here.is_empty() {
         issues.opportunity("california.other_state_credit", SECTION, "You may get a credit for tax paid to another state", "California taxes all income of residents, so income taxed twice can earn a credit on Schedule S. Finish the other state's return first. TaxVault does not figure Schedule S.", "Schedule S (540)");
+    }
+    let home = CREDIT_ELSEWHERE
+        .iter()
+        .find(|(code, _)| facts.california.status == CaliforniaStatus::Nonresident && *code == facts.california.other_state.trim());
+    if let Some((_, home)) = home {
+        issues.opportunity("california.other_state_credit", SECTION, format!("You may get a credit in California for tax you pay to {home}"), format!("When both states tax the same income, people who live in {home} claim the credit on the California return, with Schedule S. TaxVault does not figure Schedule S."), "Schedule S (540NR)");
+    }
+    for (_, name) in CREDIT_ELSEWHERE.iter().filter(|(code, _)| credit_there.iter().any(|other| other.state == *code)) {
+        issues.opportunity("california.credit_elsewhere", SECTION, format!("Look for the credit on your {name} return"), format!("California and {name} both tax your wages for work in {name}. {name} gives California residents the credit, on its own return for nonresidents. Do not claim Schedule S in California for these wages."), "Publication OR-17 (2025), Income taxes paid to another state; Arizona Form 309 instructions (2025); Virginia Tax, Credit for Taxes Paid to Another State");
     }
     if status == FilingStatus::HeadOfHousehold {
         issues.review(
@@ -768,7 +937,7 @@ fn hints(
     // Rough alternative minimum tax check with the amounts TaxVault knows about.
     let add_back = facts.itemized.real_estate_tax.v() + facts.itemized.personal_property_tax.v() + facts.itemized.ca_job_expenses.v();
     let base = taxable + add_back;
-    let exemption = pos(c.amt.exemption.for_status(status) - pos(base - c.amt.phaseout_start.for_status(status)) * Decimal::new(25, 2));
+    let exemption = pos(c.amt.exemption.for_status(status) - pos(base - c.amt.phaseout_start.for_status(status)) * c.amt.phaseout_rate);
     if pos(base - exemption) * c.amt.rate > tax {
         issues.unsupported(
             "california.amt",
@@ -795,6 +964,31 @@ mod tests {
         // Schedule Y base at $768,218 is twice Schedule X.
         assert_eq!(regular_tax(rules(), FilingStatus::MarriedJoint, dollars(768_218)), dollars(64_079));
         assert_eq!(regular_tax(rules(), FilingStatus::Single, Decimal::ZERO), Decimal::ZERO);
+    }
+
+    #[test]
+    fn starts_every_range_with_the_published_tax() {
+        // FTB 2026 California Tax Rate Schedules X, Y and Z: the tax at the start of each range, in cents.
+        let b = &rules().california.brackets;
+        let printed = [
+            (&b.single, [0, 11_456, 42_858, 105_674, 205_496, 331_088, 3_203_970, 3_995_195, 7_467_527]),
+            (&b.joint, [0, 22_912, 85_716, 211_348, 410_992, 662_176, 6_407_939, 7_990_390, 14_935_054]),
+            (&b.head, [0, 22_927, 85_705, 148_513, 248_329, 373_945, 4_280_215, 5_356_349, 10_078_698]),
+        ];
+        for (starts, cents) in printed {
+            for (start, cents) in starts.iter().zip(cents) {
+                assert_eq!(rate_schedule(*start, starts, &b.rates), Decimal::new(cents, 2), "at {start}");
+            }
+        }
+    }
+
+    #[test]
+    fn rounds_the_marginal_part_to_cents_first() {
+        // $3,310.88 plus 9.3% of $25,383, which is $2,360.619, gives $5,671.50.
+        assert_eq!(regular_tax(rules(), FilingStatus::Single, dollars(100_580)), dollars(5_672));
+        // $6,621.76 plus 9.3% of $8,379 gives $7,401.007, and $3,739.45 plus 9.3% of $6,039 gives $4,301.077.
+        assert_eq!(regular_tax(rules(), FilingStatus::MarriedJoint, dollars(158_773)), dollars(7_401));
+        assert_eq!(regular_tax(rules(), FilingStatus::HeadOfHousehold, dollars(108_395)), dollars(4_301));
     }
 
     #[test]

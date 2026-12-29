@@ -101,10 +101,14 @@ model! {
         pub personal_1099k: Amt,
         /// A long-term sale was of gold, coins, art or a fund that holds metal, taxed at up to 28%.
         pub collectibles_sold: YesNo,
+        /// Bought the same or nearly the same investment within 30 days of a sale at a loss, in any
+        /// account of the person, the spouse or an IRA.
+        pub wash_sales: YesNo,
         pub businesses: Vec<Business>,
         pub government_payments: Vec<GovernmentPayment>,
         pub social_security: Vec<SocialSecurity>,
         pub retirement: Vec<Retirement>,
+        pub ira_gifts: IraGifts,
         pub other_income: Vec<OtherIncome>,
         pub form_1042s: Vec<Form1042S>,
         pub nonresident: NonresidentIncome,
@@ -203,6 +207,8 @@ model! {
         pub exempt_all_year: YesNo,
         /// Days in the tax year that were NOT covered by the exempt status.
         pub nonexempt_days: Option<u16>,
+        /// Kept to the rules of that status, such as its limits on work. Without that the days count.
+        pub followed_rules: YesNo,
         /// Days physically present, including partial days.
         pub days_current: Option<u16>,
         pub days_prior1: Option<u16>,
@@ -221,8 +227,10 @@ model! {
         pub moved_away: YesNo,
         /// On a joint return: the spouse was a citizen or resident for tax purposes all year.
         pub spouse_resident: YesNo,
-        /// Both spouses choose to treat the nonresident one as a resident all year.
+        /// Both spouses choose to treat the nonresident one as a resident all year, or an earlier
+        /// choice still does it.
         pub spouse_election: YesNo,
+        pub election_history: ElectionHistory,
         pub took_green_card_steps: YesNo,
         pub citizenship: String,
         pub tax_residence: String,
@@ -239,6 +247,18 @@ model! {
 
 choice! {
     pub enum ExemptDays { All, Part, None, }
+}
+
+choice! {
+    /// Where the choice to treat a nonresident spouse as a resident comes from.
+    pub enum ElectionHistory {
+        /// Made for this year, which takes a joint return.
+        First,
+        /// Made for an earlier year and still in effect.
+        Applies,
+        /// Made for an earlier year and ended. Neither spouse can make it again.
+        Ended,
+    }
 }
 
 choice! {
@@ -274,9 +294,14 @@ model! {
         pub us_home_over_half: YesNo,
         /// Year the spouse died, for qualifying surviving spouse.
         pub spouse_death_year: Option<u16>,
+        /// No other marriage from the death to the end of the year, and a joint return was possible
+        /// for the year of the death.
+        pub unmarried_since_death: YesNo,
         /// Joint return with a spouse who died in the tax year, or later but before filing.
         pub spouse_died: bool,
         pub spouse_death_date: String,
+        /// Joint return: one household on December 31, or on the day the spouse died.
+        pub together_at_year_end: YesNo,
         /// Married during the year without a joint return: lived in a community property state.
         pub community_state: YesNo,
         /// In such a state: the income is only this person's own, by agreement or a special rule.
@@ -422,11 +447,16 @@ model! {
         pub months_lived_with_you: Option<u8>,
         /// Asked instead of the months when the child was born during the year.
         pub since_birth: SinceBirth,
+        /// All of those months were in the United States.
         pub lived_in_us: YesNo,
+        /// How many of them were, if not all.
+        pub months_in_us: Option<u8>,
         pub citizen_or_resident: YesNo,
         pub number_kind: NumberKind,
         pub full_time_student: YesNo,
         pub disabled: bool,
+        /// The test for care costs of someone over 12, which is not about being able to work.
+        pub unable_to_self_care: YesNo,
         /// Paid more than half of their own support.
         pub self_supporting: YesNo,
         /// Gross income at or above the qualifying relative limit.
@@ -599,6 +629,9 @@ model! {
         pub tax_exempt_california: Amt,
         /// Part of box 1a that came from U.S. Treasury interest, from the fund's statement.
         pub us_obligations: Amt,
+        /// At the end of every quarter at least half of the fund was in U.S. Treasury and California
+        /// bonds. Only then does California leave the two parts above untaxed.
+        pub california_half: YesNo,
         /// Nonresident filers: part of box 1a that they are not taxed on, from companies outside
         /// the United States or as interest-related dividends of a U.S. fund.
         pub exempt_nonresident: Amt,
@@ -645,6 +678,8 @@ model! {
         pub federal_withheld: Amt,
         /// A broker total for basis-reported sales with no adjustments (Schedule D 1a or 8a).
         pub summary: bool,
+        /// The gains inside such a total, before its losses. They count for the duty to file.
+        pub gains_only: Amt,
     }
 }
 
@@ -668,6 +703,8 @@ model! {
         pub kind: DigitalIncomeKind,
         /// Dollar value on the day each unit was received.
         pub amount: Amt,
+        /// Form 1099-MISC, box 4.
+        pub federal_withheld: Amt,
     }
 }
 
@@ -786,6 +823,8 @@ choice! {
         Yes,
         /// Deducted on Form 1040-NR, which has no standard deduction to compare it with.
         Nonresident,
+        /// The same, but the limit on that deduction left part of the tax out.
+        NonresidentLimited,
     }
 }
 
@@ -797,7 +836,8 @@ model! {
         pub unemployment: Amt,
         /// Box 2.
         pub state_refund: Amt,
-        /// Taxable part of box 2, needed only if last year's Form 1040 itemized.
+        /// Taxable part of box 2, needed only if last year's Form 1040 itemized, or if last year's
+        /// Form 1040-NR could not deduct all of the tax.
         pub state_refund_taxable: Amt,
         /// Box 4.
         pub federal_withheld: Amt,
@@ -858,6 +898,15 @@ model! {
     }
 }
 
+model! {
+    /// Section 408(d)(8)(A): IRA contributions deducted for the year of turning 70 and a half or a
+    /// later one, up to last year, without the part that already made an earlier gift taxable.
+    pub struct IraGifts {
+        pub deducted_you: Amt,
+        pub deducted_spouse: Amt,
+    }
+}
+
 choice! {
     pub enum OtherIncomeKind {
         Prize,
@@ -901,6 +950,8 @@ model! {
         pub exemption_code: String,
         /// Box 10.
         pub withheld: Amt,
+        /// For income code 37: with earlier payouts, more came back than the shares cost.
+        pub over_basis: YesNo,
     }
 }
 
@@ -938,6 +989,9 @@ model! {
         /// changed since then.
         pub entry_date: String,
         pub entry_visa: String,
+        /// Chose in an earlier year to have income from U.S. real estate taxed like business income
+        /// (section 871(d)), and never ended that choice.
+        pub property_election: bool,
     }
 }
 
@@ -973,18 +1027,32 @@ model! {
     pub struct Adjustments {
         pub student_loan_interest: Amt,
         pub student_loan_confirmed: YesNo,
+        /// Not owed to a relative or a retirement plan at work.
+        pub student_loan_unrelated: YesNo,
         pub educator_you: Amt,
         pub educator_spouse: Amt,
         pub ira_you: Amt,
         pub ira_spouse: Amt,
         pub roth_you: Amt,
         pub roth_spouse: Amt,
+        /// Saver's credit: put into the person's own ABLE account.
+        pub able_you: Amt,
+        pub able_spouse: Amt,
+        /// Saver's credit: voluntary after-tax money for a plan at work, which no box of Form W-2 has.
+        pub after_tax_you: Amt,
+        pub after_tax_spouse: Amt,
         /// Separate return: the spouse had a retirement plan at work.
         pub spouse_covered: YesNo,
         /// The taxable scholarship supported graduate or postdoctoral study.
         pub graduate_stipend: YesNo,
-        /// Took money out of a retirement account in the savers credit look-back window.
+        /// Took money out of a retirement or ABLE account in the savers credit look-back window.
+        /// On a joint return, both people together.
         pub recent_distributions: Amt,
+        /// The two of you filed together for every year in which some of it came out.
+        pub withdrawn_on_joint_returns: YesNo,
+        /// Otherwise, what each one took in a year without a joint return.
+        pub withdrawn_apart_you: Amt,
+        pub withdrawn_apart_spouse: Amt,
     }
 }
 
@@ -1018,6 +1086,8 @@ model! {
         pub qualified_expenses: Amt,
         /// The rest was taken out after the 65th birthday or after becoming disabled.
         pub penalty_free: YesNo,
+        /// How much of the rest was, if not all.
+        pub penalty_free_part: Amt,
         pub other_spouse_has_hsa: YesNo,
     }
 }
@@ -1033,6 +1103,8 @@ model! {
         pub personal_use: YesNo,
         /// Loan taken out after December 31, 2024.
         pub loan_after_2024: YesNo,
+        /// Not from a relative, or a company or trust that the family controls (section 267(b)).
+        pub lender_unrelated: YesNo,
     }
 }
 
@@ -1057,7 +1129,8 @@ model! {
         /// Mortgage debt is within the federal limit and was used for the home.
         pub mortgage_within_limit: YesNo,
         pub cash_gifts: Amt,
-        /// Cash gifts that went to a donor-advised fund or supporting organization.
+        /// Cash gifts that went to a donor-advised fund, a supporting organization or a private
+        /// foundation. They count only for people who itemize (section 170(p)).
         pub gifts_to_dafs: Amt,
         pub noncash_gifts: Amt,
         pub gift_carryover: Amt,
@@ -1077,9 +1150,12 @@ model! {
         /// Study only counts with five months of it in the year. Fewer months have to be a disability.
         pub your_disability: YesNo,
         pub spouse_disability: YesNo,
+        /// Those of them with earnings below the amount that such a month counts for.
+        pub your_low_months: Option<u8>,
+        pub spouse_low_months: Option<u8>,
         /// Months counted in both of the numbers above.
         pub both_student_months: Option<u8>,
-        /// Earned during those months. The rest of the year counts in full.
+        /// Earned during the months with low earnings. The rest of the year counts in full.
         pub your_student_earnings: Amt,
         pub spouse_student_earnings: Amt,
         /// On a separate return the spouse's earnings still limit an employer's care benefits.
@@ -1096,7 +1172,8 @@ model! {
         pub state: String,
         pub zip: String,
         pub household_employee: YesNo,
-        /// The spouse, the child's parent, a dependent, or an own child under 19.
+        /// The spouse, the child's parent, a dependent, or an own child under 19. Or a center that
+        /// breaks the rules it falls under.
         pub related: YesNo,
         pub amount: Amt,
     }
@@ -1158,6 +1235,8 @@ model! {
         pub prior_year_tax: Amt,
         #[serde(deserialize_with = "crate::amount::signed")]
         pub prior_year_agi: Amt,
+        /// Last year's return was a joint one, with the same spouse if this one is joint too.
+        pub joint_last_year: YesNo,
         pub apply_to_next_year: Amt,
         pub household_dependents_income: Amt,
     }
@@ -1190,6 +1269,10 @@ model! {
         pub resident_from: String,
         pub resident_to: String,
         pub other_state: String,
+        /// Joint returns: the spouse has the same status there, with the same dates.
+        pub spouse_same: YesNo,
+        /// Without a California return: customers in California used the services of the business.
+        pub customers_there: YesNo,
         /// Other states where you lived, worked or had tax withheld.
         pub estimated: Vec<DatedAmount>,
         pub prior_overpayment: Amt,
@@ -1213,10 +1296,19 @@ model! {
         pub part_gains: Amt,
         pub part_retirement: Amt,
         pub part_other: Amt,
+        /// `part_wages` is right although Forms W-2 show another amount for California.
+        pub part_wages_differ: YesNo,
+        /// Form W-2, box 12, code W, which is not in the wages.
+        pub part_hsa: Amt,
+        /// The part of `part_retirement` that came out early without an exception.
+        pub part_early: Amt,
+        /// Without the IRA deduction, which has a rule of its own.
         pub part_adjustments: Amt,
-        /// Income from outside the United States that Form 1040-NR leaves out.
+        /// Income from outside the United States that Form 1040-NR leaves out, with pay for work abroad.
         pub foreign_income: Amt,
-        /// Tax withheld on papers other than Forms W-2 and 1099-R.
+        /// Tax withheld on Forms 592-B and 593, which has a line of its own.
+        pub withheld_592b: Amt,
+        /// Tax withheld on papers other than those and Forms W-2 and 1099-R.
         pub other_withheld: Amt,
         /// Interest, dividends and gains earned inside an HSA, which California taxes.
         pub hsa_earnings: Amt,
@@ -1234,6 +1326,8 @@ model! {
         /// Person answered "no" to receiving a federal public benefit.
         pub decline_public_benefit: bool,
         pub skip_foreign_tax_credit: bool,
+        /// All foreign income was interest and dividends on Forms 1099 or like papers.
+        pub foreign_income_on_forms: YesNo,
         /// The IRS denied one of the family or college credits in an earlier year (Form 8862).
         pub credit_denied: YesNo,
         /// The person has checked the list and confirms that nothing is missing.

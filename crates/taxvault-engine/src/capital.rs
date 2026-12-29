@@ -482,15 +482,24 @@ fn reminders(facts: &Return, result: &CapitalResult, issues: &mut Issues) {
             "Instructions for Form 8949 (2025), columns (e) to (g); Publication 525, Employee Stock Options",
         );
     }
-    let loss_sales =
-        result.gains.iter().any(|gain| gain.gain < Decimal::ZERO && !gain.digital && !gain.summary && !gain.code.contains('W'));
-    if loss_sales {
-        issues.review(
-            "sales.wash_across",
+    // A broker only watches one account, and a total can hide a loss. The rule covers securities.
+    let hidden = |gain: &Gain| gain.summary || (gain.gain < Decimal::ZERO && !gain.code.contains('W'));
+    if !result.gains.iter().any(|gain| !gain.digital && hidden(gain)) {
+        return;
+    }
+    if facts.wash_sales.unanswered() {
+        issues.fix(
+            "sales.wash_open",
             SECTION,
-            "Check for wash sales across accounts",
-            "Buying the same security within 30 days before or after a loss disallows the loss. Brokers only watch one account at a time. An IRA or your spouse's account counts too.",
-            "Publication 550, Wash Sales",
+            "Say whether you bought an investment again within 30 days of selling it at a loss",
+            "Then the loss does not count yet, even if the broker's form does not say so. Your other accounts, an IRA and your spouse's accounts count too.",
+        );
+    } else if facts.wash_sales.yes() && !result.gains.iter().any(|gain| gain.code.contains('W')) {
+        issues.fix(
+            "sales.wash_missing",
+            SECTION,
+            "Enter each sale with a loss that does not count by itself",
+            "Use code W, with the part of the loss that does not count as a positive adjustment. It is added to the cost of the shares you bought. Take the sale out of the broker's total first.",
         );
     }
 }

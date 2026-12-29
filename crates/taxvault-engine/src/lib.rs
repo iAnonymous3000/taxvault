@@ -82,9 +82,7 @@ pub fn evaluate(facts: &Return) -> Result<Evaluation, String> {
     if facts.tax_year != year {
         return Err(format!("This build prepares tax year {year}. The file is for {}.", facts.tax_year));
     }
-    if !(rules.tax_table.allows_compute() && rules.eic_table.allows_compute() && rules.treaty_table.allows_compute()) {
-        return Err("The tax tables in this build have not been checked, so nothing is calculated.".into());
-    }
+    rules.check_tables()?;
     let mut issues = Issues::default();
     let residency = residency::determine(facts, rules, &mut issues);
     federal::screening(facts, residency.track, &mut issues);
@@ -168,9 +166,21 @@ fn completeness(facts: &Return, track: Track, issues: &mut Issues) {
         (s.hsa, facts.hsa.is_empty(), "hsa", "a health savings account", "HSA entry"),
         (
             s.adjustments,
-            !any(&[a.student_loan_interest, a.educator_you, a.educator_spouse, a.ira_you, a.ira_spouse, a.roth_you, a.roth_spouse]),
+            !any(&[
+                a.student_loan_interest,
+                a.educator_you,
+                a.educator_spouse,
+                a.ira_you,
+                a.ira_spouse,
+                a.roth_you,
+                a.roth_spouse,
+                a.able_you,
+                a.able_spouse,
+                a.after_tax_you,
+                a.after_tax_spouse,
+            ]),
             "adjustments",
-            "student loan interest, an IRA or teacher costs",
+            "student loan interest, an IRA, an ABLE account or teacher costs",
             "amount",
         ),
         (s.car_loan, facts.car_loans.is_empty(), "car_loan", "a loan on a new car", "loan"),
@@ -352,21 +362,12 @@ pub fn evaluate_json(input: &str) -> String {
 pub fn rule_sources_json() -> String {
     let rules = rules::rules();
     let (federal, california) = rules::raw_rules();
-    let tables: Vec<serde_json::Value> = [
-        ("Federal tax table", &rules.tax_table),
-        ("Earned income credit table", &rules.eic_table),
-        ("Premium tax credit figures", &rules.premium_table),
-        ("California tax table", &rules.california_table),
-        ("Tax treaty benefits by country", &rules.treaty_table),
-    ]
-    .iter()
-    .map(|(name, table)| {
+    let tables = rules.tables().map(|(name, table)| {
         serde_json::json!({
             "name": name, "rows": table.len(), "status": table.status, "method": table.method,
             "source": table.source, "reviewed_by": table.reviewed_by,
         })
-    })
-    .collect();
+    });
     let codes: Vec<_> = rules::business_codes().collect();
     serde_json::json!({ "federal": federal, "california": california, "tables": tables, "business_codes": codes }).to_string()
 }

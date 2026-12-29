@@ -40,7 +40,15 @@ pub fn compute(facts: &Return, rules: &Rules, residency: &Determination, issues:
     let treaty = treaty::claims(facts, wages.box1, &income, false, issues);
     let taxed_pay = pos(wages.box1 - treaty.in_w2) + treaty.taxed_pay;
     let scholarship = pos(income.scholarship - treaty.scholarship());
-    if treaty.in_w2 > Decimal::ZERO {
+    if treaty.not_left_untaxed > Decimal::ZERO {
+        issues.review(
+            "treaty.statement",
+            "treaty",
+            format!("Attach a statement about the {} that a treaty exempts", money(treaty.in_w2 + treaty.not_left_untaxed)),
+            "No paper shows that the payer applied the treaty. The return then needs a statement with what the form for such a claim asks for: who you are, the country where you are a tax resident, the treaty article, the amount and why you qualify. For a scholarship that is Form W-8BEN, and for pay it is Form 8233. You can leave out income for which you did give the payer that form before the payment, but not pay that is still in box 1 of a Form W-2.",
+            "Instructions for Form 1040-NR (2026), Schedule OI, item L, and Amounts Exempt Under a Treaty; Instructions for Form W-8BEN, line 10",
+        );
+    } else if treaty.in_w2 > Decimal::ZERO {
         issues.review(
             "treaty.statement",
             "treaty",
@@ -81,7 +89,12 @@ pub fn compute(facts: &Return, rules: &Rules, residency: &Determination, issues:
     s1.set("1099k", "Forms 1099-K for personal things sold at a loss, or sent by mistake", facts.personal_1099k.v(), "Amount you entered");
     s1.set("1", "Taxable state tax refund", income.state_refund, "Form 1099-G, box 2, taxable part");
     s1.set("3", "Business income or loss", business.net_total, "Schedule C, line 31");
-    s1.set("7", "Unemployment", income.unemployment, "Form 1099-G, box 1");
+    s1.set("7", "Unemployment", income.unemployment, "Form 1099-G, box 1, minus what you repaid in 2026");
+    let repaid = income.unemployment_repaid > Decimal::ZERO;
+    s1.check("7_repaid", "Repaid a 2026 overpayment", repaid);
+    if repaid {
+        s1.set("7_repaid_amount", "Unemployment repaid", income.unemployment_repaid, "Amount you entered");
+    }
     s1.set("8f", "Income from an HSA", hsa.taxable, "Form 8889, line 16");
     s1.set(
         "8r",
@@ -142,7 +155,7 @@ pub fn compute(facts: &Return, rules: &Rules, residency: &Determination, issues:
     );
     s1.set("21", "Student loan interest", student_loan, "Student Loan Interest Deduction Worksheet");
     let total_adjustments = s1.sum("26", "Adjustments to income", &["11", "13", "16", "17", "20", "21"]);
-    if !additional.is_zero() || !total_adjustments.is_zero() || !business.net_total.is_zero() || !s1.get("1099k").is_zero() {
+    if !additional.is_zero() || repaid || !total_adjustments.is_zero() || !business.net_total.is_zero() || !s1.get("1099k").is_zero() {
         s1.attach_because("You have income or adjustments that do not fit on Form 1040-NR itself");
     }
     f.set("10", "Adjustments to income", total_adjustments, "Schedule 1, line 26");
@@ -199,6 +212,9 @@ pub fn compute(facts: &Return, rules: &Rules, residency: &Determination, issues:
         taxvault_core::DeductionChoice::Standard if standard.is_some() => false,
         _ => itemized_total > standard_total + gifts_without_itemizing,
     };
+    if !itemize {
+        deductions::ask_about_gifts(facts, issues);
+    }
     let (line_12a, line_12b) = if itemize { (itemized_total, Decimal::ZERO) } else { (standard_total, gifts_without_itemizing) };
     if standard.is_none() {
         issues.note("nonresident.no_standard", SECTION, "Nonresidents do not get the standard deduction", "You can deduct state income tax and gifts to U.S. charities instead. Students and apprentices covered by Article 21(2) of the India treaty are the exception.", I1040NR);
@@ -214,9 +230,8 @@ pub fn compute(facts: &Return, rules: &Rules, residency: &Determination, issues:
             loss_carryover: business.qbi_loss_carryover,
             taxable_income: pos(agi - line_12a - line_12b - line_13a),
             capital_gain: Decimal::ZERO,
-            materially_participated: facts.businesses.iter().any(|b| b.materially_participated.yes()),
         },
-        &business.trades(),
+        &business.trades(facts),
         issues,
     );
     let line_13b = form_8995.as_ref().map_or(Decimal::ZERO, |form| form.get("17"));
@@ -329,11 +344,16 @@ pub fn compute(facts: &Return, rules: &Rules, residency: &Determination, issues:
     let withheld = f.get("25d") + f.get("25g") + s3.get("11");
     penalty_check(facts, rules, &Paid { current_tax: total_tax, withheld, estimated, owed, from_april: !facts.w2.is_empty() }, issues);
 
-    let gross = line_1z + additional + nec.get("13") + treaty.total + business.gross_receipts;
+    // Each kind of income counts by itself, so a business loss does not take anything away.
+    let gross = line_1z + (additional - business.net_total) + business.gross_receipts + nec.get("13") + treaty.total;
     let mut need = FilingNeed::default();
     if gross > Decimal::ZERO {
         need.required = true;
         need.reasons.push("Nonresidents with U.S. wages, business income or taxable investments file Form 1040-NR, even when a treaty makes the income tax-free. There is no minimum amount, except for some students from India.".into());
+    }
+    if facts.hsa.iter().any(|account| account.distributions.v() > Decimal::ZERO) {
+        need.required = true;
+        need.reasons.push("You took money out of a health savings account. Form 8889 shows it, and goes with Form 1040-NR even when all of it paid for medical care.".into());
     }
     if !need.required && f.get("33") > Decimal::ZERO {
         need.required = true;
@@ -370,7 +390,6 @@ pub fn compute(facts: &Return, rules: &Rules, residency: &Determination, issues:
     let basis = StateBasis {
         federal_nonresident: true,
         agi,
-        total_income,
         // California taxes residents on worldwide income, so amounts left off the federal
         // return come back here.
         wages: line_1z + treaty.total + pay_abroad,
@@ -388,6 +407,7 @@ pub fn compute(facts: &Return, rules: &Rules, residency: &Determination, issues:
         hsa_employer: hsa.employer,
         hsa_taxable: hsa.taxable,
         educator,
+        ira,
         earned: line_1z + treaty.total + pay_abroad + business.net_total,
         treaty_exempt: treaty.total,
         pay_abroad,
@@ -406,9 +426,16 @@ pub fn compute(facts: &Return, rules: &Rules, residency: &Determination, issues:
     }
     worksheets.extend(standard);
     forms.push(nec);
-    forms.push(schedule_oi(facts, &wages, treaty.total, issues));
+    // Item K asks about all pay, before any treaty and with what went into plans and accounts.
+    let compensation = wages.box1
+        + wages.you.deferrals
+        + wages.you.hsa_through_payroll
+        + income.exempt_pay_1042s
+        + income.household_pay.iter().sum::<Decimal>()
+        + income.strike_pay.iter().sum::<Decimal>();
+    forms.push(schedule_oi(facts, rules, compensation, treaty.total, issues));
     if residency.needs_8843 {
-        forms.push(form_8843(facts, issues));
+        forms.push(form_8843(facts, true, issues));
     }
     forms.extend(business.schedules);
     forms.push(form_6251);
@@ -562,8 +589,9 @@ fn header(
     f.text("last_name", "Last name", facts.you.last_name.trim());
     let must = income.digital > Decimal::ZERO || capital.digital_sales || business.digital_receipts;
     match facts.digital_asset_answer {
-        YesNo::Unanswered => issues.fix("digital.question", "digital_income", "Answer the digital asset question", "Every filer has to answer it on page 1. Buying with dollars, holding, or moving tokens between your own wallets alone is a No."),
+        YesNo::Unanswered => issues.fix("digital.question", "digital_income", "Answer the digital asset question", "Every filer has to answer it on page 1. Buying with dollars, holding, or moving tokens between your own wallets alone is a No. Paying a fee with tokens is a Yes."),
         YesNo::No if must => issues.fix("digital.question", "digital_income", "Your entries mean the digital asset answer is Yes", "You reported digital asset sales, income or payments."),
+        YesNo::Yes if !must => crate::federal::digital_without_an_entry(issues),
         _ => {}
     }
     f.check("digital_yes", "Digital assets: Yes", facts.digital_asset_answer.yes());
@@ -611,7 +639,8 @@ fn schedule_a(
     let gifts = a.get("2") + a.get("3") + a.get("5");
     let floor = pos(agi) * rules.federal.charity.itemizer_floor_rate;
     a.set("6", "Deductible gifts", pos(gifts - floor), format!("{} of gifts minus 0.5% of income ({})", money(gifts), money(floor)));
-    if gifts > pos(agi) * Decimal::new(20, 2) || i.noncash_gifts.v() > rules.federal.charity.form_8283_threshold {
+    let charity = &rules.federal.charity;
+    if gifts > pos(agi) * charity.limits_start_rate || i.noncash_gifts.v() > charity.form_8283_threshold {
         issues.unsupported(
             "nonresident.gifts",
             "itemized",
@@ -653,6 +682,7 @@ fn schedule_nec(facts: &Return, rules: &Rules, income: &income::Income, capital:
     let nr = &facts.nonresident;
     let mut n = Form::new("f1040nrn", "Schedule NEC", "Tax on Income Not Effectively Connected With a U.S. Trade or Business", "7B");
     let mut dividend_rate = r.flat_rate;
+    let share = |percent: u8| Decimal::from(percent) / dollars(100);
     let dividends = income.ordinary_dividends - income.exempt_dividends;
     if dividends > Decimal::ZERO {
         match nr.dividend_rate {
@@ -662,24 +692,24 @@ fn schedule_nec(facts: &Return, rules: &Rules, income: &income::Income, capital:
                 "Enter the tax rate on your dividends",
                 format!("{} Table 1 of the IRS Tax Treaty Tables has the conditions.", treaty::dividend_help(facts)),
             ),
-            Some(rate) if rate > 30 => issues.fix(
+            Some(rate) if share(rate) > r.flat_rate => issues.fix(
                 "nonresident.dividend_rate",
                 SECTION,
                 "The dividend rate cannot be more than 30%",
                 "Enter a whole percent from 0 to 30.",
             ),
             Some(rate) => {
-                dividend_rate = Decimal::from(rate) / dollars(100);
-                if rate < 30 {
+                dividend_rate = share(rate);
+                if dividend_rate < r.flat_rate {
                     issues.review("nonresident.dividend_treaty", SECTION, format!("Check the {rate}% treaty rate on dividends"), "You must be a resident of the treaty country for tax purposes, which can end if you live in the United States for several years.", "Publication 901; Tax Treaty Tables on IRS.gov, Table 1");
                 }
             }
         }
     }
-    let column = |rate: Decimal| match (rate * dollars(100)).normalize().to_string().as_str() {
-        "10" => "a",
-        "15" => "b",
-        "30" => "c",
+    let column = |rate: Decimal| match r.column_rates.iter().position(|of| *of == rate) {
+        Some(0) => "a",
+        Some(1) => "b",
+        Some(2) => "c",
         _ => "d",
     };
     let dividend_column = column(dividend_rate);
@@ -707,7 +737,7 @@ fn schedule_nec(facts: &Return, rules: &Rules, income: &income::Income, capital:
                 "Enter the tax rate on your other interest",
                 "It is 30% unless your country has a treaty with a lower rate. Check Table 1 of the IRS Tax Treaty Tables.",
             ),
-            Some(rate) if rate > 30 => issues.fix(
+            Some(rate) if share(rate) > r.flat_rate => issues.fix(
                 "nonresident.interest_rate",
                 SECTION,
                 "The interest rate cannot be more than 30%",
@@ -721,8 +751,8 @@ fn schedule_nec(facts: &Return, rules: &Rules, income: &income::Income, capital:
                 "Use software made for nonresidents, or a preparer who handles Form 1040-NR.",
             ),
             Some(rate) => {
-                interest_rate = Decimal::from(rate) / dollars(100);
-                if rate < 30 {
+                interest_rate = share(rate);
+                if interest_rate < r.flat_rate {
                     issues.review("nonresident.interest_treaty", SECTION, format!("Check the {rate}% treaty rate on interest"), "You must be a resident of the treaty country for tax purposes, which can end if you live in the United States for several years.", "Publication 901; Tax Treaty Tables on IRS.gov, Table 1");
                 }
             }
@@ -821,7 +851,8 @@ fn schedule_nec(facts: &Return, rules: &Rules, income: &income::Income, capital:
     }
     let mut total = Decimal::ZERO;
     let mut base = Decimal::ZERO;
-    for (col, rate) in [("a", Decimal::new(10, 2)), ("b", Decimal::new(15, 2)), ("c", Decimal::new(30, 2)), ("d", other_rate)] {
+    let [ten, fifteen, thirty] = r.column_rates;
+    for (col, rate) in [("a", ten), ("b", fifteen), ("c", thirty), ("d", other_rate)] {
         let sum: Decimal = ["1a", "2c", "9", "12"].iter().map(|line| n.get(&format!("{line}.{col}"))).sum();
         if sum > Decimal::ZERO {
             n.set(&format!("13.{col}"), "Column total", sum, "Adds lines 1a to 12 in this column");
@@ -882,24 +913,19 @@ fn stays(facts: &Return) -> Option<u16> {
     (!trips.is_empty()).then_some(days)
 }
 
-fn schedule_oi(facts: &Return, wages: &wages::Wages, treaty_total: Decimal, issues: &mut Issues) -> Form {
+fn schedule_oi(facts: &Return, rules: &Rules, compensation: Decimal, treaty_total: Decimal, issues: &mut Issues) -> Form {
     let r = &facts.residency;
     let nr = &facts.nonresident;
+    let whole_year = DateYmd::year_end(facts.tax_year).ordinal();
     let mut o = Form::new("f1040nro", "Schedule OI", "Other Information", "7C");
     o.attach_because("Required with every Form 1040-NR");
+    person(facts, issues);
     let mut need = |empty: bool, code: &str, title: &str, detail: &str| {
         if empty {
             issues.fix(&format!("oi.{code}"), SECTION, title, detail);
         }
     };
-    need(r.citizenship.trim().is_empty(), "citizenship", "Enter your country of citizenship", "Schedule OI, item A.");
     need(r.tax_residence.trim().is_empty(), "tax_residence", "Enter the country where you claimed tax residence", "Schedule OI, item B.");
-    need(
-        r.visa_type.trim().is_empty(),
-        "visa",
-        "Enter your visa type on December 31, 2026",
-        "Schedule OI, item E, for example F-1, J-1 or H-1B. Without a visa, enter your immigration status.",
-    );
     need(
         nr.ever_applied_green_card.unanswered(),
         "green_card_applied",
@@ -912,13 +938,6 @@ fn schedule_oi(facts: &Return, wages: &wages::Wages, treaty_total: Decimal, issu
         "Say whether you were ever a U.S. citizen or green card holder",
         "Schedule OI, item D. A yes can bring expatriation rules.",
     );
-    need(nr.changed_status.unanswered(), "changed", "Say whether you ever changed your visa or immigration status", "Schedule OI, item F.");
-    need(
-        nr.changed_status.yes() && nr.status_change_note.trim().is_empty(),
-        "changed_note",
-        "Describe your change of status",
-        "Give the date and the change, for example 'F-1 to H-1B, 10/01/2026'.",
-    );
     need(nr.filed_before.unanswered(), "filed_before", "Say whether you filed a U.S. tax return before", "Schedule OI, item I.");
     need(
         nr.filed_before.yes() && nr.last_return.trim().is_empty(),
@@ -927,13 +946,7 @@ fn schedule_oi(facts: &Return, wages: &wages::Wages, treaty_total: Decimal, issu
         "Give the year and form number, for example '2025 Form 1040-NR'.",
     );
     need(
-        r.days_prior1.is_none() || r.days_prior2.is_none(),
-        "days",
-        "Enter your days in the United States in 2025 and 2024",
-        "Schedule OI, item H, asks for all three years. Enter 0 if you were not here.",
-    );
-    need(
-        nr.trips.is_empty() && r.days_current.unwrap_or(0) < 365,
+        nr.trips.is_empty() && r.days_current.unwrap_or(0) < whole_year,
         "trips",
         "List the dates you entered and left the United States in 2026",
         "Schedule OI, item G.",
@@ -976,8 +989,9 @@ fn schedule_oi(facts: &Return, wages: &wages::Wages, treaty_total: Decimal, issu
     answer("F", "Ever changed visa type", nr.changed_status);
     answer("I", "Filed a U.S. return before", nr.filed_before);
     answer("J", "Return for a trust", YesNo::No);
-    answer("K", "Compensation of $250,000 or more", if wages.box1 >= dollars(250_000) { YesNo::Yes } else { YesNo::No });
-    if wages.box1 >= dollars(250_000) {
+    let well_paid = compensation >= rules.federal.nonresident.high_pay;
+    answer("K", "Compensation of $250,000 or more", if well_paid { YesNo::Yes } else { YesNo::No });
+    if well_paid {
         answer("K2", "Alternative method for the source of pay", YesNo::No);
         issues.review("nonresident.pay_source", SECTION, "Check the source of your pay, because it was $250,000 or more", "TaxVault answers No to the second question of item K. That is right if all of your work was in the United States, or if you split the pay by workdays. With any other method, use a preparer.", "Instructions for Form 1040-NR (2026), Schedule OI, item K");
     }
@@ -992,7 +1006,7 @@ fn schedule_oi(facts: &Return, wages: &wages::Wages, treaty_total: Decimal, issu
     // leaves the last box empty.
     let day = |text: &str| DateYmd::parse(text).map_or_else(String::new, |d| d.us());
     let new_year = format!("01/01/{}", facts.tax_year);
-    if nr.trips.is_empty() && r.days_current == Some(365) {
+    if nr.trips.is_empty() && r.days_current == Some(whole_year) {
         o.text("G.0.in", "Entered", new_year.clone());
     }
     for (row, trip) in nr.trips.iter().enumerate() {
@@ -1017,13 +1031,60 @@ fn schedule_oi(facts: &Return, wages: &wages::Wages, treaty_total: Decimal, issu
         o.check("L2_no", "Not taxed in a foreign country", !abroad);
         o.check("L3_no", "No Competent Authority determination", true);
     }
+    o.check("M2", "Earlier choice for income from U.S. real estate, still in effect", nr.property_election);
     o
 }
 
-/// Form 8843, which explains why days in the United States do not count.
-pub fn form_8843(facts: &Return, issues: &mut Issues) -> Form {
+/// What both Schedule OI and Form 8843 ask.
+fn person(facts: &Return, issues: &mut Issues) {
     let r = &facts.residency;
     let nr = &facts.nonresident;
+    let mut need = |empty: bool, code: &str, title: &str, detail: &str| {
+        if empty {
+            issues.fix(&format!("oi.{code}"), SECTION, title, detail);
+        }
+    };
+    need(
+        r.citizenship.trim().is_empty(),
+        "citizenship",
+        "Enter your country of citizenship",
+        "Schedule OI, item A, and Form 8843, line 2.",
+    );
+    need(
+        r.visa_type.trim().is_empty(),
+        "visa",
+        "Enter your visa type on December 31, 2026",
+        "Schedule OI, item E, and Form 8843, line 1b, for example F-1, J-1 or H-1B. Without a visa, enter your immigration status.",
+    );
+    need(
+        nr.changed_status.unanswered(),
+        "changed",
+        "Say whether you ever changed your visa or immigration status",
+        "Schedule OI, item F, and Form 8843, line 1b.",
+    );
+    need(
+        nr.changed_status.yes() && nr.status_change_note.trim().is_empty(),
+        "changed_note",
+        "Describe your change of status",
+        "Give the date and the change, for example 'F-1 to H-1B, 10/01/2026'.",
+    );
+    need(
+        r.days_prior1.is_none() || r.days_prior2.is_none(),
+        "days",
+        "Enter your days in the United States in 2025 and 2024",
+        "Schedule OI, item H, and Form 8843, line 4a, ask for all three years. Enter 0 if you were not here.",
+    );
+}
+
+/// Form 8843, which explains why days in the United States do not count. It goes with Form 1040 too,
+/// for someone whom only the choice with a spouse makes a resident. The trips are part of Schedule OI,
+/// which goes with Form 1040-NR alone.
+pub fn form_8843(facts: &Return, with_schedule_oi: bool, issues: &mut Issues) -> Form {
+    let r = &facts.residency;
+    let nr = &facts.nonresident;
+    if !with_schedule_oi {
+        person(facts, issues);
+    }
     let student = r.exempt_group == taxvault_core::ExemptGroup::Student;
     let mut f = Form::new("f8843", "Form 8843", "Statement for Exempt Individuals", "102");
     f.attach_because("You exclude days in the United States as a student, teacher or trainee");
@@ -1056,7 +1117,8 @@ pub fn form_8843(facts: &Return, issues: &mut Issues) -> Form {
         "Enter the date you last entered the United States",
         "Form 8843, line 1a, asks for the most recent entry. Your I-94 record shows it, at i94.cbp.dhs.gov.",
     );
-    let last_trip = nr.trips.iter().filter_map(|trip| DateYmd::parse(&trip.entered)).max();
+    let trips = if with_schedule_oi { nr.trips.as_slice() } else { &[] };
+    let last_trip = trips.iter().filter_map(|trip| DateYmd::parse(&trip.entered)).max();
     need(
         DateYmd::parse(&nr.entry_date).zip(last_trip).is_some_and(|(entry, trip)| entry < trip),
         "entry_trips",
@@ -1071,12 +1133,16 @@ pub fn form_8843(facts: &Return, issues: &mut Issues) -> Form {
         "Enter the visa type you used the last time you entered",
         "Form 8843, line 1a, asks for the visa of that entry. Your status on December 31 goes on line 1b.",
     );
+    // The list starts with 2020. The days are known for the last two years of it.
+    let no_visa = |index: usize| nr.visa_history.get(index).is_none_or(|visa| visa.trim().is_empty());
+    let here = |days: Option<u16>| days.unwrap_or(0) > 0;
     need(
-        nr.visa_history.iter().all(|visa| visa.trim().is_empty())
-            && (r.exempt_years_before.unwrap_or(0) > 0 || r.exempt_years_in_last_six.unwrap_or(0) > 0),
+        (here(r.days_prior2) && no_visa(4))
+            || (here(r.days_prior1) && no_visa(5))
+            || ((0..6).all(no_visa) && (r.exempt_years_before.unwrap_or(0) > 0 || r.exempt_years_in_last_six.unwrap_or(0) > 0)),
         "history",
         "Enter the visa you held in each earlier year",
-        "Form 8843, line 7 or 11, covers 2020 to 2025. Leave a year empty if you were not here.",
+        "Form 8843, line 7 or 11, covers 2020 to 2025. Leave a year empty only if you were not here on any day of it. For a year with another visa, such as B-2, enter that one.",
     );
     need(
         student && r.took_green_card_steps.unanswered(),

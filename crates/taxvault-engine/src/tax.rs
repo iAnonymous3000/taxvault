@@ -39,13 +39,13 @@ pub fn schedule_tax(income: Decimal, starts: &[Decimal], rates: &[Decimal]) -> D
     tax
 }
 
-/// The IRS rule: use the Tax Table below $100,000 and the rate schedule from there up.
+/// The IRS rule: use the Tax Table for every amount in it and the rate schedule from there up.
 pub fn regular_tax(rules: &Rules, status: FilingStatus, income: Decimal) -> Decimal {
     if income <= Decimal::ZERO {
         return Decimal::ZERO;
     }
-    if income < dollars(100_000) {
-        return rules.tax_table.half_open(income, table_column(status)).expect("the published table covers every amount below $100,000");
+    if income < rules.tax_table.end() {
+        return rules.tax_table.half_open(income, table_column(status)).expect("the published table covers every amount below its end");
     }
     round_dollar(schedule_tax(income, brackets(rules, status), &rules.federal.brackets.rates))
 }
@@ -88,7 +88,7 @@ pub fn line_16(rules: &Rules, status: FilingStatus, input: TaxInputs) -> TaxResu
     let income = input.taxable_income;
     let has_preferential = input.qualified_dividends > Decimal::ZERO || input.net_capital_gain > Decimal::ZERO;
     if income <= Decimal::ZERO || !has_preferential {
-        let small = income < dollars(100_000);
+        let small = income < rules.tax_table.end();
         let special = (input.collectibles + input.section_1250).min(input.net_capital_gain);
         return TaxResult {
             tax: regular_tax(rules, status, income),
@@ -137,10 +137,10 @@ fn qualified_dividend_worksheet(rules: &Rules, status: FilingStatus, input: TaxI
     w.sum("15", "Line 5 plus line 9", &["5", "9"]);
     w.minus_floor("16", "Room left in the 15% range", "14", "15");
     w.smaller("17", "Taxed at 15%", "12", "16");
-    w.times("18", "15% tax", "17", Decimal::new(15, 2));
+    w.times("18", "15% tax", "17", cg.middle_rate);
     w.sum("19", "Line 9 plus line 17", &["9", "17"]);
     w.minus("20", "Taxed at 20%", "10", "19");
-    w.times("21", "20% tax", "20", Decimal::new(20, 2));
+    w.times("21", "20% tax", "20", cg.top_rate);
     let ordinary = regular_tax(rules, status, w.get("5"));
     w.set("22", "Regular tax on line 5", ordinary, "Tax Table or Tax Computation Worksheet");
     w.sum("23", "Total with capital gain rates", &["18", "21", "22"]);
@@ -195,11 +195,11 @@ fn schedule_d_worksheet(rules: &Rules, status: FilingStatus, input: TaxInputs) -
         w.sum("28", "Line 21 plus line 22", &["21", "22"]);
         w.minus_floor("29", "Line 27 minus line 28", "27", "28");
         w.smaller("30", "Taxed at 15%", "25", "29");
-        w.times("31", "15% tax", "30", Decimal::new(15, 2));
+        w.times("31", "15% tax", "30", cg.middle_rate);
         w.sum("32", "Line 24 plus line 30", &["24", "30"]);
         if w.get("1") != w.get("32") {
             w.minus("33", "Taxed at 20%", "23", "32");
-            w.times("34", "20% tax", "33", Decimal::new(20, 2));
+            w.times("34", "20% tax", "33", cg.top_rate);
             if input.section_1250 > Decimal::ZERO {
                 w.set(
                     "35",
@@ -211,12 +211,12 @@ fn schedule_d_worksheet(rules: &Rules, status: FilingStatus, input: TaxInputs) -
                 w.set("37", "Taxable income", income, "Line 1");
                 w.minus_floor("38", "Line 36 minus line 37", "36", "37");
                 w.minus_floor("39", "Taxed at 25%", "35", "38");
-                w.times("40", "25% tax", "39", Decimal::new(25, 2));
+                w.times("40", "25% tax", "39", cg.section_1250_rate);
             }
             if input.collectibles > Decimal::ZERO {
                 w.sum("41", "Lines 21, 22, 30, 33 and 39", &["21", "22", "30", "33", "39"]);
                 w.minus("42", "Taxed at 28%", "1", "41");
-                w.times("43", "28% tax", "42", Decimal::new(28, 2));
+                w.times("43", "28% tax", "42", cg.collectibles_rate);
             }
         }
     }
@@ -334,15 +334,15 @@ pub fn form_6251(rules: &Rules, status: FilingStatus, input: AmtInputs) -> Form 
         f.sum("28", "Line 26 plus line 27", &["26", "27"]);
         f.minus_floor("29", "Line 25 minus line 28", "25", "28");
         f.smaller("30", "Taxed at 15%", "24", "29");
-        f.times("31", "15% tax", "30", Decimal::new(15, 2));
+        f.times("31", "15% tax", "30", cg.middle_rate);
         f.sum("32", "Line 23 plus line 30", &["23", "30"]);
         if f.get("32") != f.get("12") {
             f.minus("33", "Taxed at 20%", "22", "32");
-            f.times("34", "20% tax", "33", Decimal::new(20, 2));
+            f.times("34", "20% tax", "33", cg.top_rate);
             if !f.get("14").is_zero() {
                 f.sum("35", "Lines 17, 32 and 33", &["17", "32", "33"]);
                 f.minus("36", "Taxed at 25%", "12", "35");
-                f.times("37", "25% tax", "36", Decimal::new(25, 2));
+                f.times("37", "25% tax", "36", cg.section_1250_rate);
             }
         }
         f.sum("38", "Lines 18, 31, 34 and 37", &["18", "31", "34", "37"]);
