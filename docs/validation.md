@@ -14,7 +14,7 @@ Checked on December 28, 2026, against the IRS and California documents published
 | Premium tax credit, worked out from the income and the share to pay in PolicyEngine US | 284 of the same households | All within $12 |
 | Form 1040-NR against Tax-Calculator with the rules for nonresidents | 5,355 of 6,000 random returns | All within $15 |
 | Returns worked line by line from the official forms, outside the program | 9 returns, 185 lines | 182 lines show the same amount. The other 3 stay blank, as the forms say |
-| Ordinary situations from separate reviews, with the right result worked out from the official documents | 134 returns | All met what is stored for them, after the corrections described below. That is a federal amount for 102, and the reason why TaxVault stops for the other 32. One also tests a California amount |
+| Ordinary situations, almost all from separate reviews, with the right result worked out from the official documents | 138 returns | All met what is stored for them, after the corrections described below. That is a federal amount for 106, and the reason why TaxVault stops for the other 32. One also tests a California amount |
 | The amounts, rates and payment dates that the calculation uses | 366 figures | Typed a second time from the official documents by automated readers who had not seen the first list. The two lists are equal. A test finds amounts and rates that stand in the calculation code instead. Ages and numbers of months are in the code, and not on the lists |
 | The federal, earned income credit and California tables | 4,468 rows | Every row matches the published rates |
 | Filled IRS forms | 100 returns | Every number, name and text was read back from the PDF, inside its own box |
@@ -47,7 +47,7 @@ These checks look at the questions, with 66 test returns that together show ever
 
 18,419 of the 22,184 compared returns use a form that is still a draft. A match says that the amounts agree, and not that the return can be filed.
 
-Returns worked line by line cover some of the rest: reward tokens in return I, two treaties in A and B, repaid premium tax credits in C and D, and a move to California in F. The [scenarios](../validation/hand/scenarios.md) describe them. Of the situations from the reviews, 26 have a treaty claim, and one is a citizen with reward tokens and a sale of bitcoin.
+Returns worked line by line cover some of the rest: reward tokens in return I, two treaties in A and B, repaid premium tax credits in C and D, and a move to California in F. The [scenarios](../validation/hand/scenarios.md) describe them. Of the ordinary situations, 29 have a treaty claim, and one is a citizen with reward tokens and a sale of bitcoin.
 
 ## What the separate reviews found
 
@@ -63,13 +63,15 @@ After those were corrected too, everything on this page was run again. So were t
 
 Then a separate audit, also automated, looked for returns that come out wrong without a warning. It worked through 110 invented cases and reported 85 problems. Most were again a missing question or a sentence that led to the wrong answer, for example about a loan from a relative, a loss on shares that were bought back, or customers in California. Some were mistakes in the calculation. The returns that came out wrong are corrected, and [audit.test.mjs](../tests/unit/audit.test.mjs) checks them with every change.
 
-Five remarks were about the release records, the tests and this page. A release now needs signatures, and TaxVault calculates nothing with a table that is unchecked or has a gap. 57 more figures moved from the code to the lists, and seven of the 134 situations got the amount that they did not test before. The numbers of compared returns on this page are given for each output.
+Five remarks were about the release records, the tests and this page. A release now needs signatures, and TaxVault calculates nothing with a table that is unchecked or has a gap. 57 more figures moved from the code to the lists, and seven of the 134 situations of that time got the amount that they did not test before. The numbers of compared returns on this page are given for each output.
 
 Three corrections for people who moved to or from California follow the state's instructions only as the audit quotes them, because the state's website does not let programs read it. They are about payroll money for a health savings account, early retirement withdrawals and the IRA deduction.
 
 The two models were not run again after these corrections. The audit had repeated all runs with the version before them, with the results in the table above. For the version after them, the program from before and the program from after worked out the 25,150 random returns of the runs listed at the end of this page. No federal amount is different. Form 1040-NR has two more checkboxes, both empty on these returns. Two California results differ by $1, because the state's rate schedules round to cents before they round to dollars, and TaxVault had skipped that step. Those random returns do not reach most of the corrected cases, so these rest on the official rules and on tests, and on neither model.
 
 When the 57 figures moved from the code to the lists, no answer changed. The program before that and the program after it gave the same answer, word for word, for 52,996 returns, among them the same 25,150 random ones.
+
+Four more situations came with a later correction, for students and trainees from Luxembourg. The treaty table had left them out, because Publication 4011 prints the paragraph for teachers next to them. The row now comes from Tax Treaty Table 2, and Publication 901 describes the same rule.
 
 ## The households that differ
 

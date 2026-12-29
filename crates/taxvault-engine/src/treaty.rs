@@ -171,8 +171,18 @@ fn claimed_under(typed: &str, row: &Row) -> bool {
 
 /// The rules for pay and scholarships under the article of a claim.
 fn rules_under(country: &str, article: &str) -> Vec<Row> {
-    let pay = |row: &Row| ["scholarship", "study", "teaching", "pay"].contains(&row.kind);
+    let pay = |row: &Row| ["scholarship", "allowance", "study", "teaching", "pay"].contains(&row.kind);
     rows_of(country).filter(|row| pay(row) && claimed_under(article, row)).collect()
+}
+
+/// What an article for allowances covers, in words.
+const ALLOWANCE: &str = "money for living costs, study or training, such as a scholarship, but not pay for work";
+
+/// The paragraph for students, when someone who may be one claims under the paragraph for teachers.
+/// Publication 4011 prints the wrong one for Luxembourg.
+fn own_paragraph(country: &str, status: ExemptGroup, rules: &[Row]) -> Option<Row> {
+    let teaching = !rules.is_empty() && rules.iter().all(|row| row.kind == "teaching");
+    listed(country, "allowance").filter(|_| status != ExemptGroup::Teacher && teaching)
 }
 
 /// The country whose treaty counts: the last tax residence. People who enter the United States
@@ -201,6 +211,12 @@ fn exemptions(country: &str, student: bool) -> String {
                 format!("less than {} a year of scholarship money for living costs{}", money(living_costs_limit()), time(&r))
             }
             _ => format!("scholarship money{}", time(&r)),
+        }),
+        row("allowance").map(|r| {
+            format!(
+                "{ALLOWANCE} (Article {}, and for apprentices and trainees nothing at all after a stay of more than {} years)",
+                r.article, r.years
+            )
         }),
         row("study").map(|r| format!("${} of pay a year while you study or train{}", thousands(r.amount), time(&r))),
         row("teaching").filter(|_| !student).map(|r| format!("pay for teaching or research{}", time(&r))),
@@ -423,7 +439,8 @@ pub fn claims(facts: &Return, wages: Decimal, income: &Income, resident: bool, i
             } else {
                 &["scholarship", "study", "teaching", "pay"]
             };
-            let fits = kinds.iter().any(|kind| listed(country(facts), kind).is_some());
+            let allowance = income.scholarship > Decimal::ZERO && listed(country(facts), "allowance").is_some();
+            let fits = allowance || kinds.iter().any(|kind| listed(country(facts), kind).is_some());
             if !resident && income.exempt_1042s.is_zero() && fits {
                 issues.opportunity(
                     "treaty.maybe",
@@ -506,7 +523,11 @@ pub fn claims(facts: &Return, wages: Decimal, income: &Income, resident: bool, i
         let spouse = joint && claim.owner.is_spouse();
         let status = if spouse { ExemptGroup::Unanswered } else { facts.residency.exempt_group };
         let mut rules = rules_under(country, article);
-        if rules.iter().any(|a| rules.iter().any(|b| a.article != b.article && a.years != b.years)) {
+        // The years of an allowance are for apprentices and trainees, not for students at a school. Without
+        // the visa of the person, TaxVault cannot tell.
+        let status_known = matches!(status, ExemptGroup::Student | ExemptGroup::Teacher);
+        let differ = |a: &Row, b: &Row| a.article != b.article && (a.years != b.years || (a.kind == "allowance" && !status_known));
+        if rules.iter().any(|a| rules.iter().any(|b| differ(a, b))) {
             let list: Vec<String> = rules.iter().map(|row| format!("{} for {}", row.article, kind_of_pay(row.kind))).collect();
             issues.fix(
                 &key("paragraph"),
@@ -535,10 +556,21 @@ pub fn claims(facts: &Return, wages: Decimal, income: &Income, resident: bool, i
                 format!("{known} TaxVault does not know this article, so it checked neither the amount nor a time limit."),
                 SOURCE,
             );
+        } else if let Some(row) = own_paragraph(country, status, &rules) {
+            issues.review(
+                &key("article"),
+                SECTION,
+                format!("Check Article {article} of the treaty with {}", named(country)),
+                format!("It is for teachers and researchers, although Publication 4011 prints it for students too. If this is for a student, write Article {}. That covers {ALLOWANCE}.", row.article),
+                SOURCE,
+            );
+            if status == ExemptGroup::Student {
+                rules.clear();
+            }
         }
         // Some treaties have one article for students and teachers. The visa tells which part counts.
         let shared = rules.iter().any(|row| row.kind == "teaching") && rules.iter().any(|row| row.kind != "teaching");
-        if shared && matches!(status, ExemptGroup::Student | ExemptGroup::Teacher) {
+        if shared && status_known {
             rules.retain(|row| (row.kind == "teaching") == (status == ExemptGroup::Teacher));
         }
         let rule = |kind| rules.iter().find(|row| row.kind == kind).copied();
@@ -550,11 +582,12 @@ pub fn claims(facts: &Return, wages: Decimal, income: &Income, resident: bool, i
                 "Take the claim out, or say that it is your spouse's. If you think that a treaty covers you, use a preparer.",
             );
         }
-        if claim.entered == TreatyPlace::W2 && !rules.is_empty() && rules.iter().all(|row| row.kind == "scholarship") {
+        let no_pay = |row: &Row| matches!(row.kind, "scholarship" | "allowance");
+        if claim.entered == TreatyPlace::W2 && !rules.is_empty() && rules.iter().all(no_pay) {
             issues.review(
                 &key("not_pay"),
                 SECTION,
-                format!("Article {article} covers scholarships, not pay for work"),
+                format!("Article {article} covers {}, not pay for work", kind_of_pay(rules[0].kind)),
                 "You claim it for income in box 1 of a Form W-2, and that is nearly always pay. Keep the claim only if your school reported a scholarship there.",
                 SOURCE,
             );
@@ -573,10 +606,17 @@ pub fn claims(facts: &Return, wages: Decimal, income: &Income, resident: bool, i
                 "This article exempts your pay only when all of it in the year is not more than the limit. Above that, nothing is exempt. Take the claim out.",
             );
         }
-        let timed = rules.iter().filter(|row| !row.years.is_empty()).max_by_key(|row| row.years);
+        let limited = |row: &&Row| !row.years.is_empty() && (row.kind != "allowance" || status == ExemptGroup::Teacher);
+        let timed = rules.iter().filter(limited).max_by_key(|row| row.years);
         let days = days.filter(|_| !joint || claim.owner == Owner::You);
+        // The years of a trainee start with the training, so months as a student may not count.
+        let if_student = match own_paragraph(country, status, &rules) {
+            Some(row) => format!(" If this is for a student, write Article {} instead.", row.article),
+            None if rule("allowance").is_some() => " The same goes if you were a student for a part of the time.".into(),
+            None => String::new(),
+        };
         match (timed, claim.months_claimed_before) {
-            (Some(row), Some(before)) => years_left(row, before, days, whole_year, &key("years"), issues),
+            (Some(row), Some(before)) => years_left(row, before, days, whole_year, &if_student, &key("years"), issues),
             (Some(row), None) if resident => issues.fix(
                 &key("months"),
                 SECTION,
@@ -584,6 +624,15 @@ pub fn claims(facts: &Return, wages: Decimal, income: &Income, resident: bool, i
                 format!("Article {} of the treaty with {} covers {} years.", row.article, named(row.country), row.years),
             ),
             _ => {}
+        }
+        if let Some(row) = rule("allowance").filter(|_| !status_known) {
+            issues.review(
+                &key("years"),
+                SECTION,
+                format!("The treaty with {} gives apprentices and trainees only {} years", named(row.country), row.years),
+                format!("Article {} exempts nothing for an apprentice or trainee who stays longer. Students at a school have no such limit. If this is for a trainee who has stayed longer, or will, take the claim out and use a preparer for the returns of the earlier years.", row.article),
+                SOURCE,
+            );
         }
         if let Some(row) = rule("study") {
             let known = studying.iter().position(|known| known.row.country == row.country && known.spouse == spouse);
@@ -602,7 +651,7 @@ pub fn claims(facts: &Return, wages: Decimal, income: &Income, resident: bool, i
                 _ => {}
             }
         }
-        let for_pay = rules.iter().any(|row| row.kind != "scholarship");
+        let for_pay = rules.iter().any(|row| !no_pay(row));
         if claim.entered == TreatyPlace::Form1042s {
             claimed_on_forms += amount;
             match (rule("scholarship").is_some(), for_pay) {
@@ -715,6 +764,7 @@ pub fn claims(facts: &Return, wages: Decimal, income: &Income, resident: bool, i
 fn kind_of_pay(kind: &str) -> &'static str {
     match kind {
         "scholarship" => "scholarships",
+        "allowance" => "money for living costs and study",
         "study" => "pay while you study or train",
         "teaching" => "teaching and research",
         _ => "all pay",
@@ -722,13 +772,14 @@ fn kind_of_pay(kind: &str) -> &'static str {
 }
 
 /// Compares the months of earlier use with the years that the table lists. `days` are those in 2026,
-/// if they are known.
-fn years_left(row: &Row, before: u16, days: Option<u16>, whole_year: u16, code: &str, issues: &mut Issues) {
+/// if they are known. `if_student` is a sentence for someone who may be a student, and not a teacher or trainee.
+fn years_left(row: &Row, before: u16, days: Option<u16>, whole_year: u16, if_student: &str, code: &str, issues: &mut Issues) {
     let Row { article, taken_back, .. } = row;
     let country = named(row.country);
     let Ok(years) = row.years.parse::<u16>() else { return };
     let left = (years * 12).saturating_sub(before);
-    let used = format!("Article {article} covers {years} years, and it was claimed for {before} months before 2026.");
+    let whom = if row.kind == "allowance" { " apprentices and trainees for" } else { "" };
+    let used = format!("Article {article} covers{whom} {years} years, and it was claimed for {before} months before 2026.");
     // Several treaties give students 5 tax years, whatever the months, and a few go on until a degree.
     let student = row.kind != "teaching" && !taken_back;
     if student && left < 12 {
@@ -749,7 +800,7 @@ fn years_left(row: &Row, before: u16, days: Option<u16>, whole_year: u16, code: 
             code,
             SECTION,
             format!("The {years} years of the treaty with {country} are used up"),
-            format!("{used} Take the claim out, because the income is taxed after that.{back} If you lived in {country} again and a new period has started, use a preparer."),
+            format!("{used} Take the claim out, because the income is taxed after that.{back} If you lived in {country} again and a new period has started, use a preparer.{if_student}"),
         );
     } else if *taken_back {
         // The months may be rounded up, so one less counts.
@@ -760,7 +811,7 @@ fn years_left(row: &Row, before: u16, days: Option<u16>, whole_year: u16, code: 
                 code,
                 SECTION,
                 format!("Your stay is longer than the {years} years of the treaty with {country}"),
-                format!("{used} Your {days} days in 2026 make the stay longer than that, and Publication 901 says that the exemption is then lost for the whole visit. Take the claim out, and use a preparer for the returns of the earlier years. If you lived in {country} again and a new period has started, use a preparer for this return too."),
+                format!("{used} Your {days} days in 2026 make the stay longer than that, and Publication 901 says that the exemption is then lost for the whole visit. Take the claim out, and use a preparer for the returns of the earlier years. If you lived in {country} again and a new period has started, use a preparer for this return too.{if_student}"),
             ),
             None => issues.review(
                 code,
@@ -954,6 +1005,67 @@ mod tests {
         let titles = |article| found(&claiming("China", article, None, ExemptGroup::Student), true);
         assert_eq!(titles("20(b)"), ["Article 20(b) covers scholarships, not pay for work"]);
         assert!(titles("20(c)").is_empty() && titles("20").is_empty());
+        let allowance = claiming("Luxembourg", "21(1)", Some(5), ExemptGroup::Student);
+        assert_eq!(found(&allowance, false), ["Article 21(1) covers money for living costs and study, not pay for work"]);
+    }
+
+    #[test]
+    fn only_trainees_from_luxembourg_have_a_time_limit() {
+        let run = |article: &str, months, status, resident| {
+            let mut facts = claiming("Luxembourg", article, months, status);
+            facts.nonresident.treaty[0].entered = TreatyPlace::Nowhere;
+            found(&facts, resident)
+        };
+        let teachers = "Check Article 21(2) of the treaty with Luxembourg";
+        let used_up = "The 2 years of the treaty with Luxembourg are used up";
+        for resident in [false, true] {
+            // Schedule OI of a nonresident always needs the months.
+            for months in [Some(5), Some(41), None].into_iter().filter(|months| resident || months.is_some()) {
+                let student = |article| run(article, months, ExemptGroup::Student, resident);
+                assert!(student("21(1)").is_empty() && student("21").is_empty(), "{months:?}");
+                // Publication 4011 prints the paragraph for teachers.
+                assert_eq!(student("21(2)"), [teachers], "{months:?}");
+            }
+            for article in ["21(1)", "21(2)", "21"] {
+                assert_eq!(run(article, Some(24), ExemptGroup::Teacher, resident), [used_up], "{article}");
+            }
+            // Without the visa for it, TaxVault cannot tell a student from a trainee or a teacher.
+            for status in [ExemptGroup::Unanswered, ExemptGroup::None, ExemptGroup::Family, ExemptGroup::Official] {
+                let unknown = |article| run(article, Some(24), status, resident);
+                assert_eq!(unknown("21(1)"), ["The treaty with Luxembourg gives apprentices and trainees only 2 years"], "{status:?}");
+                assert_eq!(unknown("21"), ["Write the paragraph of the treaty article too"], "{status:?}");
+                assert_eq!(unknown("21(2)"), [teachers, used_up], "{status:?}");
+            }
+        }
+        // The visa is the one of the first person on a joint return.
+        let mut facts = claiming("Luxembourg", "21(1)", Some(24), ExemptGroup::Teacher);
+        facts.nonresident.treaty[0].entered = TreatyPlace::Nowhere;
+        facts.nonresident.treaty[0].owner = Owner::Spouse;
+        facts.filing.status = FilingStatus::MarriedJoint;
+        assert_eq!(found(&facts, true), ["The treaty with Luxembourg gives apprentices and trainees only 2 years"]);
+        // A stop says what to do if it is for a student after all.
+        let stop = |article, status| {
+            let mut issues = Issues::default();
+            claims(&claiming("Luxembourg", article, Some(24), status), dollars(4_000), &Income::default(), false, &mut issues);
+            issues.0.into_iter().find(|issue| issue.level == Level::Fix).unwrap().detail
+        };
+        assert!(stop("21(2)", ExemptGroup::None).ends_with("If this is for a student, write Article 21(1) instead."));
+        assert!(stop("21(1)", ExemptGroup::Teacher).ends_with("The same goes if you were a student for a part of the time."));
+        assert!(stop("21(2)", ExemptGroup::Teacher).ends_with("a new period has started, use a preparer."));
+    }
+
+    #[test]
+    fn a_student_from_luxembourg_hears_of_the_treaty_only_with_a_scholarship() {
+        let hints = |scholarship| {
+            let mut facts = claiming("Luxembourg", "", None, ExemptGroup::Student);
+            facts.residency.tax_residence = "Luxembourg".into();
+            facts.nonresident.treaty_claim = YesNo::No;
+            let mut issues = Issues::default();
+            claims(&facts, dollars(4_000), &Income { scholarship: dollars(scholarship), ..Income::default() }, false, &mut issues);
+            issues.0.into_iter().map(|issue| issue.code).collect::<Vec<_>>()
+        };
+        assert_eq!(hints(12_000), ["treaty.maybe"]);
+        assert!(hints(0).is_empty());
     }
 
     #[test]
@@ -1069,7 +1181,7 @@ mod tests {
     fn earlier_months_are_compared_with_the_years_in_the_table() {
         let run = |country: &str, kind, before| {
             let mut issues = Issues::default();
-            years_left(&listed(country, kind).unwrap(), before, None, 365, "code", &mut issues);
+            years_left(&listed(country, kind).unwrap(), before, None, 365, "", "code", &mut issues);
             issues.0.into_iter().map(|issue| issue.title).next().unwrap_or_default()
         };
         assert!(run("Germany", "teaching", 24).contains("used up"));
@@ -1092,7 +1204,7 @@ mod tests {
     }
 
     fn staying(row: &Row, months: u16, days: Option<u16>) -> Return {
-        let status = if row.kind == "teaching" { ExemptGroup::Teacher } else { ExemptGroup::Student };
+        let status = if ["teaching", "allowance"].contains(&row.kind) { ExemptGroup::Teacher } else { ExemptGroup::Student };
         let mut facts = claiming(row.country, row.article, Some(months), status);
         facts.tax_year = 2026;
         facts.residency.days_current = days;
@@ -1102,7 +1214,7 @@ mod tests {
     #[test]
     fn months_and_days_that_prove_a_longer_stay_take_the_exemption_back() {
         let limited: Vec<_> = rows().filter(|row| !row.years.is_empty()).collect();
-        assert_eq!(limited.iter().filter(|row| row.taken_back).count(), 6);
+        assert_eq!(limited.iter().filter(|row| row.taken_back).count(), 7);
         for row in limited {
             let limit = row.years.parse::<u16>().unwrap() * 12;
             for (months, days, longer) in [
@@ -1150,9 +1262,9 @@ mod tests {
 
     #[test]
     fn every_row_is_complete() {
-        assert_eq!(rows().count(), 213);
+        assert_eq!(rows().count(), 214);
         for row in rows() {
-            assert!(["scholarship", "study", "teaching", "pay", "dividends", "gains"].contains(&row.kind), "{}", row.country);
+            assert!(["scholarship", "allowance", "study", "teaching", "pay", "dividends", "gains"].contains(&row.kind), "{}", row.country);
             assert!(!row.article.is_empty() && (row.years.is_empty() || row.years.parse::<u8>().is_ok()), "{}", row.country);
             let needs_amount = ["study", "pay", "dividends"].contains(&row.kind);
             assert!(row.amount.is_empty() != needs_amount || row.amount == "limited", "{} {}", row.country, row.kind);

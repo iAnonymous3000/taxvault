@@ -314,6 +314,12 @@ def treaties(guide: str, table1: str, table2: str) -> list[tuple[str, str, str, 
             years = "" if m[3] == "No Limit" else m[3]
             amount = "" if m[6] == "No Limit" else m[6].replace("$", "").replace(",", "")
             rows.append((treaty_name(m[1]), kind, m[7], years, amount, "yes" if m[5] else ""))
+    # Luxembourg exempts allowances, not pay, and limits only apprentices and trainees to 2 years. The
+    # guide prints the paragraph for teachers next to it, so the row comes from Table 2 below.
+    misprint = ("Luxembourg", "study", "21(2)", "2", "", "yes")
+    if misprint not in rows or "* 2-year limit applies to business or technical apprentices." not in guide:
+        raise SystemExit("The entry for students from Luxembourg changed in the guide. Read it by hand.")
+    rows.remove(misprint)
     if not re.search(r"\n\s+5\s+Limited\s+VI\(1\)", "\n".join(lists["scholarship"])):
         raise SystemExit("The treaty lists changed shape. Read them by hand.")
     rows.append((SOVIET_TREATY, "scholarship", "VI(1)", "5", "limited", ""))
@@ -352,6 +358,12 @@ def treaties(guide: str, table1: str, table2: str) -> list[tuple[str, str, str, 
             checked.append(row)
         else:
             print(f"left out, because the two documents differ: {name}, {kind}, Article {article}")
+
+    allowance = r"Remittances or allowances\d*\s+2 years45\s+Any U\.S\. or foreign resident\s+No limit\s+21\(1\)\s*$"
+    note = "45 The time limit pertains only to an apprentice or business trainee."
+    if not any(re.search(allowance, line) for line in found.get(("Luxembourg", "20"), [])) or note not in " ".join(table2.split()):
+        raise SystemExit("The entry for students from Luxembourg changed in Table 2. Read it by hand.")
+    checked.append(("Luxembourg", "allowance", "21(1)", "2", "", "yes"))
 
     # Dividends of small investors, against Table 1, income code 6.
     printed: dict = {}
@@ -487,6 +499,8 @@ def main() -> int:
                 "# What U.S. tax treaties exempt for students, teachers and small investors, from IRS Publication 4011 (Rev. 10-2026).",
                 "# study is the yearly limit on pay, dividends is the tax rate in percent, and pay is Canada's limit on all pay in the year.",
                 "# taken_back means that a longer stay ends the benefit for the earlier years too.",
+                "# allowance is money for living costs, study or training, not pay. Its years are only for apprentices and trainees, "
+                "and its article is from Tax Treaty Table 2, because the publication prints the one for teachers.",
                 *[f"# {line}" for line in source(GUIDE_URL, guide_pdf)],
                 "# verification.status=machine_checked",
                 "# verification.method=Every row read from the official PDF and found in the IRS Tax Treaty Tables 1 and 2, "

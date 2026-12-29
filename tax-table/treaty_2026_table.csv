@@ -1,6 +1,7 @@
 # What U.S. tax treaties exempt for students, teachers and small investors, from IRS Publication 4011 (Rev. 10-2026).
 # study is the yearly limit on pay, dividends is the tax rate in percent, and pay is Canada's limit on all pay in the year.
 # taken_back means that a longer stay ends the benefit for the earlier years too.
+# allowance is money for living costs, study or training, not pay. Its years are only for apprentices and trainees, and its article is from Tax Treaty Table 2, because the publication prints the one for teachers.
 # source=https://www.irs.gov/pub/irs-pdf/p4011.pdf
 # source_sha256=c2fbca5b638b7bcacc88546ba53aa667bd135ba5494951288daa2ba696638763
 # verification.status=machine_checked
@@ -117,6 +118,7 @@ Lithuania,dividends,10(2),,15,
 Lithuania,gains,13(6),,,
 Lithuania,scholarship,20(1),5,,
 Lithuania,study,20(1),5,5000,
+Luxembourg,allowance,21(1),2,,yes
 Luxembourg,dividends,10(2),,15,
 Luxembourg,gains,14(5),,,
 Luxembourg,teaching,21(2),2,,yes

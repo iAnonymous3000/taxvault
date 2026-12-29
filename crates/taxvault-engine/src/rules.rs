@@ -543,7 +543,7 @@ mod tests {
         assert_eq!(rules.eic_table.len(), 1405);
         assert_eq!(rules.california_table.len(), 1001);
         assert_eq!(rules.premium_table.len(), 169);
-        assert_eq!(rules.treaty_table.len(), 213);
+        assert_eq!(rules.treaty_table.len(), 214);
         assert_eq!(business_codes().count(), 304);
         assert_eq!(rules.check_tables(), Ok(()));
     }
