@@ -15,7 +15,7 @@ Checked on December 28, 2026, against the IRS and California documents published
 | Form 1040-NR against Tax-Calculator with the rules for nonresidents | 5,355 of 6,000 random returns | All within $15 |
 | Returns worked line by line from the official forms, outside the program | 9 returns, 185 lines | 182 lines show the same amount. The other 3 stay blank, as the forms say |
 | The made-up returns that the IRS publishes for testing tax software, box by box | All 12 for Form 1040 and Form 1040-NR | The IRS prints results for 3 of them. One agrees in every amount, and TaxVault stops on the other two. [All 12 are listed below](#the-test-returns-of-the-irs) |
-| Ordinary situations, almost all from separate reviews, with the right result worked out from the official documents | 143 returns | All met what is stored for them, after the corrections described below. That is a federal amount for 108, and the reason why TaxVault stops for the other 35. One also tests a California amount |
+| Ordinary situations, almost all from separate reviews, with the right result worked out from the official documents | 145 returns | All met what is stored for them, after the corrections described below. That is a federal amount for 110, and the reason why TaxVault stops for the other 35. One also tests a California amount |
 | The amounts, rates and payment dates that the calculation uses | 367 figures | Typed a second time from the official documents by automated readers who had not seen the first list. The two lists are equal. A test finds amounts and rates that stand in the calculation code instead. Ages and numbers of months are in the code, and not on the lists |
 | The federal, earned income credit and California tables | 4,468 rows | Every row matches the published rates |
 | Filled IRS forms | 100 returns | Every number, name and text was read back from the PDF, inside its own box |
@@ -48,7 +48,7 @@ These checks look at the questions, with 66 test returns that together show ever
 
 18,419 of the 22,184 compared returns use a form that is still a draft. A match says that the amounts agree, and not that the return can be filed.
 
-Returns worked line by line cover some of the rest: reward tokens in return I, two treaties in A and B, repaid premium tax credits in C and D, and a move to California in F. The [scenarios](../validation/hand/scenarios.md) describe them. Of the ordinary situations, 29 have a treaty claim, and one is a citizen with reward tokens and a sale of bitcoin.
+Returns worked line by line cover some of the rest: reward tokens in return I, two treaties in A and B, repaid premium tax credits in C and D, and a move to California in F. The [scenarios](../validation/hand/scenarios.md) describe them. Of the ordinary situations, 31 have a treaty claim, and one is a citizen with reward tokens and a sale of bitcoin.
 
 ## What the separate reviews found
 
@@ -77,6 +77,8 @@ Four more situations came with a later correction, for students and trainees fro
 Three more came with a correction for new businesses, after the comparison with the [test returns of the IRS](#the-test-returns-of-the-irs). Costs from before the opening could be typed in as other costs, and TaxVault deducted all of them at once. The law allows nothing before the year of the opening. From then on it allows up to $5,000 at once and spreads the rest over 180 months, on Form 4562-B. TaxVault does not have that form. It now asks when the business opened and what was spent before. It stops above $5,000, and a business that is not open yet has to come out of the return.
 
 Two more came after the same comparison. A designer who claims the credit for the health insurance of her workers needs Form 3800. A landscaper who buys seed through a farm cooperative and shares in its profit needs Form 8995-A. TaxVault said nothing about either. Now it stops.
+
+Two more came with a correction for students who claim pay under a treaty article that is only for teachers and researchers. The list of the IRS has 29 of them. TaxVault knew that the person was a student and still said nothing about it, except for Luxembourg. A student from Germany with $30,000 of pay got back all $2,400 of the tax withheld. The article for students exempts $9,000 a year, and with it the refund is $125. TaxVault now says that the article is not for students, and names the ones that are. It asks and does not stop, because the purpose of the stay decides, and not the visa.
 
 ## The households that differ
 
