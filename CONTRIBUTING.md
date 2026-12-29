@@ -50,4 +50,4 @@ Write for someone who is worried about their taxes. Short sentences, plain words
 
 ## Pull requests
 
-Keep them small. Say what changed, which official document it follows, and what you tested. By contributing you agree to license your work under the MPL-2.0.
+Keep them small. Say what changed, which official document it follows, and what you tested. By contributing, you agree to license your original contributions under [AGPL-3.0-or-later](LICENSE). Preserve the licenses and notices of third-party material.

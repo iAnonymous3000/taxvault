@@ -94,6 +94,12 @@ npm run check
 
 ## License
 
-[MPL-2.0](LICENSE). IRS forms are works of the U.S. government. Libraries and fonts in `web/vendor` keep their own licenses, listed in `web/vendor/licenses`.
+Copyright © 2026 TaxVault contributors.
+
+You can redistribute and modify TaxVault under the [GNU Affero General Public License](LICENSE), version 3 or any later version published by the Free Software Foundation (`AGPL-3.0-or-later`). TaxVault comes without warranty to the extent permitted by law.
+
+If you distribute a build, include the license and provide the corresponding source for that build. If you modify TaxVault and people use your version over a network, prominently offer those users its corresponding source at no charge.
+
+IRS forms are works of the U.S. government. Third-party libraries and fonts retain their own licenses. See the [browser library and font notices](web/vendor/licenses/) and [WebAssembly dependency notices](web/wasm-notices.txt).
 
 TaxVault is an independent project. It is not connected to the IRS, the California Franchise Tax Board or any tax company, and it is not tax advice.

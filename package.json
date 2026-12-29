@@ -1,6 +1,7 @@
 {
   "name": "taxvault",
   "private": true,
+  "license": "AGPL-3.0-or-later",
   "description": "Local-only tax preparation in the browser: build, checks and tests.",
   "engines": {
     "node": ">=22"
