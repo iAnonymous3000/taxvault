@@ -213,6 +213,28 @@ describe("special cases", () => {
     expect((await textOf(lone.bytes))[0].map((item) => item.text).join(" ")).toContain("100 Example Ave 4B");
   });
 
+  it("prints the amount of the check on the voucher, which can be less than the balance", async () => {
+    const owed = example("moved_to_california").facts;
+    const line3 = async (paying) => (await textOf(await buildVoucher({ pdf, maps, load, evaluation: run(owed), facts: full(owed), identity: IDENTITY, paying })))[0].map((item) => item.text);
+    const part = await line3("500");
+    expect(part).toContain("500");
+    expect(part).not.toContain("4,246");
+    expect(await line3("1250.5")).toContain("1,250.50");
+  });
+
+  it("writes every country on Schedule B, on two lines when it has to", async () => {
+    const { facts } = example("single_wages");
+    const abroad = (countries) => build({ ...facts, screening: { ...facts.screening, foreign_account: "yes", foreign_account_over_10k: "yes", foreign_account_countries: countries, foreign_funds: "no", foreign_assets_over_8938: "no" } });
+    const ten = ["United Kingdom", "Canada", "India", "Ireland", "Germany", "France", "South Africa", "United Arab Emirates", "South Korea", "Switzerland"];
+    for (const count of [1, 2, 4, 6, 8, 10]) {
+      const made = await abroad(ten.slice(0, count).join(", "));
+      expect(made.problems, `${count} countries`).toEqual([]);
+      const { from } = made.contents.find((part) => part.id === "f1040sb");
+      const words = (await textOf(made.bytes))[from - 1].map((item) => item.text).join(" ").replace(/\s+/g, " ");
+      for (const country of ten.slice(0, count)) expect(words, `${count} countries`).toContain(country);
+    }
+  });
+
   it("drops accents the way Social Security cards do", () => {
     expect(plainText("José Ångström Łukasz Đặng Weiß")).toBe("Jose Angstrom Lukasz Dang Weiss");
     expect(plainText("O’Neil – Smith")).toBe("O'Neil - Smith");

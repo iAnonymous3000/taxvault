@@ -1,13 +1,4 @@
-import { readFile } from "node:fs/promises";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { answer, choose, expect, heading, kept, load, next, test, tick, type } from "./helpers.js";
-
-const pdfText = async (path) => {
-  const document = await getDocument({ data: new Uint8Array(await readFile(path)), verbosity: 0 }).promise;
-  const pages = [];
-  for (let n = 1; n <= document.numPages; n += 1) pages.push((await (await document.getPage(n)).getTextContent()).items.map((item) => item.str).join(" "));
-  return pages;
-};
+import { answer, choose, expect, heading, kept, load, next, pdfText, test, tick, type } from "./helpers.js";
 
 test("from nothing to a finished return, typed by hand", async ({ page }) => {
   await load(page, "/");
@@ -47,7 +38,6 @@ test("from nothing to a finished return, typed by hand", async ({ page }) => {
     await papers.nth(index).getByRole("textbox").fill(from);
     await papers.nth(index).getByRole("radio", { name: "Received" }).check();
   }
-  await tick(page, /All of my 2026 income is entered/);
   await next(page);
 
   await heading(page, "Wages");
@@ -81,11 +71,16 @@ test("from nothing to a finished return, typed by hand", async ({ page }) => {
   await expect(page.locator(".result-line")).toContainText("Your refund $480");
   await expect(page.getByRole("heading", { name: "Open items" })).toHaveCount(0);
   for (const box of await page.getByRole("checkbox", { name: "I checked this" }).all()) await box.check();
-  const marks = page.locator(".compare").getByRole("checkbox");
-  const count = await marks.count();
+  // One entry is open at a time, and it can only be marked while its amounts are on screen.
+  const entries = page.locator(".compare");
+  const count = await entries.count();
   expect(count).toBeGreaterThan(3);
-  for (let index = 0; index < count; index += 1) await marks.nth(index).check();
+  for (let index = 0; index < count; index += 1) {
+    await expect(entries.nth(index).locator(".entered").first()).toBeVisible();
+    await entries.nth(index).getByRole("checkbox").check();
+  }
   await expect(page.getByText(`${count} of ${count} compared`)).toBeVisible();
+  await tick(page, /All of my 2026 income is entered/);
   await next(page);
 
   await heading(page, "Your return, line by line");

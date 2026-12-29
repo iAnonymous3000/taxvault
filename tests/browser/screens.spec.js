@@ -96,11 +96,9 @@ for (const [name, facts] of Object.entries(CASES)) {
           typed = await now();
           const parts = lists(entry).length ? lists(entry).flatMap((list) => (typed[list.path] ?? []).map((_, index) => [list, index])) : [];
           for (const part of [null, ...parts]) {
-            if (part) {
-              await unfold(page, ...part);
-              for (const more = page.locator(".folded button", { hasText: /^Add/ }); await more.count(); ) await more.first().click();
-              if (get(facts, `${part[0].path}.${part[1]}.street`)) await tick(page, "The business address is not my home address");
-            }
+            if (part) await unfold(page, ...part);
+            for (const more = page.locator(".folded button", { hasText: /^Add/ }); await more.count(); ) await more.first().click();
+            if (part && get(facts, `${part[0].path}.${part[1]}.street`)) await tick(page, "The business address is not my home address");
             typed = await now();
             for (const path of await paths(page, true)) {
               for (let count = (get(typed, path) ?? []).length; count < (get(facts, path) ?? []).length; count += 1) {
@@ -124,11 +122,17 @@ for (const [name, facts] of Object.entries(CASES)) {
     }
     await page.evaluate(() => { location.hash = "#/documents"; });
     await expect(page.locator("h1").first()).toHaveText("Your documents");
-    if (facts.choices?.income_complete) await box(page, "choices.income_complete").locator("input").check();
+    await expect(page.locator(".documents li, .empty-state").first()).toBeVisible();
     for (const received of await page.getByRole("radio", { name: "Received" }).all()) await received.check();
-    const [mine, theirs] = [run(await now()), run(facts)];
+    await page.evaluate(() => { location.hash = "#/review"; });
+    await expect(page.locator("h1").first()).toHaveText("Review");
+    if (facts.choices?.income_complete) await box(page, "choices.income_complete").locator("input").check();
+    const typed = await now();
+    const [mine, theirs] = [run(typed), run(facts)];
+    const left = onScreen(typed, mine, { unfold: true }).map(([path]) => path).filter((path) => !blank(get(facts, path)) && !same(get(typed, path), get(facts, path)));
+    expect(left, "not typed in").toEqual([]);
     expect(mine.issues.map((issue) => issue.code)).toEqual(theirs.issues.map((issue) => issue.code));
     expect({ federal: mine.federal, california: mine.california }).toEqual({ federal: theirs.federal, california: theirs.california });
-    await comparePages(page, await now());
+    await comparePages(page, typed);
   });
 }

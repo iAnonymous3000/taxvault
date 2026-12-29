@@ -27,8 +27,9 @@ function swapped(facts) {
   trade(copy, "you", "spouse");
   for (const list of ["w2", "businesses", "retirement", "hsa", "other_income"]) for (const item of copy[list] ?? []) if (item.owner) item.owner = other(item.owner);
   for (const school of copy.education ?? []) school.who = other(school.who);
-  for (const key of ["educator", "ira", "roth"]) trade(copy.adjustments, `${key}_you`, `${key}_spouse`);
-  for (const key of ["student_months", "student_earnings", "disability"]) trade(copy.care, `your_${key}`, `spouse_${key}`);
+  for (const key of ["educator", "ira", "roth", "able", "after_tax", "withdrawn_apart"]) trade(copy.adjustments, `${key}_you`, `${key}_spouse`);
+  trade(copy.ira_gifts, "deducted_you", "deducted_spouse");
+  for (const key of ["student_months", "low_months", "student_earnings", "disability"]) trade(copy.care, `your_${key}`, `spouse_${key}`);
   return copy;
 }
 

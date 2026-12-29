@@ -103,6 +103,11 @@ test("saving and opening the encrypted file", async ({ page }) => {
   const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Save the file" }).click()]);
   const path = await download.path();
   expect(await readFile(path, "utf8")).not.toContain("Harbor Bank");
+  // The browser can refuse a download without a word, so only the person can say that the file is there.
+  await expect(page.locator(".save-status")).toHaveText("Kept in this tab only");
+  await dialog.getByRole("button", { name: "The file is there" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".save-status")).toHaveText("Saved to your file");
 
   await load(page, "/");
   await page.getByRole("button", { name: "Open a saved file" }).click();
@@ -130,12 +135,12 @@ test("importing sales from a file shows totals before anything is added", async 
   await page.getByRole("button", { name: "Add 2 sales" }).click();
   await expect(page.locator(".paper")).toHaveCount(2);
   // The sale with no cost stays open until the person enters one.
-  await expect(page.locator(".paper").nth(1)).toContainText("open");
+  await expect(page.locator(".paper").nth(1)).toContainText("left");
 });
 
 test("a number clicked in a document fills the box", async ({ page, isMobile }) => {
   test.skip(isMobile, "The document sits beside the form on wide screens");
-  const { PDFDocument, StandardFonts } = await import("pdf-lib");
+  const { PDFDocument, StandardFonts } = await import("../../web/vendor/pdf-lib.js");
   const paper = await PDFDocument.create();
   const sheet = paper.addPage([400, 300]);
   const font = await paper.embedFont(StandardFonts.Helvetica);

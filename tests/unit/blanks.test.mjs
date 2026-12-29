@@ -25,6 +25,8 @@ const AMOUNTS = [
   "digital_income[].amount", "businesses[].receipts[].amount", "businesses[].other[].amount", "social_security[].net_benefits", "social_security[].federal_withheld", "retirement[].gross", "retirement[].taxable",
   "retirement[].federal_withheld", "other_income[].amount", "hsa[].your_contributions", "hsa[].distributions", "hsa[].qualified_expenses", "car_loans[].interest", "car_loans[].deducted_in_business", "care.providers[].amount", "care.people[].expenses",
   "businesses[].vehicle.commuting_miles", "businesses[].vehicle.other_miles", "businesses[].home_office.home_sqft", "california.use_tax", "california.part_wages", "california.part_interest", "california.part_business",
+  "hsa[].penalty_free_part", "adjustments.withdrawn_apart_you", "adjustments.withdrawn_apart_spouse", "california.part_early", "california.part_hsa",
+  "ira_gifts.deducted_you", "ira_gifts.deducted_spouse", "itemized.gifts_to_dafs", "sales[].gains_only",
   "payments.household_dependents_income", "nonresident.pay_abroad", "retirement[].to_charity", "care.spouse_earned", "care.your_student_earnings", "care.spouse_student_earnings",
 ];
 

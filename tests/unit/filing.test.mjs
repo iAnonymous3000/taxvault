@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isRoutingNumber, mailingAddress, missingNumbers, taxpayerNumberProblem } from "../../web/modules/filing.js";
+import { isRoutingNumber, mailingAddress, missing8843, missingNumbers, sharesNumber, taxpayerNumberProblem } from "../../web/modules/filing.js";
 import { CASES } from "./cases.mjs";
 import { example, IDENTITY, run } from "./engine.mjs";
 
@@ -56,6 +56,46 @@ describe("numbers typed on the last page", () => {
     expect(asked("separated_in_california", "912-70-1234")).toBe(false);
     expect(asked("citizen_with_a_nonresident_spouse", "NRA")).toBe(true);
     expect(asked("citizen_with_a_nonresident_spouse", "912-70-1234")).toBe(false);
+  });
+});
+
+describe("one number for two people", () => {
+  const { facts } = example("family_two_children");
+  const result = run(facts);
+  const typed = { ...IDENTITY, ssn: "123-45-6789", spouse_ssn: "123-45-6788", account_again: IDENTITY.account, care_providers: ["12-3456789"] };
+  const same = (path, change) => sharesNumber(path, { facts, result, identity: { ...typed, ...change } });
+  const missing = (change) => missingNumbers({ facts, result, identity: { ...typed, ...change } }).map(([path]) => path);
+
+  it("is found, whoever has it", () => {
+    const twice = { dependents: ["123-45-6787", "123456787"] };
+    expect(same("dependents.0", twice)).toBe("");
+    expect(same("dependents.1", twice)).toBe("Kai Sample");
+    expect(missing(twice)).toEqual(["dependents.1"]);
+    expect(same("spouse_ssn", { spouse_ssn: "123-45-6789" })).toBe(facts.you.first_name);
+    expect(missing({ spouse_ssn: "123-45-6789", dependents: ["123-45-6787", "123-45-6786"] })).toEqual(["spouse_ssn"]);
+  });
+  it("is not a number that is still being typed, or none at all", () => {
+    expect(same("dependents.1", { dependents: ["123-45", "123-45"] })).toBe("");
+    expect(same("dependents.1", { dependents: ["", ""] })).toBe("");
+    expect(missing({ dependents: ["123-45-6787", "123-45-6786"] })).toEqual([]);
+  });
+});
+
+describe("Form 8843 by itself", () => {
+  const { facts } = example("student_from_india");
+  const student = (you) => ({ ...facts, you: { ...facts.you, ...you } });
+  const typed = { ...IDENTITY, ssn: "123-45-6789", home_address: "1 Example Road, Bengaluru" };
+
+  it("needs what it prints", () => {
+    expect(missing8843({ facts, identity: typed })).toEqual([]);
+    expect(missing8843({ facts: student({ last_name: " " }), identity: typed })).toEqual(["your last name"]);
+    expect(missing8843({ facts, identity: { dependents: [], care_providers: [] } })).toEqual([
+      "your taxpayer number", "your street address in the United States", "your city", "your state", "your ZIP code", "your address in your home country", "your passport number",
+    ]);
+  });
+  it("goes without a number for someone who has none, and without a U.S. address from abroad", () => {
+    expect(missing8843({ facts: student({ number_kind: "none" }), identity: { ...typed, ssn: "" } })).toEqual([]);
+    expect(missing8843({ facts, identity: { ...typed, abroad: true, street: "", city: "", state: "", zip: "" } })).toEqual([]);
   });
 });
 

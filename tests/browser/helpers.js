@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test as base } from "@playwright/test";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 const KEY = "taxvault-2026";
 export const example = async (name) => JSON.parse(await readFile(new URL(`../../web/examples/${name}.json`, import.meta.url), "utf8"));
@@ -37,6 +38,14 @@ export async function open(page, facts, hash = "#/start", app = {}) {
   await page.addInitScript(([key, value]) => { if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, value); }, [KEY, JSON.stringify({ facts, app })]);
   await load(page, `/${hash}`);
   await expect(page.locator("h1").first()).toBeVisible();
+}
+
+/** The words on each page of a PDF that was saved. */
+export async function pdfText(path) {
+  const document = await getDocument({ data: new Uint8Array(await readFile(path)), verbosity: 0 }).promise;
+  const pages = [];
+  for (let n = 1; n <= document.numPages; n += 1) pages.push((await (await document.getPage(n)).getTextContent()).items.map((item) => item.str).join(" "));
+  return pages;
 }
 
 export const kept = (page) => page.evaluate((key) => sessionStorage.getItem(key), KEY);

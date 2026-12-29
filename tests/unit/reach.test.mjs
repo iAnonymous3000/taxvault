@@ -15,18 +15,25 @@ const SETTLED_ON_SCREEN = {
   "adjustments.student_loan": "Change the answer or take the interest out.",
   "business.#.home_exclusive": "Change the answer or take the home office out.",
   "business.#.owner": "Change whose it is, remove it or file together.",
+  "california.foreign_income_low": "Correct the amount.",
   "california.part_adjustments_high": "Lower the amount.",
   "california.part_business_high": "Lower the amount.",
   "california.part_dividends_high": "Lower the amount.",
+  "california.part_early_high": "Lower the amount.",
   "california.part_gains_high": "Lower the amount.",
+  "california.part_hsa_high": "Lower the amount.",
   "california.part_interest_high": "Lower the amount.",
   "california.part_other_high": "Lower the amount.",
   "california.part_retirement_high": "Lower the amount.",
+  "california.part_wages_differ": "Correct the wages.",
   "california.part_wages_high": "Lower the amount.",
   "care.#.person": "Remove the person.",
   "care.#.related": "Remove the provider.",
+  "care.low_fit.spouse": "Correct the numbers.",
+  "care.low_fit.you": "Correct the numbers.",
   "care.providers": "Add a provider.",
   "dependent.#.release": "Change the relationship or the answer.",
+  "dependent.#.us_home": "Correct one of the two answers.",
   "digital.question": "Change the answer.",
   "education.#.student": "Choose another student.",
   "f8843.entry_trips": "Correct the dates.",
@@ -37,6 +44,7 @@ const SETTLED_ON_SCREEN = {
   "filing.nr_head": "Change the filing status.",
   "filing.nr_joint": "Change the filing status.",
   "filing.qss_child": "Add the child or change the filing status.",
+  "filing.qss_closed": "Change the filing status.",
   "filing.qss_home": "Change the filing status.",
   "filing.qss_year": "Correct the year.",
   "filing.widowed": "Change the filing status.",
@@ -55,6 +63,7 @@ const SETTLED_ON_SCREEN = {
   "retirement.#.owner": "Change whose it is, remove it or file together.",
   "sale.#.summary": "Enter the sales one by one.",
   "sale.#.term": "Correct the dates.",
+  "sales.wash_missing": "Enter the sale by itself.",
   "form_1042s.contract": "Add a business.",
   "form_1042s.dividends": "Add dividends.",
   "form_1042s.interest": "Add interest.",
@@ -95,7 +104,7 @@ it.each(Object.entries(CASES))("nothing is asked for in secret: %s", (_, start) 
         for (const issue of open(result)) {
           const code = issue.code.replace(/\.\d+(?=\.|$)/g, ".#");
           if (issue.level === "fix" && !SETTLED_ON_SCREEN[code]) lost.add(`${path} = ${choice}: ${code}`);
-          if (!isOpen(SECTIONS.find((entry) => entry.id === screenFor(issue.section)), facts, result)) lost.add(`${path} = ${choice}: ${code} is on a page that is not listed`);
+          if (!isOpen(SECTIONS.find((entry) => entry.id === screenFor(issue.section, issue.code)), facts, result)) lost.add(`${path} = ${choice}: ${code} is on a page that is not listed`);
         }
       }
     }

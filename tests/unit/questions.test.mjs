@@ -1,0 +1,171 @@
+// Every open item has to lead to its question. The screens also have to notice what the engine
+// cannot see: text no box could read, papers that arrived and were never entered, and a person who is
+// listed twice.
+import { describe, expect, it } from "vitest";
+import { allItems, formOf, isBlank, papersOf, questions, questionsOf } from "../../web/modules/questions.js";
+import { SCREENING, SCREENING_GROUPS, screenFor, SITUATION_GROUPS, SITUATIONS } from "../../web/modules/sections.js";
+import { keysAfterRemoval } from "../../web/modules/values.js";
+import { CASES } from "./cases.mjs";
+import { EXAMPLES, example, run } from "./engine.mjs";
+import { get, onScreen, put } from "./screen.mjs";
+
+/** What the screens add to the engine's items. */
+function own(facts, app = {}, said) {
+  const result = run(facts);
+  const engine = new Set(result.issues);
+  return allItems(facts, app, result, questions(facts, result), said).filter((item) => !engine.has(item));
+}
+/** Drawn by the pages with a design of their own. */
+const LAST_WORD = ["situations.answered", "screening.answered", "choices.income_complete"];
+const EMPTY = { month_list: [], years: ["", "", "", "", "", ""], count: null, check: false, yesno: undefined, pick: undefined, select: undefined, owner: undefined, dependent: undefined };
+
+describe.each(Object.entries(CASES))("the questions of %s", (_, facts) => {
+  const result = run(facts);
+
+  it("are the ones on screen", () => {
+    const known = new Set([...questions(facts, result).keys()].map((path) => path.replace(/^(marketplace\.\d+\.\w+)\.\d+$/, "$1")));
+    const shown = onScreen(facts, result).map(([path]) => path);
+    const folded = new Set([...onScreen(facts, result, { unfold: true }).map(([path]) => path), ...LAST_WORD]);
+    expect(shown.filter((path) => !known.has(path)), "not known").toEqual([]);
+    expect([...known].filter((path) => !folded.has(path)), "not on screen").toEqual([]);
+  });
+
+  it("are where the items lead when an answer is taken out", () => {
+    const before = new Set(result.issues.map((issue) => issue.code));
+    for (const [path, def] of onScreen(facts, result)) {
+      if (isBlank(get(facts, path)) || get(facts, path) === false) continue;
+      const next = put(facts, path, def.type in EMPTY ? EMPTY[def.type] : "");
+      const after = run(next);
+      const shown = questions(next, after);
+      for (const issue of after.issues.filter((entry) => entry.level === "fix" && !before.has(entry.code))) {
+        const [place] = questionsOf(issue, shown, next);
+        // "You said you had interest, but nothing is entered" is about a whole page.
+        if (!place) expect(issue.code, `${path} leads nowhere`).toMatch(/^situations\.[a-z_0-9]+$/);
+        else expect(shown.get(place).page, `${issue.code} leads to ${place}`).toBe(screenFor(issue.section, issue.code));
+      }
+    }
+  });
+});
+
+it.each([
+  ["single_wages", "digital_asset_answer", "digital.question", "situations"],
+  ["family_two_children", "residency.spouse_work_authorized", "residency.spouse_work_authorized", "people"],
+  ["student_from_india", "residency.took_green_card_steps", "f8843.steps", "residency"],
+])("in %s, a missing %s leads to the page that asks it", (name, path, code, page) => {
+  const facts = put(example(name).facts, path, undefined);
+  const result = run(facts);
+  const shown = questions(facts, result);
+  const issue = result.issues.find((entry) => entry.code === code);
+  expect(questionsOf(issue, shown, facts)[0]).toBe(path);
+  expect(shown.get(path).page).toBe(page);
+});
+
+describe("papers on the list", () => {
+  const { facts } = example("single_wages");
+  const listed = (...papers) => ({ ...facts, documents: [...facts.documents, ...papers] });
+  const states = (all, said) => papersOf(all, said).map((paper) => paper.state);
+  const second = { form: "Form W-2", from: "Second job", state: "received" };
+
+  it("are all entered in the examples", () => {
+    for (const name of EXAMPLES) expect(own(example(name).facts), name).toEqual([]);
+  });
+
+  it("keep the return open when they came and were never entered", () => {
+    expect(states(listed(second))).toEqual(["entered", "missing"]);
+    const [item, ...more] = own(listed(second));
+    expect(more).toEqual([]);
+    expect(item).toMatchObject({ level: "fix", section: "wages", title: "Form W-2 from Second job is not entered yet" });
+    expect(item.detail).toContain("You marked 2 papers of this kind as received, and 1 is entered.");
+    // One entry accounts for one paper, so a tick is not enough here.
+    expect(item).not.toHaveProperty("confirm");
+    expect(states(listed(second), () => true)).toEqual(["entered", "missing"]);
+    expect(states({ ...listed(second), w2: [...facts.w2, { owner: "you", employer: "Second Job, Inc.", box1: 10000 }] })).toEqual(["entered", "entered"]);
+    for (const state of ["waiting", "not_coming"]) expect(states(listed({ ...second, state }))).toEqual(["entered", ""]);
+  });
+
+  it("do not count an entry that has nothing in it", () => {
+    expect(states({ ...listed(second), w2: [...facts.w2, { owner: "you", states: [{}] }] })).toEqual(["entered", "missing"]);
+  });
+
+  it("can be settled by the person where TaxVault cannot tell", () => {
+    const other = listed({ form: "Statement from my bank", from: "", state: "received" });
+    const [item] = own(other);
+    expect(item).toMatchObject({ level: "fix", section: "review", confirm: 1, title: 'Is everything on "Statement from my bank" entered?' });
+    expect(own(other, {}, (index) => index === 1)).toEqual([]);
+    const loan = listed({ form: "Form 1098-E", from: "Lender", state: "received" });
+    expect(own(loan)[0]).toMatchObject({ section: "adjustments", confirm: 1 });
+    expect(own(put(loan, "adjustments.student_loan_interest", 300))).toEqual([]);
+  });
+
+  it("are noticed in test returns that list a paper and leave it out", () => {
+    const found = Object.fromEntries(Object.entries(CASES).map(([name, entry]) => [name, own(entry).map((item) => item.code)]).filter(([, codes]) => codes.length));
+    expect(found).toEqual({
+      two_students_with_children: ["paper.3"], both_disabled_for_a_while: ["paper.3"], student_with_forms_1042s: ["paper.2"],
+      au_pair: ["paper.0", "paper.1", "paper.2", "paper.3"], couple_with_a_treaty: ["paper.3"],
+    });
+  });
+
+  it.each([
+    ["Form W-2", "W-2"], ["Form W-2 from a second job", "W-2"], ["w2", "W-2"], ["W-2c", "W-2"], ["Form W-2G", "W-2G"], ["form 1099 int", "1099-INT"], ["1099-int", "1099-INT"], ["1099INT", "1099-INT"], ["1098 from the bank", "1098"], ["W 2", "W-2"],
+    ["Form 1099-B or 1099-DA", "1099-B"], ["SSA-1099", "SSA-1099"], ["Form 1042-S", "1042-S"], ["Form 1098", "1098"], ["Form 1098-VLI", "1098-VLI"], ["Statement from my bank", ""], ["", ""],
+  ])('knows "%s" as %s', (name, form) => expect(formOf(name)).toBe(form));
+});
+
+describe("text that no box can read", () => {
+  const { facts } = example("single_wages");
+
+  it("keeps the return open, with the text and the box", () => {
+    const [item, ...more] = own(facts, { unread: { "w2.0.box4": "46,50" } });
+    expect(more).toEqual([]);
+    expect(item).toMatchObject({ level: "fix", section: "wages", path: "w2.0.box4", title: 'TaxVault cannot read the amount "46,50"' });
+    expect(item.detail).toContain('It is in the box "Social Security tax withheld" of Example Co.');
+  });
+
+  it("is not also called an empty box", () => {
+    const open = put(facts, "you.date_of_birth", "");
+    const result = run(open);
+    const items = allItems(open, { unread: { "you.date_of_birth": "31/31/1990" } }, result, questions(open, result));
+    expect(result.issues.filter((issue) => issue.code === "people.you.dob")).toHaveLength(1);
+    expect(items.filter((issue) => issue.level === "fix").map((issue) => issue.code)).toEqual(["unread.you.date_of_birth"]);
+  });
+
+  it("holds up only the estimate when it is a California answer", () => {
+    const mover = example("moved_to_california").facts;
+    const [item] = own(mover, { unread: { "california.part_wages": "40,00" } });
+    expect(item).toMatchObject({ level: "fix", section: "california", path: "california.part_wages" });
+  });
+
+  it("does not count on a page that is closed", () => {
+    expect(own(facts, { unread: { "education.0.qualified_expenses": "12,3" } })).toEqual([]);
+  });
+
+  it("follows its entry when another one is removed", () => {
+    const kept = { "w2.0.box1": "a", "w2.1.box1": "b", "w2.2.states.0.wages": "c", "w2.10.box1": "d", "interest.1.taxable": "e" };
+    expect(keysAfterRemoval(kept, "w2", 1)).toEqual({ "w2.0.box1": "a", "w2.1.states.0.wages": "c", "w2.9.box1": "d", "interest.1.taxable": "e" });
+    expect(keysAfterRemoval({ "w2.2.states.0.wages": "c", "w2.2.states.1.wages": "f" }, "w2.2.states", 0)).toEqual({ "w2.2.states.0.wages": "f" });
+  });
+});
+
+describe("a person who is listed twice", () => {
+  const { facts } = example("family_two_children");
+  const [child] = facts.dependents;
+  const codes = (...dependents) => own({ ...facts, dependents }).map((item) => item.code);
+
+  it("keeps the return open", () => {
+    expect(codes(child, { ...child })).toEqual(["same_person.1"]);
+    expect(codes(child, { ...child, first_name: " KAI", last_name: "sample" })).toEqual(["same_person.1"]);
+    expect(own({ ...facts, dependents: [{ ...child, ...facts.you }] }).map((item) => item.code)).toEqual(["same_person.0"]);
+  });
+
+  it("is not a twin, a namesake or a blank row", () => {
+    expect(codes(child, { ...child, first_name: "Kim" })).toEqual([]);
+    expect(codes(child, { ...child, date_of_birth: "2019-05-02" })).toEqual([]);
+    expect(codes({ ...child, first_name: "", date_of_birth: "" }, { ...child, first_name: "", date_of_birth: "" })).toEqual([]);
+  });
+});
+
+it("shows every situation under one heading", () => {
+  for (const [groups, list] of [[SITUATION_GROUPS, SITUATIONS], [SCREENING_GROUPS, SCREENING]]) {
+    expect(groups.flatMap(([, keys]) => keys).sort()).toEqual(list.map(([key]) => key).sort());
+  }
+});

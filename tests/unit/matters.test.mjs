@@ -24,6 +24,7 @@ const NONRESIDENT_LABELS = {
   "digital_income[].description": LABELS["digital_income[].description"],
   "dividends[].payer": "Whose dividends they were.",
   "form_1042s[].payer": LABELS["form_1042s[].payer"],
+  "government_payments[].payer": LABELS["government_payments[].payer"],
   "interest[].payer": "Whose interest it was.",
   "other_income[].description": "What was received. Line 1b names no types.",
 };

@@ -65,7 +65,7 @@ describe("the screens and the engine agree", () => {
   it("has a place on screen for every answer the engine can use", () => {
     const source = read("crates/taxvault-core/src/facts.rs").toString().split("#[cfg(test)]")[0];
     const known = [...source.matchAll(/^\s+pub ([a-z0-9_]+): /gm)].map((match) => match[1]);
-    const screens = ["sections", "pages", "fields", "../app"].map((name) => read(`web/modules/${name}.js`).toString()).join("\n");
+    const screens = ["sections", "pages", "fields", "review", "../app"].map((name) => read(`web/modules/${name}.js`).toString()).join("\n");
     const keys = new Set(everyField().flatMap(([, , def]) => [def.key ?? "", ...(def.columns ?? []).map((column) => column.key ?? "")]).flatMap((key) => key.split(".")));
     // Each name has to be a field, or appear as a whole key somewhere in the code of the screens.
     const missing = [...new Set(known)].filter((name) => !keys.has(name) && !new RegExp(`[".\`\\[]${name}["\`.\\]]|\\b${name}:`).test(screens));
@@ -82,7 +82,7 @@ describe("findings", () => {
       if (path.endsWith("[]")) facts[path.slice(0, -2)] = [value];
       returns.push(facts);
     }
-    for (const facts of returns) for (const issue of run(facts).issues) expect(ids, `${issue.code} in ${issue.section}`).toContain(screenFor(issue.section));
+    for (const facts of returns) for (const issue of run(facts).issues) expect(ids, `${issue.code} in ${issue.section}`).toContain(screenFor(issue.section, issue.code));
   });
 });
 
