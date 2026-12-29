@@ -735,7 +735,7 @@ async function statement(pdf, packet, tables, written, facts, identity, mainForm
   write(`Statement attached to 2026 Form ${mainForm === "f1040nr" ? "1040-NR" : "1040"}`, bold, 14);
   write(`${plainText(`${facts.you.first_name} ${facts.you.last_name}`.trim())}    ${dashedSsn(identity.ssn)}`, font, 10);
   const { us_address: address } = addresses(identity);
-  if (address) write(address.replace("\n", ", "), font, 10);
+  if (address) write(address.replaceAll("\n", ", "), font, 10);
   for (const [title, rows] of tables) {
     y -= 10;
     write(title, bold, 11);

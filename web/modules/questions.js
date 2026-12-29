@@ -277,7 +277,7 @@ export function questionsOf(issue, shown, facts) {
   if (issue.path) return shown.has(issue.path) ? [issue.path] : [];
   const found = placesOf(issue.code).flatMap((place) => {
     if (!place.includes("*")) return shown.has(place) ? [place] : [];
-    const like = new RegExp(`^${place.replace(/\./g, "\\.").replace(/\*/g, "\\d+")}$`);
+    const like = new RegExp(`^${place.replace(/[.\\]/g, "\\$&").replace(/\*/g, "\\d+")}$`);
     return [...shown.keys()].filter((path) => like.test(path));
   });
   const open = found.filter((path) => isBlank(at(facts, path)));
