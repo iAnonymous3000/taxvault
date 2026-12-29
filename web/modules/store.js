@@ -1,16 +1,22 @@
 // The return being prepared, the engine's answer to it, and the numbers that are never saved.
 
 import startEngine, { evaluate, rule_sources } from "../pkg/taxvault_wasm.js";
-import { afterRemoval, fingerprint, TAX_YEAR } from "./values.js";
+import { allItems, entryOf, questions, questionsOf } from "./questions.js";
+import { screenFor } from "./sections.js";
+import { afterRemoval, fingerprint, keysAfterRemoval, TAX_YEAR } from "./values.js";
 
 const SESSION_KEY = `taxvault-${TAX_YEAR}`;
 
-const blank = () => ({ facts: { tax_year: TAX_YEAR }, app: { checked: {}, reviewed: {}, accepted: "", example: "" } });
+/**
+ * `facts` goes to the engine. `app` holds what only the screens need: what the person marked, the
+ * text that no box could read, and the pages they have left at least once.
+ */
+const blank = () => ({ facts: { tax_year: TAX_YEAR }, app: { checked: {}, reviewed: {}, entered: {}, accepted: "", example: "", unread: {}, seen: {} } });
 
 export const store = {
   facts: blank().facts,
   app: blank().app,
-  /** What the engine said about `facts`. */
+  /** What the engine said about `facts`, with the items that the screens add. */
   result: null,
   sources: null,
   maps: null,
@@ -19,6 +25,13 @@ export const store = {
   /** The browser refused to keep the tab copy, so a reload would lose the return. */
   tabCopy: true,
   notice: null,
+  /** The questions on screen by path, and where each open item leads: `{ page, path, entry }`. */
+  questions: new Map(),
+  places: new Map(),
+  /** The questions that keep the return open, by path. */
+  asks: new Set(),
+  /** The question that a link asked for. The question clears it when it gets there. */
+  target: "",
 };
 
 /** Social Security, bank and similar numbers. Held in memory only, and never evaluated. */
@@ -53,7 +66,8 @@ export async function start() {
 function adopt(content, { unsaved }) {
   const before = { facts: store.facts, app: store.app };
   store.facts = content.facts;
-  store.app = { ...blank().app, ...content.app };
+  // A return that was typed in elsewhere has no list of pages seen. All of them count.
+  store.app = { ...blank().app, seen: null, ...content.app };
   recalculate();
   if (store.result.error) {
     const reason = store.result.error;
@@ -66,8 +80,39 @@ function adopt(content, { unsaved }) {
 
 export const work = (facts) => JSON.parse(evaluate(JSON.stringify(facts)));
 
+let engine = null;
 function recalculate() {
-  store.result = work(store.facts);
+  engine = work(store.facts);
+  sort();
+}
+
+/** Adds what the screens notice to what the engine said, and finds the question behind each item. */
+function sort() {
+  const { facts, app } = store;
+  store.places = new Map();
+  store.asks = new Set();
+  store.questions = new Map();
+  store.result = engine;
+  if (engine.error) return;
+  const shown = questions(facts, engine);
+  store.questions = shown;
+  store.result = { ...engine, issues: allItems(facts, app, engine, shown, isPaperMarked) };
+  for (const issue of store.result.issues) {
+    const paths = questionsOf(issue, shown, facts);
+    store.places.set(issue, { page: shown.get(paths[0])?.page ?? screenFor(issue.section, issue.code), path: paths[0] ?? "", entry: entryOf(issue, paths[0]) });
+    if (issue.level === "fix") for (const path of paths) store.asks.add(path);
+  }
+}
+
+/** The person can say that everything on a paper is entered, where TaxVault cannot tell. */
+const paperMark = (index) => [store.facts.documents[index].form, store.facts.documents[index].from ?? ""];
+export const markPaper = (index, on) => mark("entered", `documents.${index}`, paperMark(index), on);
+export const isPaperMarked = (index) => isMarked("entered", `documents.${index}`, paperMark(index));
+
+/** Asks for a question. The page it is on opens the right entry and puts the cursor there. */
+export function seek(path) {
+  store.target = path;
+  announce();
 }
 
 /** Undo puts back the whole return as it was, so the offer ends with the next change. */
@@ -78,13 +123,17 @@ function endUndo() {
 function changed() {
   store.unsaved = true;
   endUndo();
+  keepInTab();
+  announce();
+}
+
+function keepInTab() {
   try {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ facts: store.facts, app: store.app }));
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(content()));
     store.tabCopy = true;
   } catch {
     store.tabCopy = false;
   }
-  announce();
 }
 
 export function get(path, from = store.facts) {
@@ -99,16 +148,35 @@ function write(at, [key, ...rest], value) {
   return copy;
 }
 
-export function set(path, value) {
-  if (get(path) === value) return;
+function put(path, value, unread = store.app.unread) {
   store.facts = write(store.facts, path.split("."), value);
+  if (unread !== store.app.unread) store.app = { ...store.app, unread };
   recalculate();
   changed();
 }
 
+/** An answer. Text that could not be read there before is gone with it. */
+export function set(path, value) {
+  const before = get(path);
+  const others = Object.entries(store.app.unread).filter(([place]) => place !== path && !place.startsWith(`${path}.`));
+  const settled = others.length !== Object.keys(store.app.unread).length;
+  // Passing through an empty box is not a change, and must not undo what was checked.
+  if (!settled && (before === value || (before === undefined && (value === "" || value === null)))) return;
+  put(path, value, settled ? Object.fromEntries(others) : undefined);
+}
+
+/**
+ * Text that cannot be read, such as "19,50". The answer counts as blank, and the text stays in its
+ * box and keeps the return open until the person fixes or clears it.
+ */
+export function setUnread(path, text, value) {
+  if (store.app.unread[path] !== text) put(path, value, { ...store.app.unread, [path]: text });
+}
+export const unread = (path) => store.app.unread[path];
+
 export function add(path, item) {
   const list = get(path) ?? [];
-  set(path, [...list, item]);
+  put(path, [...list, item]);
   return list.length;
 }
 
@@ -118,6 +186,8 @@ export function remove(path, index, name) {
   const numbers = identity;
   const facts = write(store.facts, path.split("."), (get(path) ?? []).filter((_, at) => at !== index));
   ({ facts: store.facts, identity } = afterRemoval(facts, identity, path, index));
+  const kept = Object.fromEntries(["checked", "entered", "unread"].map((kind) => [kind, keysAfterRemoval(store.app[kind], path, index)]));
+  store.app = { ...store.app, ...kept };
   recalculate();
   changed();
   say(`${name} removed.`, "Undo", () => {
@@ -138,8 +208,18 @@ export function say(text, action, run) {
 
 function setApp(change) {
   store.app = { ...store.app, ...change };
+  sort();
   changed();
 }
+
+/** Remembers that a page was left, or that the person asked what is missing on it. Not a change to save. */
+export function see(page) {
+  if (!store.app.seen || store.app.seen[page]) return;
+  store.app = { ...store.app, seen: { ...store.app.seen, [page]: true } };
+  keepInTab();
+  announce();
+}
+export const isSeen = (page) => !store.app.seen || Boolean(store.app.seen[page]);
 
 /** Marks something as checked by the person. It opens again if the thing changes. */
 export function mark(kind, key, thing, on) {

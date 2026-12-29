@@ -664,6 +664,7 @@
     "fbar_yes": "topmostSubform[0].Page1[0].c1_2[0]",
     "fbar_no": "topmostSubform[0].Page1[0].c1_2[1]",
     "7b": "topmostSubform[0].Page1[0].f1_65[0]",
+    "7b_more": "topmostSubform[0].Page1[0].f1_66[0]",
     "8_yes": "topmostSubform[0].Page1[0].c1_3[0]",
     "8_no": "topmostSubform[0].Page1[0].c1_3[1]"
    }
@@ -2177,7 +2178,8 @@
     "L2_yes": "form1040-NR[0].Page1[0].c1_11[0]",
     "L2_no": "form1040-NR[0].Page1[0].c1_11[1]",
     "L3_yes": "form1040-NR[0].Page1[0].c1_12[0]",
-    "L3_no": "form1040-NR[0].Page1[0].c1_12[1]"
+    "L3_no": "form1040-NR[0].Page1[0].c1_12[1]",
+    "M2": "form1040-NR[0].Page1[0].c1_14[0]"
    }
   },
   "f8843": {

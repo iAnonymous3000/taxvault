@@ -46,10 +46,12 @@
     },
     "payments": {
       "prior_year_tax": 17000,
-      "prior_year_agi": 120000
+      "prior_year_agi": 120000,
+      "joint_last_year": "no"
     },
     "choices": {
-      "income_complete": true
+      "income_complete": true,
+      "foreign_income_on_forms": "yes"
     },
     "w2": [
       {
@@ -172,15 +174,15 @@
         "from": "Example Brokerage",
         "state": "received"
       }
-    ]
+    ],
+    "wash_sales": "no"
   },
   "issues": [
     "california.forms",
     "digital.basis",
     "payments.safe_harbor",
     "sales.employer_shares",
-    "sales.wallet_basis",
-    "sales.wash_across"
+    "sales.wallet_basis"
   ],
   "summary": {
     "total_income": "163520",

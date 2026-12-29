@@ -92,6 +92,15 @@ function twoRows(text, room) {
   return cut > 0 ? [text.slice(0, cut), text.slice(cut + 1)] : [text, ""];
 }
 
+/** Countries on line 7b. It starts short, behind the question, and goes on along a longer second line. */
+function countryRows(text) {
+  if (text.length <= 48) return [text, ""];
+  const room = Math.max(48, Math.ceil(text.length * 0.39));
+  const comma = text.lastIndexOf(", ", room);
+  const cut = comma > 0 ? comma + 1 : text.lastIndexOf(" ", room);
+  return cut > 0 ? [text.slice(0, cut), text.slice(cut + 1)] : [text, ""];
+}
+
 /** Form lines as a lookup, plus helpers for table rows. */
 function view(form) {
   const lines = new Map(form.lines.map((line) => [line.id, line]));
@@ -208,6 +217,7 @@ export function layout(form, map, identity, facts) {
       return splitSchedule1A(v, copies[0]);
     }
     case "f1040sb":
+      if (values["7b"]) [values["7b"], values["7b_more"]] = countryRows(values["7b"]);
       return splitScheduleB(v, copies[0]);
     case "f8949":
       return splitSales(v, copies[0], all);
@@ -281,8 +291,9 @@ export function layout(form, map, identity, facts) {
       else checks.push("12_no");
       if (v.get("16b")) {
         values["16b_count"] = String(v.get("4"));
-        if (v.lines.has("19")) checks.push(Number(v.get("18a")) > 2500 ? "19_yes" : "19_no");
-        if (v.lines.has("20")) checks.push(Number(v.get("16b")) >= 5100 ? "20_yes" : "20_no");
+        if (v.lines.has("19")) checks.push(Number(v.get("19")) > 0 ? "19_yes" : "19_no");
+        // The question names the most that three children can bring.
+        if (v.lines.has("20")) checks.push(Number(v.get("4")) >= 3 ? "20_yes" : "20_no");
       }
       break;
     case "f8863":
@@ -664,13 +675,13 @@ export async function buildPacket({ pdf, maps, load, evaluation, facts, identity
   return { bytes: await packet.save(), pages: packet.getPageCount(), contents, problems: [...problems] };
 }
 
-/** What goes in the boxes of Form 1040-V. */
-export function voucher(federal, facts, identity) {
+/** What goes in the boxes of Form 1040-V. A check can be for less than the balance. */
+export function voucher(federal, facts, identity, paying = federal.summary.owed) {
   const joint = facts.filing.status === "married_joint";
   const values = {
     ssn: dashedSsn(identity.ssn),
     spouse_ssn: joint ? dashedSsn(identity.spouse_ssn) : "",
-    amount: amount(federal.summary.owed),
+    amount: amount(paying, { cents: !Number.isInteger(Number(paying)) }),
     first_name: plainText(facts.you.first_name),
     last_name: plainText(facts.you.last_name),
     spouse_first_name: joint ? plainText(facts.spouse?.first_name) : "",
@@ -683,8 +694,8 @@ export function voucher(federal, facts, identity) {
 }
 
 /** Form 1040-V, for people who pay by check. */
-export async function buildVoucher({ pdf, maps, load, evaluation, facts, identity }) {
-  const values = voucher(evaluation.federal, facts, shownAddress(identity));
+export async function buildVoucher({ pdf, maps, load, evaluation, facts, identity, paying }) {
+  const values = voucher(evaluation.federal, facts, shownAddress(identity), paying);
   const document = await fill(pdf, await load("f1040v.pdf"), maps.forms.f1040v, { values, checks: [] }, () => {});
   document.setTitle("2026 Form 1040-V");
   return document.save();

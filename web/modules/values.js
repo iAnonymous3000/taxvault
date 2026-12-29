@@ -2,6 +2,7 @@
 // read is refused with a message, and the box counts as blank until it is fixed.
 
 export const TAX_YEAR = 2026;
+export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const LIMIT = 1_000_000_000;
 
 /** `{ value, error }`. The value is plain text such as "-1234.56", or "" when blank. */
@@ -114,4 +115,15 @@ export function afterRemoval(facts, identity, path, index) {
   if (facts.education) next.education = facts.education.map(follow);
   if (facts.care?.people) next.care = { ...facts.care, people: facts.care.people.map(follow) };
   return { facts: next, identity: { ...identity, dependents: without(identity.dependents) } };
+}
+
+/** The same for what is kept by path, such as text typed into the box "w2.1.box1". */
+export function keysAfterRemoval(kept, path, index) {
+  const out = {};
+  for (const [key, value] of Object.entries(kept ?? {})) {
+    const [, place, rest] = (key.startsWith(`${path}.`) && /^(\d+)(.*)$/.exec(key.slice(path.length + 1))) || [];
+    if (place === undefined || Number(place) < index) out[key] = value;
+    else if (Number(place) > index) out[`${path}.${Number(place) - 1}${rest}`] = value;
+  }
+  return out;
 }

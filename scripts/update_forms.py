@@ -120,7 +120,7 @@ EXTRA: dict[str, dict[str, str]] = {
     "f1040sb": {
         **plain_header(),
         **rows(14, 3, 2, {"1.{}.name": 0, "1.{}.amount": 1}), **rows(15, 34, 2, {"5.{}.name": 0, "5.{}.amount": 1}),
-        **yes_no("7a", "c1_1"), **yes_no("fbar", "c1_2"), "7b": "f1_65", **yes_no("8", "c1_3"),
+        **yes_no("7a", "c1_1"), **yes_no("fbar", "c1_2"), "7b": "f1_65", "7b_more": "f1_66", **yes_no("8", "c1_3"),
     },
     "f1040sc": {
         "name": "f1_1", "ssn": "f1_2", "A": "f1_3", "B": "f1_4", "C": "f1_5", "D": "f1_6", "E_street": "f1_7", "E_apartment": "f1_8",
@@ -204,7 +204,7 @@ EXTRA: dict[str, dict[str, str]] = {
         "H_2024": "f1_23", "H_2025": "f1_24", "H_2026": "f1_25", **yes_no("I", "c1_6"), "I_note": "f1_26",
         **yes_no("J", "c1_7"), **yes_no("K", "c1_9"), **yes_no("K2", "c1_10"),
         **{f"L.{r}.{col}": f"f1_{27 + r * 4 + c}" for r in range(3) for c, col in enumerate("abcd")}, "L_total": "f1_39",
-        **yes_no("L2", "c1_11"), **yes_no("L3", "c1_12"),
+        **yes_no("L2", "c1_11"), **yes_no("L3", "c1_12"), "M2": "c1_14",
     },
     "f8843": {
         "first_name": "f1_4", "last_name": "f1_5", "ssn": "f1_6", "home_address": "f1_7", "us_address": "f1_8",

@@ -11,7 +11,7 @@ export const STOPS = [
     "Allocated tips in box 8 of a Form W-2, and a Form W-2 marked statutory employee",
     "A rare code in box 12 of a Form W-2: A, B, H, K, M, N, Q, R, T, Z, GG, HH or II. Examples are combat pay (Q) and adoption benefits (T).",
     "Unemployment or Social Security that you paid back, when it was more than you got in 2026",
-    "Forms 1042-S with income codes other than the common ones for scholarships, treaty pay, dividends and interest",
+    "Forms 1042-S with income codes other than the common ones for scholarships, treaty pay, dividends and interest, and payouts beyond the cost of the shares (code 37)",
     "A Form W-2 or 1099-R that never comes (Form 4852)",
   ]],
   ["Businesses", [
@@ -28,18 +28,20 @@ export const STOPS = [
     "Too much money put into an HSA or an IRA, until it is taken out, and too much in some plans at work. In an ordinary 401(k) the extra is taxed, and the return goes on.",
     "Two HSAs of a married couple when the family health plan lasted only part of the year",
     "More than $2,500 from employers in a Trump account",
+    "A gift to a charity straight from an IRA in a year for which the same person puts money into a traditional IRA",
   ]],
   ["Deductions and credits", [
-    "A foreign tax credit above $300 ($600 on a joint return) (Form 1116), unless you give it up",
+    "A foreign tax credit above $300 ($600 on a joint return), or with foreign income that no Form 1099 shows (Form 1116), unless you give it up",
     "Gifts of goods over $500 (Form 8283), gifts over 20% of income, and mortgages over the limit",
     "A credit that the IRS reduced or denied before (Form 8862)",
+    "A joint return for only one of the years 2025 and 2026, when the 2025 tax was lower and $1,000 or more of the 2026 tax was not withheld (Form 2210)",
     "A student with more than two schools in the year",
     "Marketplace policies shared with another household, in Alaska or Hawaii, or with different benchmark premiums for one month. The same goes for the policy of someone who is claimed as a dependent, and for a policy together with a health arrangement at work (code FF).",
     "Care for a disabled spouse, and a nanny or sitter who was your employee",
   ]],
   ["People", [
     "Dual-status years, and people who gave up citizenship or a long-held green card",
-    "The family of a student, teacher or trainee (such as F-2 and J-2), and people in A or G status",
+    "The family of a student, teacher or trainee (such as F-2 and J-2), people in A or G status, and people who broke the rules of a status in F, J, M or Q",
     "On Form 1040-NR: dependents, child care, retirement income, Social Security, gambling, prizes, most other income, a Marketplace plan, a qualifying surviving spouse, two different treaty rates, and treaty claims for investment gains or interest",
     "On a joint return with a nonresident spouse: that spouse's self-employment, and the net investment income tax",
     "Children and students taxed at a parent's rate (Form 8615)",
@@ -78,6 +80,6 @@ export const LEFT_OUT = [
 ];
 
 export const STATES_COVERED = [
-  "California: a worksheet only, on the lines of the 2025 forms. The state's main forms for 2026 are not final yet. It leaves out the California earned income, young child, child care and other-state tax credits, the credits for joint custody, a dependent parent and seniors who were head of household, moving costs, the exclusion for military retirement pay, and the state minimum tax. It stops for months without health insurance, for a mortgage over the state's limit, and when that minimum tax may apply.",
+  "California: a worksheet only, on the lines of the 2025 forms. The state's main forms for 2026 are not final yet. It leaves out the California earned income, young child, child care and other-state tax credits, the credits for joint custody, a dependent parent and seniors who were head of household, moving costs, the exclusion for military retirement pay, and the state minimum tax. It leaves out the split of a business between states (Schedule R). It stops for a couple who did not both live in California on the same dates, for months without qualifying health coverage, for a mortgage over the state's limit, and when that minimum tax may apply.",
   "Every other state: no calculation. You get a sheet of numbers to carry over.",
 ];

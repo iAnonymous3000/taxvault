@@ -37,6 +37,7 @@
     "digital_asset_answer": "no",
     "california": {
       "status": "full_year",
+      "spouse_same": "yes",
       "renter": "no",
       "health_coverage_all_year": "yes",
       "bought_without_tax": "no",
@@ -181,7 +182,8 @@
       "mortgage_interest": 14500,
       "mortgage_within_limit": "yes",
       "real_estate_tax": 6100,
-      "cash_gifts": 1400
+      "cash_gifts": 1400,
+      "gifts_to_dafs": 0
     },
     "documents": [
       {

@@ -100,6 +100,21 @@ export const asksSpouseNumber = (facts, result) =>
 export const spouseNumberProblem = (text, facts) =>
   facts.filing?.status !== "married_separate" ? taxpayerNumberProblem(text, facts.spouse?.number_kind) : /^nra$/i.test(String(text ?? "").trim()) ? "" : taxpayerNumberProblem(text, "any");
 
+/**
+ * The person further up the page who has the same number, or "". Two people never share one, and a
+ * number typed twice can bring the same credit twice.
+ */
+export function sharesNumber(path, { facts, result, identity }) {
+  const people = [
+    ["ssn", facts.you?.first_name || "you", identity.ssn],
+    ...(asksSpouseNumber(facts, result) ? [["spouse_ssn", facts.spouse?.first_name || "your spouse", identity.spouse_ssn]] : []),
+    ...numbered({ facts, result }).map((person) => [`dependents.${person.index}`, person.name, identity.dependents[person.index]]),
+  ].map(([at, name, number]) => [at, name, String(number ?? "").replace(/\D/g, "")]);
+  const place = people.findIndex(([at]) => at === path);
+  const mine = people[place]?.[2] ?? "";
+  return mine.length === 9 ? people.slice(0, place).find(([, , number]) => number === mine)?.[1] ?? "" : "";
+}
+
 /** What is still missing on the last screen: `[path, words]` pairs. */
 export function missingNumbers({ facts, result, identity }) {
   const forms = (result.federal?.forms ?? []).filter((form) => form.attach).map((form) => form.id);
@@ -109,6 +124,10 @@ export function missingNumbers({ facts, result, identity }) {
   if (asksSpouseNumber(facts, result)) need("spouse_ssn", "your spouse's taxpayer number", spouseNumberProblem(identity.spouse_ssn, facts));
   for (const person of numbered({ facts, result })) {
     need(`dependents.${person.index}`, `${person.name}'s taxpayer number`, taxpayerNumberProblem(identity.dependents[person.index], facts.dependents?.[person.index]?.number_kind));
+  }
+  for (const [path, whose] of [["spouse_ssn", "your spouse"], ...numbered({ facts, result }).map((person) => [`dependents.${person.index}`, person.name])]) {
+    const other = sharesNumber(path, { facts, result, identity });
+    need(path, `a number for ${whose} that is not also ${other === "you" ? "yours" : `the number of ${other}`}`, other);
   }
   need("street", "your street address", !identity.street?.trim());
   need("city", "your city", !identity.city?.trim());
@@ -129,4 +148,25 @@ export function missingNumbers({ facts, result, identity }) {
   if (forms.includes("f2441")) (facts.care?.providers ?? []).forEach((provider, index) => need(`care_providers.${index}`, `the taxpayer number of ${provider.name || "the care provider"}`, !providerNumber(identity.care_providers[index])));
   if (forms.includes("f8843")) need("passport", "your passport number", !identity.passport?.trim());
   return list;
+}
+
+/**
+ * What Form 8843 needs from the last screen when it goes to the IRS by itself, in words. The questions
+ * on the pages before it are for the engine to miss.
+ */
+export function missing8843({ facts, identity }) {
+  const blank = (key) => !identity[key]?.trim();
+  const here = !identity.abroad;
+  return [
+    ["your first name", !facts.you?.first_name?.trim()],
+    ["your last name", !facts.you?.last_name?.trim()],
+    // The box stays empty for someone who has no number.
+    ["your taxpayer number", facts.you?.number_kind !== "none" && taxpayerNumberProblem(identity.ssn, facts.you?.number_kind)],
+    ["your street address in the United States", here && blank("street")],
+    ["your city", here && blank("city")],
+    ["your state", here && !/^[A-Za-z]{2}$/.test(identity.state?.trim() ?? "")],
+    ["your ZIP code", here && !/^\d{5}(-\d{4})?$/.test(identity.zip?.trim() ?? "")],
+    ["your address in your home country", blank("home_address")],
+    ["your passport number", blank("passport")],
+  ].filter(([, missing]) => missing).map(([words]) => words);
 }

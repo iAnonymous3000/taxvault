@@ -150,7 +150,6 @@ Boxes go by their line on the form. The few without a line go by their field nam
 | Box | What goes there | What TaxVault does |
 | --- | --- | --- |
 | `3` | Savings bond interest used for college (Form 8815) | Left out |
-| `f1_66` | A second line for the names of countries | Not used. They fit on the first |
 | `8_yes` | Foreign trust | Stops: Money from, or put into, a foreign trust |
 
 ## Schedule C
@@ -339,7 +338,7 @@ Boxes go by their line on the form. The few without a line go by their field nam
 | `J_yes` `c1_8` `c1_8[1]` | Trusts | Stops: A return for a trust |
 | `K2_yes` | Another way to split pay of $250,000 or more between countries | Says so when pay is that high |
 | `L3_yes` | A treaty claim approved by both governments | Says so with every treaty claim |
-| `c1_13` `c1_14` | Rental property treated as a business | Stops: Rent |
+| `c1_13` | Rental property treated as a business, chosen for the first time | Stops: Rent |
 
 ## Form 8843
 

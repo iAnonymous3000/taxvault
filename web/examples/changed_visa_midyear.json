@@ -27,6 +27,7 @@
       "took_green_card_steps": "no",
       "public_benefit_eligible": "no",
       "nonexempt_days": 230,
+      "followed_rules": "yes",
       "first_day": "2026-01-01",
       "moved_away": "no"
     },

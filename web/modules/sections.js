@@ -40,6 +40,15 @@ const needsSpouseEarnings = (facts) => separate(facts) && !(livedApart(facts) &&
 /** Shown once the engine asks for it, and kept once it is answered. */
 const raised = (path, code) => (_, facts, result) =>
   (path.split(".").reduce((at, key) => at?.[key], facts) ?? "") !== "" || Boolean(result?.issues?.some((issue) => issue.code === code));
+/** The returns whose IRA deduction counts against a gift from an IRA: from the year of turning 70 and a half on, and none before 2020. */
+const deductedYears = (person) => {
+  const [year, month] = String(person?.date_of_birth ?? "").split("-").map(Number);
+  const first = Math.max(2020, (year || 0) + (month > 6 ? 71 : 70));
+  return first > 2025 ? "" : first === 2025 ? "return for 2025" : `returns for ${first} ${first === 2024 ? "and" : "to"} 2025`;
+};
+const deductedBefore = (who) => (item, facts, result) => deductedYears(facts[who]) !== "" && raised(`ira_gifts.deducted_${who}`, `ira_gifts.deducted_${who}`)(item, facts, result);
+/** Someone took money out of a retirement account in a year without a joint return. */
+const apartYears = (_, facts) => isJoint(facts) && facts.adjustments?.withdrawn_on_joint_returns === "no" && Number(facts.adjustments?.recent_distributions) > 0;
 const onVisa = (facts) => facts.residency?.group === "visa";
 const citizen = (facts) => facts.residency?.group === "citizen";
 const student = (facts) => onVisa(facts) && facts.residency?.exempt_group === "student";
@@ -60,10 +69,13 @@ const bornFrom = (year, to) => (item) => (item.date_of_birth ?? "") >= `${year}`
 const inCalifornia = (facts) => ["full_year", "part_year", "nonresident"].includes(facts.california?.status);
 const isNonresident = (_, facts, result) => result?.residency?.track === "nonresident";
 const isResident = (_, facts, result) => !isNonresident(_, facts, result);
+/** Form 8843 goes with the return, or alone. A choice with a spouse does not end the need for it. */
+const sends8843 = (_, facts, result) => Boolean(result?.residency?.needs_8843) && result.residency.track !== "dual_status";
 /** Boxes that Form 1040-NR has no line for. California can still tax or allow them. */
 const counts = (_, facts, result) => isResident(_, facts, result) || inCalifornia(facts);
 const livesInCalifornia = (facts) => ["full_year", "part_year"].includes(facts.california?.status);
 const partYear = (facts) => ["part_year", "nonresident"].includes(facts.california?.status);
+const hsaAtWork = (_, facts) => (facts.w2 ?? []).some((w2) => w2.box12?.some((entry) => entry.code === "W" && Number(entry.amount) > 0));
 /** Questions the engine says matter for this person. */
 const wanted = (name) => (_, facts, result) => Boolean(result?.residency?.asks?.includes(name));
 const asked = (name) => (_, facts, result) => presence(facts) && wanted(name)(_, facts, result);
@@ -93,6 +105,13 @@ const owner = { type: "owner", key: "owner", label: "Whose is it?", span: 2, whe
 
 /** A broker's total needs no adjustment. One typed before the box was ticked stays, so that it can be cleared. */
 const adjusts = (item) => !item.summary || Boolean(item.adjustment_code || Number(item.adjustment));
+
+/** Asked of the spouse who is the nonresident, and of the other one. */
+const electionHistory = (asks) => pick("residency.election_history", "When did the two of you make this choice?", [
+  ["first", "Now, for 2026", "You file together for this year and attach a statement that both of you sign"],
+  ["applies", "For an earlier year, and it still applies", "It goes on until it is ended, also on separate returns. It pauses in a year when neither of you was a U.S. citizen or resident on any day"],
+  ["ended", "For an earlier year, and it has ended", "You ended it, the IRS did, or a court separated you. Neither of you can make it again"],
+], { when: (item, facts, result) => wanted(asks)(item, facts, result) && wanted("election_history")(item, facts, result) });
 
 /** Publication 501, Joint Return Test. */
 const JOINT_CLAIM = "Usually no. Someone who files a joint return can be claimed only if the two of you do not have to file, get no credits, and only want back tax that was withheld.";
@@ -187,7 +206,7 @@ export const LISTS = {
         fields: [
           text("payer", "Payer's name", { span: 6 }),
           money("ordinary", "1a", "Total ordinary dividends"),
-          money("qualified", "1b", "Qualified dividends", { hint: "Leave out dividends on shares you held for fewer than 61 days around the payout" }),
+          money("qualified", "1b", "Qualified dividends", { hint: "Not for shares you held only briefly. See below" }),
           money("capital_gain", "2a", "Total capital gain distributions"),
           money("section_1250", "2b", "Unrecaptured section 1250 gain", { when: isResident }),
           money("section_1202", "2c", "Section 1202 gain"),
@@ -197,12 +216,21 @@ export const LISTS = {
           money("foreign_tax", "7", "Foreign tax paid", { when: isResident, hint: "Only for shares you held at least 16 days around the payout" }),
           money("tax_exempt", "12", "Exempt-interest dividends", { when: counts }),
           money("private_activity", "13", "Private activity bond interest dividends", { when: isResident }),
-          money("tax_exempt_california", "", "Part of box 12 from California bonds", { when: (item, facts) => inCalifornia(facts) && Number(item.tax_exempt) > 0 }),
+          money("tax_exempt_california", "", "Part of box 12 from California bonds", { when: (item, facts) => inCalifornia(facts) && Number(item.tax_exempt) > 0, hint: "From the fund's yearly tax letter" }),
           money("exempt_nonresident", "", "Part of box 1a that nonresidents are not taxed on", { span: 6, when: isNonresident, hint: "Dividends from companies outside the United States, even in a U.S. account, and interest-related dividends that a U.S. fund lists in its yearly tax letter. Money market and bond funds often have them. If you were here fewer than 183 days, add short-term gain dividends from funds too. A U.S. fund that owns foreign stock is a U.S. company. Enter 0 if there are none." }),
-          money("us_obligations", "", "Part of box 1a from U.S. Treasury interest", { span: 6, when: (item, facts) => inCalifornia(facts), hint: "From the fund's yearly tax letter. California does not tax this part." }),
+          money("us_obligations", "", "Part of box 1a from U.S. Treasury interest", { span: 6, when: (item, facts) => inCalifornia(facts), hint: "From the fund's yearly tax letter" }),
+        ],
+      },
+      {
+        fields: [
+          yesNo("california_half", "Was at least half of this fund in U.S. Treasury and California bonds at the end of every quarter?", {
+            when: (item, facts) => inCalifornia(facts) && (Number(item.us_obligations) > 0 || (Number(item.tax_exempt) > 0 && Number(item.tax_exempt_california) > 0)),
+            hint: "The fund's yearly tax letter says whether it passed California's 50% test. If it did not, California taxes everything that the fund paid.",
+          }),
         ],
       },
       SHARED,
+      { fields: [note("Box 1b counts only shares that you held long enough, and the payer may not know that. Leave out dividends on shares you held for fewer than 61 of the 121 days around the ex-dividend date, the first day on which a buyer does not get the payout. For preferred shares that paid for more than 366 days at once, it is 91 of 181 days. Days on which you were protected from a loss, such as with a put option, do not count.")] },
       { fields: [note("Boxes 3, 9 and 10 are not dividends. They lower the cost of your shares, so keep them with your records. Once the whole cost is used up, the rest is a gain. Add it under Sales of investments with a cost of 0.")] },
     ],
   },
@@ -227,6 +255,7 @@ export const LISTS = {
           select("term", "Held", [["short", "One year or less"], ["long", "More than one year"]], { when: (item) => item.summary || item.acquired === "various" || (item.term && item.acquired !== "inherited") }),
           money("proceeds", "d", "Proceeds"),
           money("basis", "e", "Cost or other basis", { span: 4, hint: "What you paid, with fees. If you inherited it, its value on the day the owner died. If it was a gift, what the giver paid. Leave it blank if you do not know yet. TaxVault never assumes zero." }),
+          money("gains_only", "", "Gains alone, before the losses in this total", { span: 6, when: (item, facts, result) => Boolean(item.summary) && ((item.gains_only ?? "") !== "" || (result?.issues ?? []).some((issue) => issue.code === `sale.${facts.sales.indexOf(item)}.gains_only`)), hint: "Add up only the sales with a gain. It decides whether you have to file a return" }),
           text("adjustment_code", "Adjustment code", { box: "f", span: 2, upper: true, max: 5, when: adjusts, hint: "W for a wash sale, B for a wrong cost" }),
           money("adjustment", "g", "Adjustment amount", { negative: true, when: adjusts }),
           money("federal_withheld", "4", "Federal income tax withheld"),
@@ -254,7 +283,8 @@ export const LISTS = {
         fields: [
           text("description", "What you received", { span: 3, hint: "For example, BAT rewards or ETH staking" }),
           select("kind", "How you earned it", [["reward", "Reward tokens"], ["staking", "Staking"], ["mining", "Mining"], ["airdrop", "Airdrop"], ["interest", "Interest or lending"], ["other", "Something else"]], { span: 3 }),
-          money("amount", "", "Dollar value on the day you received it", { span: 4, hint: "Add up the value of each payment on its own day" }),
+          money("amount", "", "Dollar value on the day you received it", { span: 3, hint: "Add up the value of each payment on its own day" }),
+          money("federal_withheld", "4", "Federal income tax withheld", { span: 3, hint: "From Form 1099-MISC, if the exchange sent one. Enter that paper only here, and not under Other income" }),
         ],
       },
     ],
@@ -380,15 +410,19 @@ export const LISTS = {
           pick("deducted_last_year", "Did your 2025 federal return deduct state income tax?", [
             ["no", "No", "You took the standard deduction, or filed no return"],
             ["yes", "Yes, on Form 1040", "Schedule A, line 5a"],
-            ["nonresident", "Yes, on Form 1040-NR", "Schedule A, line 1a. The whole refund is income then."],
+            ["nonresident", "Yes, all of it, on Form 1040-NR", "Schedule A, line 1b is the same as line 1a. The whole refund is income then."],
+            ["nonresident_limited", "Yes, on Form 1040-NR, but the limit left part of it out", "Schedule A, line 1b is less than line 1a"],
           ], { when: (item, facts) => !citizen(facts) && Number(item.state_refund) > 0, hint: "The refund is income only if you deducted the tax." }),
-          money("state_refund_taxable", "", "Taxable part of the refund", { span: 4, when: (item) => Number(item.state_refund) > 0 && item.deducted_last_year === "yes", hint: "From the State and Local Income Tax Refund Worksheet in the Schedule 1 instructions" }),
+          money("state_refund_taxable", "", "Taxable part of the refund", {
+            span: 4, when: (item) => Number(item.state_refund) > 0 && ["yes", "nonresident_limited"].includes(item.deducted_last_year),
+            hint: (item) => (item.deducted_last_year === "yes" ? "From the State and Local Income Tax Refund Worksheet in the Schedule 1 instructions" : "Take line 1b of last year's Schedule A from line 1a, and that difference from the refund. Type 0 if nothing is left. With more than one refund, take the difference off only once."),
+          }),
         ],
       },
     ],
   },
   social_security: {
-    path: "social_security", codes: "benefits", tag: "SSA-1099", paper: "Form SSA-1099", add: "Add Social Security benefits", one: "Form SSA-1099",
+    path: "social_security", tag: "SSA-1099", paper: "Form SSA-1099", add: "Add Social Security benefits", one: "Form SSA-1099",
     title: () => "Social Security", amount: (item) => item.net_benefits, start: {},
     blocks: [
       {
@@ -424,7 +458,7 @@ export const LISTS = {
           money("rolled_over", "", "Part you moved to another plan or IRA within 60 days", { span: 6, hint: "Count a move to a Roth IRA too. Leave it blank for a direct rollover with code G or H. A plan loan with code M has until the due date of this return, with extensions." }),
           yesNo("to_roth", "Did any of this money go into a Roth IRA?", { when: (item) => (item.is_ira === "yes" || Number(item.rolled_over) > 0) && /[1237]/.test(item.codes ?? "") && !/[GHQ]/i.test(item.codes ?? "") }),
           yesNo("past_minimum_age", "Had you reached the plan's minimum retirement age when you got this money?", { when: (item) => item.is_ira === "no" && (item.codes ?? "").includes("3"), hint: "The earliest age at which the plan would have paid you a pension without the disability. The plan can tell you. Answer yes for a 401(k) or another plan that does not pay disability pensions." }),
-          money("to_charity", "", "Part the IRA paid straight to a charity", { span: 6, when: (item, facts) => Number(item.to_charity) > 0 || (item.is_ira === "yes" && ((item.owner === "spouse" ? facts.spouse : facts.you)?.date_of_birth ?? "9") < "1956-07-01"), hint: "Only after you turned 70 and a half. Type 0 if there was none." }),
+          money("to_charity", "", "Part the IRA paid straight to a charity", { span: 6, when: (item, facts) => Number(item.to_charity) > 0 || (item.is_ira === "yes" && ((item.owner === "spouse" ? facts.spouse : facts.you)?.date_of_birth ?? "9") < "1956-07-01"), hint: "Only after you turned 70 and a half, and not from a SEP or SIMPLE IRA that an employer still pays into. Type 0 if there was none." }),
           money("penalty_exception", "", "Part that escapes the 10% early withdrawal tax", { span: 4, when: (item) => (item.codes ?? "").includes("1"), hint: (item) => `Money for ${item.is_ira === "yes" ? "a first home, up to $10,000 (09), college (08), health insurance while unemployed (07)" : "leaving the job in or after the year you turned 55 (01)"}, medical costs above 7.5% of income (05), a birth or adoption, up to $5,000 (19), or total disability (03). The Form 5329 instructions, line 2, have the full list.` }),
           text("penalty_exception_code", "Exception number", { span: 2, max: 2, digits: true, when: (item) => (item.codes ?? "").includes("1") && Number(item.penalty_exception) > 0, hint: "Two digits, from that list" }),
           note("Boxes 7c and 7d are about Trump accounts. TaxVault does not prepare those."),
@@ -470,6 +504,14 @@ export const LISTS = {
           text("exemption_code", "Exemption code", { box: "3a", span: 1, max: 2, digits: true, hint: "00 if empty" }), money("withheld", "10", "Total withholding credit", { span: 2, hint: "Type 0 if the box is empty" }),
         ],
       },
+      {
+        fields: [
+          yesNo("over_basis", "With this payout, have you got back more than you paid for the shares?", {
+            when: (item, facts, result) => /^\s*37\s*$/.test(item.income_code ?? "") && ((item.over_basis ?? "") !== "" || Boolean(result?.issues?.some((issue) => issue.code === `form_1042s.${facts.form_1042s.indexOf(item)}.over_basis`))),
+            hint: "Income code 37 is your own money coming back. Add up all payouts of this kind since you bought the shares. What goes beyond the cost of the shares is taxed like a sale.",
+          }),
+        ],
+      },
     ],
   },
   hsa: {
@@ -492,13 +534,13 @@ export const LISTS = {
           money("your_contributions", "2", "Money you put in yourself for 2026", { span: 3, hint: "Until April 15, 2027. Leave out money for 2025, and payroll money, which is in box 12, code W, of your W-2. Type 0 if none." }),
           money("distributions", "14a", "Money you took out", { span: 3, hint: "Form 1099-SA, box 1. Type 0 if none." }),
           money("rolled_over", "14b", "Moved to another HSA", { span: 3 }),
-          money("qualified_expenses", "15", "Used for medical costs", { span: 3 }),
+          money("qualified_expenses", "15", "Used for medical costs", { span: 3, hint: "Only for care you got after you opened your first HSA, and that nobody else paid and you do not deduct. Most insurance premiums do not count" }),
         ],
         after: [
-          yesNo("penalty_free", "Did the money that was not for medical costs come out after this person turned 65 or became disabled?", {
+          yesNo("penalty_free", "Did all the money that was not for medical costs come out after this person turned 65 or became disabled?", {
             when: (item, facts, result) => Boolean(item.penalty_free) || (result?.issues ?? []).some((issue) => issue.code === `hsa.penalty.${item.owner === "spouse" ? "spouse" : "you"}`),
-            hint: "If only part of it did, answer no. The extra 20% is then figured on all of it.",
           }),
+          money("penalty_free_part", "", "How much of it came out after the 65th birthday or the disability?", { span: 6, when: (item) => item.penalty_free === "no", hint: "That part does not owe the extra 20%. Type 0 if there was none." }),
         ],
       },
     ],
@@ -512,8 +554,9 @@ export const LISTS = {
         fields: [
           yesNo("new_vehicle", "Were you the first owner of the car?", { hint: "Used cars do not qualify." }),
           yesNo("us_assembled", "Was the car assembled in the United States?", { hint: "The window sticker or the NHTSA VIN decoder tells you." }),
-          yesNo("personal_use", "Is it for personal use?", { hint: "Yes if you expected to drive it mostly for personal trips when you took the loan." }),
+          yesNo("personal_use", "Is it for personal use?", { hint: "Yes if you expected to drive it mostly for personal trips when you took the loan. Answer no for a vehicle rated at 14,000 pounds or more, such as a heavy truck or a large motor home." }),
           yesNo("loan_after_2024", "Did the loan start after December 31, 2024?"),
+          yesNo("lender_unrelated", "Did you borrow from someone who is not related to you, such as a bank or a car dealer?", { hint: "Answer no for a loan from your spouse, a parent, grandparent, child, grandchild, brother or sister, or from a company or trust that you or they control." }),
         ],
       },
     ],
@@ -578,8 +621,14 @@ export const LISTS = {
           pick("since_birth", "How much of the time since the birth did this child live with you?", [["whole", "All of it"], ["most", "More than half"], ["less", "Half or less"]], { when: bornThisYear, hint: "Time in a hospital counts as time at your home. For a child who was adopted or placed with you, count from that day." }),
           yesNo("full_time_student", "Were they a full-time student during some part of 5 months of 2026?", { when: bornFrom(2003, 2007), hint: "Schools that exist only online do not count." }),
           check("disabled", "Permanently and totally disabled"),
+          yesNo("unable_to_self_care", "Was this person unable to care for themselves in 2026?", {
+            when: (item, facts, result) => Boolean(item.unable_to_self_care) || (result?.issues ?? []).some((issue) => issue.code === `dependent.${facts.dependents.indexOf(item)}.unable_to_self_care`),
+            hint: "Care for someone over 12 counts only if they could not dress, wash or feed themselves, or needed someone there all the time to stay safe. Being unable to work is not enough.",
+          }),
           yesNo("citizen_or_resident", "Is this person a U.S. citizen, national or resident?", { hint: "Resident means for tax purposes. A child who lived here all year with a parent on a work visa usually counts. A child here on an F-2 or J-2 visa usually does not." }),
-          yesNo("lived_in_us", "Did they live with you in the United States?", { when: (item) => (bornThisYear(item) ? ["whole", "most"].includes(item.since_birth) : Number(item.months_lived_with_you) > 6), hint: "Answer yes for time abroad on extended active duty in the U.S. armed forces." }),
+          yesNo("lived_in_us", "Was your home in the United States for more than half of that time?", { when: (item) => bornThisYear(item) && ["whole", "most"].includes(item.since_birth), hint: "Time abroad on extended active duty in the U.S. armed forces counts as time in the United States." }),
+          yesNo("lived_in_us", "Did they live with you in the United States in all of those months?", { when: (item) => !bornThisYear(item) && Number(item.months_lived_with_you) > 6, hint: "A vacation abroad, or time abroad on extended active duty in the U.S. armed forces, counts as time in the United States. If you moved here or away during 2026, answer no." }),
+          count("months_in_us", "How many of those months did they live with you in the United States?", 12, { span: 6, when: (item) => !bornThisYear(item) && Number(item.months_lived_with_you) > 6 && item.lived_in_us === "no", hint: "Enter 7 for more than half the year but less than 7 months." }),
           yesNo("self_supporting", "Did they pay more than half of their own support?", { hint: "Only their own money that was spent on support counts. A student's scholarship does not." }),
           yesNo("files_joint_return", "Are they filing a joint return with a spouse?", { hint: "Answer no if they file it only to get back tax that was withheld." }),
           pick("other_claim", "Could someone else also claim this person for 2026?", [
@@ -624,7 +673,7 @@ export const SECTIONS = [
       },
       {
         title: "Your days in the United States", when: (_, facts) => presence(facts),
-        intro: "Count partial days too, such as the day you arrived and the day you left. Your I-94 travel history lists them. Leave out days you commuted to work from a home in Canada or Mexico, days between two flights to other countries, and days as crew of a foreign ship. Days on a NATO visa as a member of the force or its civilian staff do not count either. Days you could not leave because you fell ill here, and days at a charity event as a professional athlete, can count as zero too. That takes parts of Form 8843 that TaxVault does not fill, so use a preparer if you need them.",
+        intro: "Count partial days too, such as the day you arrived and the day you left. Your I-94 travel history lists them. Leave out days you commuted to work from a home in Canada or Mexico, and days as crew of a foreign ship. Leave out a stop on the way between two other countries only if you were here for less than 24 hours and did nothing but travel on. Days on a NATO visa as a member of the force or its civilian staff do not count either. Days you could not leave because you fell ill here, and days at a charity event as a professional athlete, can count as zero too. That takes parts of Form 8843 that TaxVault does not fill, so use a preparer if you need them.",
         fields: [
           count("residency.days_current", "Days in 2026", 365), count("residency.days_prior1", "Days in 2025", 365), count("residency.days_prior2", "Days in 2024", 366),
           pick("residency.exempt_group", "Were you here in one of these statuses in 2026?", [
@@ -638,6 +687,7 @@ export const SECTIONS = [
           count("residency.exempt_years_in_last_six", "Of the years 2020 to 2025, how many had a day in F, J, M or Q status?", 6, { span: 6, when: (_, facts) => facts.residency?.exempt_group === "teacher", hint: "Leave out years when your days counted because your exempt years were used up. If you filed Form 1040 as a resident for a year, look at it first." }),
           yesNo("residency.exempt_all_year", "Did you hold that status for all of your 2026 days here?", { when: (_, facts) => ["student", "teacher"].includes(facts.residency?.exempt_group) }),
           count("residency.nonexempt_days", "2026 days when you were not in F, J, M or Q status", 365, { span: 6, when: (_, facts) => ["student", "teacher"].includes(facts.residency?.exempt_group) && facts.residency?.exempt_all_year === "no" }),
+          yesNo("residency.followed_rules", "Did you follow the rules of that status in 2026, such as its limits on work and, for a student, a full course of study?", { when: asked("followed_rules"), hint: "Your days stay out of the count only then. Answer no if you worked without permission, dropped below a full course load without approval, or did anything else that could cost you the status, even if nobody took your visa away. Something small, such as telling the school late about a new address, does not matter." }),
           ...[[2025, "prior1", "Exempt days do not count toward the test. You were exempt as an F, J, M or Q student in your first 5 calendar years, as anyone else on a J or Q visa in your first 2, as the family of one of them, or in A or G status."], [2024, "prior2", "The same rules."]].flatMap(([year, key, hint]) => [
             pick(`residency.${key}_exempt`, `Were your days in ${year} exempt?`, [["all", "All of them"], ["part", "Some of them", "For example, F-1 until September and H-1B from October"], ["none", "None of them"]], { when: (item, facts, result) => asked("prior_exempt")(item, facts, result) && Number(facts.residency?.[`days_${key}`]) > 0, hint }),
             count(`residency.${key}_counted`, `Days in ${year} that were not exempt`, 366, { span: 6, when: (item, facts, result) => asked("prior_exempt")(item, facts, result) && facts.residency?.[`${key}_exempt`] === "part" }),
@@ -645,7 +695,7 @@ export const SECTIONS = [
           yesNo("residency.resident_last_year", "Were you a U.S. resident for tax purposes on any day of 2025?", { when: asked("resident_last_year"), hint: "Usually yes if you filed Form 1040 for 2025, and no if you filed Form 1040-NR. If you may have filed the wrong form, answer by the rules, not by the form." }),
           date("residency.first_day", "First day in the United States in 2026", { span: 3, when: (item, facts, result) => asked("first_day")(item, facts, result) && facts.residency?.resident_last_year === "no", hint: "01/01/2026 if you were already here" }),
           yesNo("residency.moved_away", "Did you leave the United States for good during 2026?", { when: asked("moved_away") }),
-          yesNo("residency.took_green_card_steps", "Did you apply for a green card in 2026, have an application pending, or take another step toward one?", { when: (_, facts, result) => student(facts) && Boolean(result?.residency?.needs_8843), hint: "Form 8843 asks this." }),
+          yesNo("residency.took_green_card_steps", "Did you apply for a green card in 2026, have an application pending, or take another step toward one?", { when: (_, facts, result) => student(facts) && sends8843(_, facts, result), hint: "Form 8843 asks this." }),
         ],
       },
       {
@@ -661,7 +711,8 @@ export const SECTIONS = [
       {
         when: wanted("spouse_election"),
         fields: [
-          yesNo("residency.spouse_election", "Was your spouse a U.S. citizen or resident on December 31, 2026, and do you both choose to be taxed as residents for all of 2026?", { hint: "The worldwide income of both then goes on a joint Form 1040. Answer no if you are not married, if both of you left for good in 2026, or if neither of you was a resident on that day." }),
+          yesNo("residency.spouse_election", "Do you and your spouse choose to be taxed as U.S. residents for all of 2026, or does a choice from an earlier year still do that?", { hint: "The worldwide income of both then counts, on a joint Form 1040 in the first year. For a new choice, one of you has to be a U.S. citizen or resident on December 31, 2026. Answer no if you are not married, if both of you left for good in 2026, or if neither of you was a citizen or resident on that day." }),
+          electionHistory("spouse_election"),
         ],
       },
     ],
@@ -681,6 +732,7 @@ export const SECTIONS = [
             ["surviving_spouse", "Qualifying surviving spouse", "Your spouse died in 2024 or 2025 and you have a dependent child at home"],
           ]),
           count("filing.spouse_death_year", "Year your spouse died", 2026, { when: (_, facts) => facts.filing?.status === "surviving_spouse" }),
+          yesNo("filing.unmarried_since_death", "Have you stayed unmarried since the death, and could you have filed jointly for the year of the death?", { when: (_, facts) => facts.filing?.status === "surviving_spouse", hint: "Answer no if you married again before the end of 2026, even if that marriage has ended too. The second part is true for most couples, also for those who filed separately." }),
           yesNo("filing.paid_over_half_of_home", "Did you pay more than half the cost of keeping up your home?", { when: (_, facts) => facts.filing?.status === "surviving_spouse" || (facts.filing?.status === "head_of_household" && !(parentElsewhere(facts) && facts.filing.paid_for_parents_home === "yes")), hint: "Rent or mortgage interest, property tax, insurance, utilities, repairs and food eaten at home." }),
           yesNo("filing.paid_for_parents_home", "Did you pay more than half the cost of the home where your parent lived for all of 2026?", { when: (_, facts) => facts.filing?.status === "head_of_household" && parentElsewhere(facts), hint: "It can be a separate home, or a home for the elderly. Then you can be head of household without living together." }),
           pick("filing.hoh_marriage", "Were you married on December 31, 2026?", [
@@ -694,11 +746,12 @@ export const SECTIONS = [
             ["ended", "Yes, until a divorce or a legal separation by a court"],
             ["widowed", "Yes, until my spouse died"],
           ], { when: (_, facts) => unmarried(facts) }),
+          yesNo("filing.together_at_year_end", "Did you and your spouse share a home on December 31, 2026?", { when: (item, facts, result) => isJoint(facts) && raised("filing.together_at_year_end", "filing.together_at_year_end")(item, facts, result), hint: "Answer yes if one of you was away only for a time, such as for work, school, illness or military service. If your spouse died in 2026, answer for that day." }),
           yesNo("filing.lived_apart_all_year", "Did you live apart from your spouse for all of 2026?", { when: (_, facts) => facts.filing?.status === "married_separate" }),
           yesNo("filing.lived_apart_last_six_months", "Did you live apart for the last 6 months of 2026?", { when: (_, facts, result) => (facts.filing?.status === "married_separate" && facts.filing?.lived_apart_all_year === "no" && isResident(_, facts, result)) || nonresidentSpouse(facts), hint: "Being away only for a time, such as for work, school, illness or military service, does not count. A spouse with a home of their own in another country does live apart." }),
           yesNo("filing.spouse_itemizes", "Is your spouse itemizing deductions on their return?", { when: (_, facts, result) => facts.filing?.status === "married_separate" && (isResident(_, facts, result) || facts.residency?.india_article_21 === "yes"), hint: "If one of you itemizes, the other cannot use the standard deduction." }),
-          yesNo("filing.community_state", "Did you live in Arizona, California, Idaho, Louisiana, Nevada, New Mexico, Texas, Washington or Wisconsin in 2026 while you were married?", { when: (_, facts, result) => marriedAlone(facts, result) && !livesInCalifornia(facts), hint: "These states divide most income between spouses." }),
-          yesNo("filing.community_split", "Is all of your income only your own under state law?", { when: (_, facts, result) => marriedAlone(facts, result) && (livesInCalifornia(facts) || facts.filing?.community_state === "yes"), hint: "Usually no. In these states each of you reports half of what both earned while the marriage lasted. The answer is yes with a written agreement that keeps earnings separate, or if you lived apart all year without passing earnings to each other. If your spouse was a nonresident for tax purposes, pay belongs to the one who earned it, so answer yes unless you also have interest, dividends or gains that belong to both of you." }),
+          yesNo("filing.community_state", "On any day of 2026 while you were married, did either of you have a permanent legal home in Arizona, California, Idaho, Louisiana, Nevada, New Mexico, Texas, Washington or Wisconsin, or in a country with community property laws?", { when: (_, facts, result) => marriedAlone(facts, result) && !livesInCalifornia(facts), hint: "These laws divide most income between spouses. A permanent legal home is the place you mean to return to. It stays the same while you live somewhere else for a time, such as for a job or for school. Many other countries have such laws." }),
+          yesNo("filing.community_split", "Is all of your income only your own under state law?", { when: (_, facts, result) => marriedAlone(facts, result) && (livesInCalifornia(facts) || facts.filing?.community_state === "yes"), hint: "Usually no. In these states each of you reports half of what both earned while the marriage lasted. The answer is yes with a written agreement that keeps earnings separate, or if you lived apart all year without passing earnings to each other. If your spouse was a nonresident for tax purposes, and no choice of the two of you treats your spouse as a resident, pay belongs to the one who earned it. Then answer yes unless you also have interest, dividends or gains that belong to both of you." }),
         ],
       },
       {
@@ -724,8 +777,10 @@ export const SECTIONS = [
           check("spouse.blind", "My spouse is legally blind", { when: (_, facts) => isJoint(facts) }),
           check("filing.spouse_died", "My spouse died in 2026, or later but before I could file", { when: (_, facts) => isJoint(facts) }),
           date("filing.spouse_death_date", "Date of death", { when: (_, facts) => isJoint(facts) && Boolean(facts.filing?.spouse_died) }),
-          yesNo("residency.spouse_resident", "Was your spouse a U.S. citizen, or a resident for tax purposes, for all of 2026?", { when: wanted("spouse_resident"), hint: "A green card holder counts, and so does someone who passes the day count. A spouse here on an F-2 or J-2 visa usually does not." }),
-          yesNo("residency.spouse_election", "Do you both choose to treat your spouse as a U.S. resident for all of 2026?", { when: wanted("spouse_treated"), hint: "You can file together only with this choice. It adds your spouse's worldwide income to the return. If your spouse was still a nonresident on December 31, it lasts for later years until it is ended." }),
+          yesNo("residency.spouse_resident", "Was your spouse a U.S. citizen, or a resident for tax purposes, for all of 2026?", { when: wanted("spouse_resident"), hint: "A green card holder counts, and so does someone who passes the day count. A spouse here on an F-2 or J-2 visa usually does not. Answer no if only a choice of the two of you makes your spouse a resident." }),
+          yesNo("residency.spouse_election", "Do you both choose to treat your spouse as a U.S. resident for all of 2026, or does a choice from an earlier year still do that?", { when: (item, facts, result) => isJoint(facts) && wanted("spouse_treated")(item, facts, result), hint: "You can file together only with this choice. It adds your spouse's worldwide income to the return. If your spouse was still a nonresident on December 31, it lasts for later years until it is ended." }),
+          yesNo("residency.spouse_election", "Did the two of you choose on an earlier joint return to treat your spouse as a U.S. resident?", { when: (item, facts, result) => separate(facts) && wanted("spouse_treated")(item, facts, result), hint: "That choice goes on in later years, also when you file separately. Form 1040 then asks for a mark and the name of your spouse." }),
+          electionHistory("spouse_treated"),
           yesNo("residency.spouse_work_authorized", "On the day you file, will your spouse be a citizen, a national or authorized to work in the United States?", { when: (_, facts) => isJoint(facts) && !facts.filing?.spouse_died }),
           yesNo("residency.spouse_work_authorized", "Was your spouse a citizen, a national or authorized to work in the United States?", { when: (_, facts) => isJoint(facts) && Boolean(facts.filing?.spouse_died), hint: "Answer for the day your spouse died. The IRS instructions do not cover this case." }),
         ],
@@ -738,7 +793,7 @@ export const SECTIONS = [
     intro: "Mark everything that applies to you, or to your spouse on a joint return. What your children earned or received does not go on your return. TaxVault opens only the pages you need, and checks this list against your entries at the end.",
     blocks: [
       {
-        title: "Digital assets", intro: "Everyone has to answer this question on the return. Holding tokens, moving them between your own wallets, or buying them with dollars counts as no.",
+        title: "Digital assets", intro: "Everyone has to answer this question on the return. Holding tokens, buying them with dollars, or moving them between your own wallets counts as no. Paying a fee in tokens counts as yes, even the fee for such a move. Then enter the tokens that paid the fee under Sales of investments.",
         fields: [yesNo("digital_asset_answer", "At any time during 2026, did you receive a digital asset as a reward, award or payment, or sell, exchange or otherwise dispose of one?")],
       },
       {
@@ -746,7 +801,7 @@ export const SECTIONS = [
         title: "Accounts outside the United States", when: isResident,
         fields: [
           yesNo("screening.foreign_account", "Did you have a financial account in another country, or signature authority over one?", { hint: "Bank, brokerage and pension accounts count, including old accounts from home. So do foreign mutual funds, and life insurance or annuities with a cash value." }),
-          yesNo("screening.foreign_account_over_10k", "Did all of those accounts together go over $10,000 on any day of 2026?", { when: abroad, hint: "If so, you also file FinCEN Form 114 (FBAR). It goes to a different agency and is due April 15, 2027, with an automatic extension to October 15." }),
+          yesNo("screening.foreign_account_over_10k", "Did all of those accounts together go over $10,000 on any day of 2026?", { when: abroad, hint: "Leave out an account that belongs only to your employer, if you can sign for it but own none of the money, and the employer is a bank, a broker or a company listed on a U.S. stock exchange. If the answer is yes, you also file FinCEN Form 114 (FBAR). It goes to a different agency and is due April 15, 2027, with an automatic extension to October 15." }),
           text("screening.foreign_account_countries", "Countries", { span: 6, when: abroad }),
           yesNo("screening.foreign_funds", "Did you own mutual funds, ETFs or other funds based outside the United States that were worth more than $25,000 together on December 31, 2026, or that you sold or got payouts from in 2026?", { when: abroad, hint: "The limit is $50,000 on a joint return. Funds you bought at home years ago count. Plain shares of a foreign company do not." }),
           yesNo("screening.foreign_assets_over_8938", "Were your foreign accounts and investments above the Form 8938 limit?", {
@@ -764,8 +819,13 @@ export const SECTIONS = [
   { id: "business", title: "Self-employment", group: "Income", situation: "business", list: "businesses", intro: "Contract, freelance and gig work. Each kind of work is its own business." },
   { id: "interest", title: "Interest", group: "Income", situation: "interest", list: "interest", intro: "Every dollar of interest counts, even if the bank sent no form. So does interest that the IRS or a state paid you on a late refund." },
   { id: "dividends", title: "Dividends", group: "Income", situation: "dividends", list: "dividends", intro: "Your broker may put this in one combined statement with your sales." },
-  { id: "sales", title: "Sales of investments", group: "Income", situation: "sales", list: "sales", intro: "Stocks, funds, bonds and digital assets. Trading one token for another, or paying with one, is a sale.",
+  { id: "sales", title: "Sales of investments", group: "Income", situation: "sales", list: "sales", intro: "Stocks, funds, bonds and digital assets. Trading one token for another, or paying with one, is a sale. So is a fee taken in tokens, even when you only moved tokens between your own wallets.",
     blocks: [
+      {
+        title: "Losses and buying again",
+        when: raised("wash_sales", "sales.wash_open"),
+        fields: [yesNo("wash_sales", "Did you sell an investment at a loss, and buy the same or nearly the same one within 30 days before or after?", { hint: "Look in all accounts, also at other brokers, in an IRA and in your spouse's accounts. The very shares you sold do not count as bought again, and digital assets are not part of this rule. If yes, the loss does not count yet. Enter that sale by itself, with code W and the lost part as a positive adjustment, and take it out of any broker's total. Add the same amount to the cost of the new shares." })],
+      },
       {
         title: "Gold, coins, art and other collectibles",
         when: (item, facts, result) => isResident(item, facts, result) && raised("collectibles_sold", "sales.collectibles_open")(item, facts, result),
@@ -784,7 +844,19 @@ export const SECTIONS = [
   { id: "digital_income", title: "Digital asset income", group: "Income", situation: "digital_income", list: "digital_income", intro: "Tokens you received as a reward or for staking, mining or lending. Tokens a customer paid you go under self-employment." },
   { id: "government", title: "Government payments", group: "Income", situation: "government", list: "government_payments", intro: "Unemployment, paid family leave and state tax refunds." },
   { id: "benefits", title: "Social Security", group: "Income", situation: "benefits", list: "social_security", intro: "Part of your benefits may be taxable. TaxVault works out how much. Leave out a child's benefits, which are the child's own income even when the money comes to you, and SSI (Supplemental Security Income), which is not taxed and has no Form SSA-1099." },
-  { id: "retirement", title: "Retirement income", group: "Income", situation: "retirement", list: "retirement", intro: "Pensions, 401(k) and IRA withdrawals, and rollovers." },
+  { id: "retirement", title: "Retirement income", group: "Income", situation: "retirement", list: "retirement", intro: "Pensions, 401(k) and IRA withdrawals, and rollovers.",
+    blocks: [
+      {
+        title: "Gifts from an IRA", form: true,
+        when: (...now) => ["you", "spouse"].some((who) => deductedBefore(who)(...now)),
+        intro: "A gift that an IRA pays straight to a charity is not taxed. But if the same person deducted IRA contributions for the year of turning 70 and a half, or for a later year, that much of the gifts is taxed after all.",
+        fields: ["you", "spouse"].map((who) => money(`ira_gifts.deducted_${who}`, "", `Contributions ${who === "you" ? "you" : "your spouse"} deducted for those years`, {
+          span: 6, when: deductedBefore(who),
+          hint: (_, facts) => `Add up the IRA deduction on Schedule 1 of the ${deductedYears(facts[who])}. A joint return shows both of you together there, so count only ${who === "you" ? "your own" : "your spouse's"} part. Take off what already made an earlier gift taxable. Type 0 if there was none.`,
+        })),
+      },
+    ],
+  },
   {
     id: "other_income", title: "Other income", group: "Income", situation: "other_income", list: "other_income", intro: "Income with no page of its own, such as prizes, pay for a study or for plasma, poll worker pay, a taxable settlement, or mortgage interest and property tax you got back after you deducted it. Leave out money that is not taxed: child support, gifts and inheritances, life insurance paid after a death, workers' compensation, veterans' disability benefits, SSI, food stamps and other aid.",
     blocks: [
@@ -800,39 +872,40 @@ export const SECTIONS = [
     intro: "U.S. payers send it for scholarships, treaty-exempt pay, dividends and interest of people they treat as nonresidents. Copy each one box by box. Do not enter the same income again on another page, except for contract work.",
   },
   {
-    id: "nonresident", title: "Nonresident details", group: "Income", track: "nonresident",
-    intro: "Form 1040-NR comes with Schedule OI, and students and scholars add Form 8843. These answers fill them.",
+    id: "nonresident", title: "Nonresident details", group: "Income", open: (facts, result) => isNonresident(null, facts, result) || sends8843(null, facts, result),
+    intro: "Form 1040-NR comes with Schedule OI. Students, teachers and trainees add Form 8843, also when a choice with a spouse makes them file Form 1040. These answers fill them.",
     blocks: [
       {
         title: "Countries and visa", form: true,
         fields: [
-          text("residency.citizenship", "Country of citizenship"), text("residency.tax_residence", "Country where you were a tax resident"),
+          text("residency.citizenship", "Country of citizenship"), text("residency.tax_residence", "Country where you were a tax resident", { when: isNonresident }),
           text("nonresident.passport_country", "Country that issued your passport"), text("residency.visa_type", "Visa type on December 31, 2026", { hint: "For example, F-1" }),
           date("nonresident.entry_date", "Date you last entered the United States", { span: 3, hint: "Your I-94 record shows it" }),
         ],
         after: [
-          yesNo("nonresident.filed_before", "Did you file a U.S. tax return for any earlier year?"),
-          text("nonresident.last_return", "Latest one, year and form", { span: 4, when: (_, facts) => facts.nonresident?.filed_before === "yes", hint: "For example, 2025 Form 1040-NR" }),
+          yesNo("nonresident.filed_before", "Did you file a U.S. tax return for any earlier year?", { when: isNonresident }),
+          text("nonresident.last_return", "Latest one, year and form", { span: 4, when: (_, facts, result) => isNonresident(_, facts, result) && facts.nonresident?.filed_before === "yes", hint: "For example, 2025 Form 1040-NR" }),
           yesNo("nonresident.changed_status", "Have you ever changed your visa type or immigration status?"),
           text("nonresident.status_change_note", "Date and nature of the change", { span: 4, when: (_, facts) => facts.nonresident?.changed_status === "yes" }),
-          text("nonresident.entry_visa", "Visa used for your last entry", { span: 2, when: (_, facts, result) => facts.nonresident?.changed_status === "yes" && Boolean(result?.residency?.needs_8843) }),
-          yesNo("nonresident.ever_applied_green_card", "Have you ever applied for a green card?"),
-          yesNo("nonresident.ever_citizen", "Were you ever a U.S. citizen?"),
-          yesNo("nonresident.ever_green_card", "Were you ever a green card holder?"),
-          yesNo("nonresident.worked_abroad", "Did you work any day of 2026 outside the United States for an employer that gave you a Form W-2?", { when: (_, facts) => (facts.w2 ?? []).length > 0, hint: "Remote work during a trip home counts. Pay for those days is not on Form 1040-NR." }),
-          money("nonresident.pay_abroad", "", "Pay for the days you worked abroad", { span: 6, when: (_, facts) => facts.nonresident?.worked_abroad === "yes" && (facts.w2 ?? []).length > 0, hint: "Your pay for the job, times the days you worked abroad, divided by all the days you worked." }),
-          yesNo("nonresident.us_tax_home", "Was your main place of work or study in the United States?", { when: (_, facts) => (facts.sales ?? []).length > 0, hint: "It decides whether your gains from sales count as U.S. income." }),
+          text("nonresident.entry_visa", "Visa used for your last entry", { span: 2, when: (_, facts, result) => facts.nonresident?.changed_status === "yes" && sends8843(_, facts, result) }),
+          yesNo("nonresident.ever_applied_green_card", "Have you ever applied for a green card?", { when: isNonresident }),
+          yesNo("nonresident.ever_citizen", "Were you ever a U.S. citizen?", { when: isNonresident }),
+          yesNo("nonresident.ever_green_card", "Were you ever a green card holder?", { when: isNonresident }),
+          check("nonresident.property_election", "I chose on an earlier Form 1040-NR to have income from U.S. real estate taxed like business income, and I have not ended that choice", { when: isNonresident, hint: "Schedule OI of that return shows it in item M. The choice goes on in years without rent, and item M has to say so." }),
+          yesNo("nonresident.worked_abroad", "Did you work any day of 2026 outside the United States for an employer that gave you a Form W-2?", { when: (_, facts, result) => isNonresident(_, facts, result) && (facts.w2 ?? []).length > 0, hint: "Remote work during a trip home counts. Pay for those days is not on Form 1040-NR." }),
+          money("nonresident.pay_abroad", "", "Pay for the days you worked abroad", { span: 6, when: (_, facts, result) => isNonresident(_, facts, result) && facts.nonresident?.worked_abroad === "yes" && (facts.w2 ?? []).length > 0, hint: "Your pay for the job, times the days you worked abroad, divided by all the days you worked." }),
+          yesNo("nonresident.us_tax_home", "Was your main place of work or study in the United States?", { when: (_, facts, result) => isNonresident(_, facts, result) && (facts.sales ?? []).length > 0, hint: "It decides whether your gains from sales count as U.S. income." }),
           yesNo("nonresident.gains_treaty", "Do you claim that a tax treaty exempts your investment gains?", {
-            when: (_, facts, result) => Boolean(facts.nonresident?.gains_treaty) || (result?.issues ?? []).some((issue) => issue.code === "nonresident.gains_treaty"),
+            when: (_, facts, result) => isNonresident(_, facts, result) && (Boolean(facts.nonresident?.gains_treaty) || (result?.issues ?? []).some((issue) => issue.code === "nonresident.gains_treaty")),
             hint: treatyHelp("gains"),
           }),
           yesNo("residency.india_article_21", "Are you a student or business apprentice covered by Article 21(2) of the India treaty?", {
-            when: raised("residency.india_article_21", "nonresident.india_open"),
+            when: (_, facts, result) => isNonresident(_, facts, result) && raised("residency.india_article_21", "nonresident.india_open")(_, facts, result),
             hint: "It covers people who were residents of India just before they came and are here mainly to study or train. It allows the standard deduction.",
           }),
         ],
       },
-      { title: "Trips", intro: "List each time you entered and left in 2026. Leave the first date blank if you were already here on January 1.", fields: [rows("nonresident.trips", "Add a trip", [date("entered", "Entered", { span: 3 }), date("left", "Left", { span: 3 })])] },
+      { title: "Trips", when: isNonresident, intro: "List each time you entered and left in 2026. Leave the first date blank if you were already here on January 1.", fields: [rows("nonresident.trips", "Add a trip", [date("entered", "Entered", { span: 3 }), date("left", "Left", { span: 3 })])] },
       {
         title: "School or program", when: (_, facts) => ["student", "teacher"].includes(facts.residency?.exempt_group),
         fields: [
@@ -842,7 +915,7 @@ export const SECTIONS = [
       },
       {
         title: "Tax rate on your investments", form: true,
-        when: (item, facts, result) => raised("nonresident.dividend_rate", "nonresident.dividend_rate")(item, facts, result) || raised("nonresident.interest_rate", "nonresident.interest_rate")(item, facts, result),
+        when: (item, facts, result) => isNonresident(item, facts, result) && ["dividend_rate", "interest_rate"].some((rate) => raised(`nonresident.${rate}`, `nonresident.${rate}`)(item, facts, result)),
         fields: [
           count("nonresident.dividend_rate", "Tax rate on your dividends, in percent", 30, { span: 3, when: raised("nonresident.dividend_rate", "nonresident.dividend_rate"), hint: treatyHelp("dividends") }),
           count("nonresident.interest_rate", "Tax rate on your other interest, in percent", 30, { span: 3, when: raised("nonresident.interest_rate", "nonresident.interest_rate"), hint: "30 without a treaty. It covers interest that is not from a bank or a registered bond." }),
@@ -884,17 +957,32 @@ export const SECTIONS = [
     id: "adjustments", title: "Student loans, IRAs, teachers", group: "Deductions and credits", situation: "adjustments",
     intro: "These lower your income even if you take the standard deduction.",
     blocks: [
-      { title: "Student loan interest", form: true, fields: [money("adjustments.student_loan_interest", "1", "Interest you paid in 2026", { span: 6, hint: "Form 1098-E, box 1" })], after: [yesNo("adjustments.student_loan_confirmed", "Was it a loan for higher education that you, or your spouse, are legally required to repay?", { when: (_, facts) => Number(facts.adjustments?.student_loan_interest) > 0 })] },
+      { title: "Student loan interest", form: true, fields: [money("adjustments.student_loan_interest", "1", "Interest you paid in 2026", { span: 6, hint: "Form 1098-E, box 1" })], after: [
+        yesNo("adjustments.student_loan_confirmed", "Was it a loan for higher education that you, or your spouse, are legally required to repay?", { when: (_, facts) => Number(facts.adjustments?.student_loan_interest) > 0, hint: "All of the loan has to have paid for costs of school, for you, your spouse or your dependent, while that person studied at least half-time for a degree or certificate." }),
+        yesNo("adjustments.student_loan_unrelated", "Did you borrow from someone who is not related to you, such as a bank, the government or a school?", { when: (_, facts) => Number(facts.adjustments?.student_loan_interest) > 0, hint: "Answer no for a loan from your spouse, a parent, grandparent, child, grandchild, brother or sister, from a company or trust that you or they control, or from a retirement plan at work." }),
+      ] },
       {
         title: "IRA contributions for 2026", intro: "You can still contribute for 2026 until April 15, 2027. Do not count rollovers.", form: true,
         fields: [
           money("adjustments.ira_you", "", "Traditional IRA, you", { span: 3 }), money("adjustments.ira_spouse", "", "Traditional IRA, spouse", { span: 3, when: (_, facts) => isJoint(facts) }),
           money("adjustments.roth_you", "", "Roth IRA, you", { span: 3 }), money("adjustments.roth_spouse", "", "Roth IRA, spouse", { span: 3, when: (_, facts) => isJoint(facts) }),
-          money("adjustments.recent_distributions", "", "Taken out of retirement accounts since January 1, 2024", { span: 6, hint: "From IRAs and workplace plans, until the day this return is due. Leave out rollovers, conversions to a Roth IRA, military pensions and IRAs inherited from someone other than your spouse. It lowers the saver's credit." }),
+          money("adjustments.recent_distributions", "", "Taken out of retirement and ABLE accounts since January 1, 2024", { span: 6, hint: "From IRAs, workplace plans and ABLE accounts, until the day this return is due. Money from an ABLE account counts even when it paid for disability costs. On a joint return, add up both of you. Leave out rollovers, conversions to a Roth IRA, military pensions and IRAs inherited from someone other than your spouse. It lowers the saver's credit." }),
         ],
         after: [
+          yesNo("adjustments.withdrawn_on_joint_returns", "Did the two of you file together for every year in which that money came out?", { when: (item, facts, result) => isJoint(facts) && raised("adjustments.withdrawn_on_joint_returns", "savers.joint_years")(item, facts, result), hint: "Count 2026 and 2027 as years when you file together. Answer no if one of you took money out in 2024 or 2025 and you did not file a joint return for that year." }),
+          money("adjustments.withdrawn_apart_you", "", "Taken out by you in a year without a joint return", { span: 3, when: apartYears, hint: "Type 0 if there was none" }),
+          money("adjustments.withdrawn_apart_spouse", "", "Taken out by your spouse in a year without a joint return", { span: 3, when: apartYears, hint: "Type 0 if there was none" }),
           yesNo("adjustments.spouse_covered", "Was your spouse covered by a retirement plan at work in 2026?", { when: raised("adjustments.spouse_covered", "adjustments.spouse_covered"), hint: "Box 13 of your spouse's Form W-2 shows it. It limits your deduction even on a separate return." }),
           yesNo("adjustments.graduate_stipend", "Did your taxable scholarship support your own graduate or postdoctoral study?", { when: raised("adjustments.graduate_stipend", "adjustments.stipend"), hint: "Then it counts as pay for the IRA limit." }),
+        ],
+      },
+      {
+        title: "Other saving for the saver's credit", opens: "Add money put into an ABLE account, or after-tax money for a plan at work", form: true,
+        folded: (_, facts) => !["able_you", "able_spouse", "after_tax_you", "after_tax_spouse"].some((key) => facts.adjustments?.[key]),
+        intro: "It counts for this credit like money in an IRA, and does not lower your income. Leave out rollovers.",
+        fields: [
+          money("adjustments.able_you", "", "Put into your own ABLE account, you", { span: 3, hint: "Only what you put in yourself" }), money("adjustments.able_spouse", "", "Put into their own ABLE account, spouse", { span: 3, when: (_, facts) => isJoint(facts), hint: "Only what your spouse put in" }),
+          money("adjustments.after_tax_you", "", "After-tax money for a plan at work, you", { span: 3, hint: "Only what you chose to put in, from the plan statement. Leave out Roth money, required contributions and all that box 12 of your Form W-2 shows" }), money("adjustments.after_tax_spouse", "", "After-tax money for a plan at work, spouse", { span: 3, when: (_, facts) => isJoint(facts), hint: "The same rules" }),
         ],
       },
       { title: "Classroom costs", intro: "For early childhood through grade 12 teachers, instructors, counselors, principals and aides who worked at least 900 hours in a school year. Up to $350 each.", form: true, fields: [money("adjustments.educator_you", "", "You", { span: 3 }), money("adjustments.educator_spouse", "", "Your spouse", { span: 3, when: (_, facts) => isJoint(facts) })] },
@@ -925,8 +1013,9 @@ export const SECTIONS = [
         title: "Gifts to charity", form: true,
         intro: "Only gifts to charities in the United States count. Not to a person, a fundraiser for a person, a political group or a charity abroad.",
         fields: [
-          money("itemized.cash_gifts", "11", "Cash, card or check", { span: 3 }), money("itemized.gifts_to_dafs", "", "Part of that to donor-advised funds", { span: 3, hint: "Counts only if you itemize" }),
-          money("itemized.noncash_gifts", "12", "Goods, at their value on the day of the gift", { span: 3 }), money("itemized.gift_carryover", "14", "Carried from earlier years", { span: 3 }),
+          money("itemized.cash_gifts", "11", "Cash, card or check", { span: 3 }), money("itemized.noncash_gifts", "12", "Goods, at their value on the day of the gift", { span: 3 }),
+          money("itemized.gifts_to_dafs", "", "Part of the cash gifts to a donor-advised fund, a supporting organization or a private foundation", { span: 6, hint: "Type 0 if there was none. These gifts count only if you itemize. The charity can tell you which kind it is, and so can the Tax Exempt Organization Search on IRS.gov" }),
+          money("itemized.gift_carryover", "14", "Carried from earlier years", { span: 3 }),
         ],
       },
       {
@@ -949,7 +1038,7 @@ export const SECTIONS = [
           text("name", "Provider's name", { span: 4 }), money("amount", "1e", "Amount paid in 2026", { hint: "Also by your employer" }),
           text("address", "Street address", { span: 6 }), text("city", "City", { span: 3 }), select("state", "State", STATES, { span: 1 }), text("zip", "ZIP code", { span: 2 }),
           yesNo("household_employee", "Was this person your household employee, such as a nanny?"),
-          yesNo("related", "Is this person your spouse, the child's other parent, your dependent, or your own child under 19?", { hint: "What you pay them does not count." }),
+          yesNo("related", "Is this provider a close relative, or a center that breaks the rules?", { hint: "Answer yes for your spouse, the child's other parent, your dependent or your own child under 19. Also for a center that is paid to look after more than six people and does not follow all state and local rules, such as a license. What you pay them does not count." }),
         ])],
       },
       { title: "Who was cared for", intro: "Children under 13, or someone who could not care for themselves. Leave out school from kindergarten up, summer school, tutoring and overnight camp. For a child who turned 13 in 2026, enter only care before the birthday. A second child who qualifies raises the limit even without costs, and TaxVault adds that child for you.", fields: [rows("care.people", "Add a person", [{ type: "dependent", key: "dependent", label: "Person", span: 3 }, money("expenses", "2d", "Cost of their care", { span: 3, hint: "All of it, also what your employer or a dependent care account paid" })])] },
@@ -959,9 +1048,11 @@ export const SECTIONS = [
           money("care.spouse_earned", "19", "Your spouse's earnings in 2026", { span: 6, when: (_, facts) => needsSpouseEarnings(facts) && (facts.w2 ?? []).some((w2) => Number(w2.box10) > 0), hint: "Care money from your employer is tax-free only up to the lower of your two earnings. Type 0 if there were none." }),
           count("care.your_student_months", "Months you were a full-time student or disabled", 12, { span: 3, hint: "0 if none. Full-time study counts from 5 months in the year" }),
           count("care.spouse_student_months", "Months your spouse was a full-time student or disabled", 12, { span: 3, hint: "0 if none. Full-time study counts from 5 months in the year", when: (_, facts) => isJoint(facts) || needsSpouseEarnings(facts) }),
-          money("care.your_student_earnings", "", "What you earned during those months", { span: 3, when: raised("care.your_student_earnings", "care.during.you"), hint: "Type 0 if you earned nothing then" }),
-          money("care.spouse_student_earnings", "", "What your spouse earned during those months", { span: 3, when: raised("care.spouse_student_earnings", "care.during.spouse"), hint: "Type 0 if your spouse earned nothing then" }),
-          count("care.both_student_months", "Months when that was true for both of you", 12, { span: 6, when: raised("care.both_student_months", "care.months.both"), hint: "0 if they were different months" }),
+          count("care.your_low_months", "In how many of those months did you earn little or nothing?", 12, { span: 3, when: raised("care.your_low_months", "care.low.you"), hint: "Little means less than $250, or less than $500 when two or more people who qualify were cared for" }),
+          count("care.spouse_low_months", "In how many of those months did your spouse earn little or nothing?", 12, { span: 3, when: raised("care.spouse_low_months", "care.low.spouse"), hint: "Little means less than $250, or less than $500 when two or more people who qualify were cared for" }),
+          money("care.your_student_earnings", "", "What you earned in those low months together", { span: 3, when: raised("care.your_student_earnings", "care.during.you"), hint: "Type 0 if you earned nothing then" }),
+          money("care.spouse_student_earnings", "", "What your spouse earned in those low months together", { span: 3, when: raised("care.spouse_student_earnings", "care.during.spouse"), hint: "Type 0 if your spouse earned nothing then" }),
+          count("care.both_student_months", "Months when that was true for both of you", 12, { span: 6, when: raised("care.both_student_months", "care.months.both"), hint: "Both a student or disabled, with little or no earnings. 0 if they were different months" }),
         ],
         after: [
           yesNo("care.your_disability", "Were you unable to care for yourself in those months?", { when: raised("care.your_disability", "care.disability.you"), hint: "Answer no if you were a student. Study counts only with 5 or more months of it in 2026." }),
@@ -983,6 +1074,10 @@ export const SECTIONS = [
       {
         title: "From your 2025 return", intro: "Needed only if you owe $1,000 or more, or paid some of the tax late. They decide whether an underpayment penalty can apply. Enter 0 if you had no tax. If you married since then and file jointly, add both 2025 returns. If you divorced, take your share of the joint one.", form: true,
         fields: [money("payments.prior_year_tax", "24", "Total tax", { span: 3, hint: "2025 Form 1040 or 1040-NR, line 24" }), money("payments.prior_year_agi", "11a", "Adjusted gross income", { span: 3, negative: true, hint: "2025 Form 1040 or 1040-NR, line 11a" })],
+        after: [
+          yesNo("payments.joint_last_year", "Did the two of you file a joint return for 2025?", { when: (item, facts, result) => isJoint(facts) && raised("payments.joint_last_year", "payments.joint_last_year")(item, facts, result) }),
+          yesNo("payments.joint_last_year", "Did you file a joint return for 2025?", { when: (item, facts, result) => !isJoint(facts) && raised("payments.joint_last_year", "payments.joint_last_year")(item, facts, result) }),
+        ],
       },
       { title: "If you get a refund", form: true, fields: [money("payments.apply_to_next_year", "36", "Amount to apply to your 2027 tax", { span: 6 })] },
       { title: "Household income for the insurance credit", when: (_, facts) => (facts.marketplace ?? []).length > 0 && (facts.dependents ?? []).length > 0, form: true, fields: [money("payments.household_dependents_income", "2b", "Income of dependents who have to file a return", { span: 6, hint: "Enter 0 if none of them has to file" })] },
@@ -995,6 +1090,7 @@ export const SECTIONS = [
         fields: [
           pick("choices.deduction", "Deduction", [["best", "Whichever leaves me better off"], ["standard", "Always the standard deduction"], ["itemize", "Always itemize", "Sometimes useful for a lower state tax"]], { fallback: "best" }),
           check("choices.skip_foreign_tax_credit", "Do not claim the foreign tax credit", { when: isResident }),
+          yesNo("choices.foreign_income_on_forms", "Was all of your foreign income interest and dividends that your Forms 1099 show?", { when: (item, facts, result) => isResident(item, facts, result) && raised("choices.foreign_income_on_forms", "choices.foreign_income_on_forms")(item, facts, result), hint: "Count foreign income without any foreign tax too, such as interest from a bank abroad that sends no Form 1099. If the answer is no, the foreign tax credit needs Form 1116, even when it is small." }),
           check("choices.skip_eic", "Do not claim the earned income credit", { when: isResident }),
           yesNo("choices.credit_denied", "Did the IRS ever deny or reduce an earned income credit, a credit for children or an American Opportunity Credit that you claimed?", { when: raised("choices.credit_denied", "credits.denied"), hint: "Answer no if it was only a math error, or if you got the credit back with Form 8862 since then." }),
           check("choices.decline_public_benefit", "Do not pay out refundable credits to me", { when: isResident, hint: "Schedule 3-A lets you decline the part of refundable credits above your tax. Some people decline for immigration reasons. Ask an immigration lawyer first." }),
@@ -1012,7 +1108,7 @@ export const SECTIONS = [
         fields: [
           pick("california.status", "California in 2026", [
             ["full_year", "I lived in California all year"], ["part_year", "I moved into or out of California during the year"],
-            ["nonresident", "I lived elsewhere and had California income"], ["none", "No California return"],
+            ["nonresident", "I lived elsewhere and had California income"], ["none", "No California return", "Nobody on this return lived there or had income from there"],
           ], { hint: "California has its own rules about who is a resident. Some foreign students who live there stay residents of their home country. FTB Publication 1031 explains it." }),
         ],
       },
@@ -1025,25 +1121,40 @@ export const SECTIONS = [
         fields: [select("california.other_state", "Your state on December 31, 2026", ELSEWHERE, { span: 3 })],
       },
       {
+        when: (_, facts) => facts.california?.status === "none" && (facts.businesses ?? []).length > 0,
+        fields: [yesNo("california.customers_there", "Did a customer in California use the work of your business in 2026?", { hint: "Count such a customer wherever you did the work. California taxes profit from a service where the customer uses it. A private person who gets the bill in California usually counts. A company counts for the work that it uses there." })],
+      },
+      {
         title: "Your California part", when: (_, facts) => partYear(facts),
-        intro: "Count what you received while living in California, plus income from California work or property while living elsewhere.", form: true,
+        intro: "Count what you received while living in California, plus income from California work, customers or property while living elsewhere.", form: true,
         fields: [
-          money("california.part_wages", "", "Wages"), money("california.part_interest", "", "Interest"), money("california.part_dividends", "", "Dividends"),
-          money("california.part_business", "", "Self-employment", { negative: true }), money("california.part_gains", "", "Gains and losses", { negative: true }), money("california.part_retirement", "", "Retirement income"),
-          money("california.part_other", "", "Other income", { span: 3 }), money("california.part_adjustments", "", "Adjustments for the same period", { span: 3 }),
+          money("california.part_wages", "", "Wages"), money("california.part_interest", "", "Interest", { hint: "With interest from bonds of other states, without Treasury interest" }), money("california.part_dividends", "", "Dividends", { hint: "The same goes for dividends that a fund pays out of such interest" }),
+          money("california.part_business", "", "Self-employment", { negative: true, hint: "Also the profit from customers in California while you lived elsewhere" }), money("california.part_gains", "", "Gains and losses", { negative: true }), money("california.part_retirement", "", "Retirement income"),
+          money("california.part_early", "", "Early withdrawals in the retirement income", { span: 3, when: raised("california.part_early", "california.part_early"), hint: "Before age 59½ and without an exception. California adds 2.5% to them" }),
+          money("california.part_hsa", "", "HSA money from payroll", { span: 3, when: hsaAtWork, hint: "Form W-2, box 12, code W. Leave it out of the wages" }),
+          money("california.part_other", "", "Other income", { span: 3 }), money("california.part_adjustments", "", "Adjustments for the same period", { span: 3, hint: "Without an IRA, which TaxVault works out itself" }),
+        ],
+        after: [
+          yesNo("california.part_wages_differ", "Your California wages are not the amount in box 16 of your Forms W-2 for California. Are they right?", {
+            when: raised("california.part_wages_differ", "california.part_wages_differ"), hint: "They can be, for example when you lived in California and worked for an employer in another state. If they are not, correct them above.",
+          }),
         ],
       },
       {
         title: "California questions", when: (_, facts) => inCalifornia(facts),
         fields: [
+          yesNo("california.spouse_same", "Is your spouse's California status the same as yours, with the same dates?", { when: (_, facts) => isJoint(facts), hint: "If only one of you lived in California all year, a joint return goes on Form 540NR. TaxVault cannot estimate that one." }),
           yesNo("california.renter", "Did you pay rent for at least half of 2026 on your main home in California?", { when: (_, facts) => livesInCalifornia(facts), hint: "Answer no if you lived for more than half the year with someone who can claim you as a dependent." }),
           count("california.renter_months", "Full months in 2026 when you were a California resident and rented there", 12, { span: 6, when: (_, facts) => facts.california?.status === "part_year" && facts.california?.renter === "yes" }),
           yesNo("california.renter_exempt_home", "Was that home free of property tax, or did you or your spouse get the homeowner's exemption in 2026?", { when: raised("california.renter_exempt_home", "california.renter_home"), hint: "College dormitories, church housing and most government buildings pay no property tax." }),
-          yesNo("california.health_coverage_all_year", "Did everyone on the return have health insurance in every month of 2026 that they lived in California?", { when: (_, facts) => livesInCalifornia(facts) }),
+          yesNo("california.health_coverage_all_year", "Did everyone on the return have qualifying health coverage in every month of 2026 that they lived in California?", { when: (_, facts) => livesInCalifornia(facts), hint: "The law calls it minimum essential coverage. Plans from an employer or Covered California, Medi-Cal and Medicare usually count. A policy that only pays a fixed amount for days in a hospital, or only covers teeth or eyes, does not. If you are not sure, ask the insurer before you answer." }),
           yesNo("california.bought_without_tax", "Did you buy anything for use in California without paying its sales tax?", { hint: "For example, from a seller in another country or a small seller in another state. Large online stores add the tax themselves." }),
           money("california.use_tax", "91", "Use tax", { span: 6, when: (_, facts) => facts.california?.bought_without_tax === "yes", hint: "The Form 540 instructions have a table by income for small purchases. For larger ones, use your local sales tax rate." }),
-          money("california.foreign_income", "", "Your 2026 income from outside the United States", { span: 6, when: isNonresident, hint: "All of it, also from before you moved to California. Form 1040-NR leaves it out. California may not tax it, but it raises your rate. Type 0 if there was none." }),
-          money("california.hsa_earnings", "", "Interest, dividends and gains earned inside an HSA", { span: 6, when: (_, facts) => (facts.hsa ?? []).length > 0 || (facts.w2 ?? []).some((w2) => w2.box12?.some((entry) => entry.code === "W")), hint: "California taxes them each year. Enter 0 if there were none." }),
+          money("california.foreign_income", "", "Your 2026 income from outside the United States", {
+            span: 6, when: isNonresident,
+            hint: (_, facts) => `All of it, also from before you moved to California.${facts.nonresident?.worked_abroad === "yes" ? " Include the pay for work abroad that you entered under Nonresident details. It counts only once." : ""} Form 1040-NR leaves it out. California may not tax it, but it raises your rate. Type 0 if there was none.`,
+          }),
+          money("california.hsa_earnings", "", "Interest, dividends and gains earned inside an HSA", { span: 6, when: (_, facts) => (facts.hsa ?? []).length > 0 || hsaAtWork(_, facts), hint: "California taxes them each year. Enter 0 if there were none." }),
         ],
       },
       {
@@ -1051,12 +1162,13 @@ export const SECTIONS = [
         fields: [
           rows("california.estimated", "Add a payment", [date("date", "Date paid", { span: 3 }), money("amount", "", "Amount", { span: 3 })]),
           money("california.prior_overpayment", "", "2025 California refund applied to 2026", { span: 3 }), money("california.extension", "", "Paid with Form FTB 3519", { span: 3 }),
-          money("california.other_withheld", "", "California tax withheld on other papers", { span: 6, hint: "On a Form 592-B, or a Form 1099 or W-2G. Leave out Forms W-2 and 1099-R, which TaxVault adds." }),
+          money("california.withheld_592b", "", "California tax withheld on Forms 592-B and 593", { span: 3, hint: "Add a copy of each form to the state return" }),
+          money("california.other_withheld", "", "California tax withheld on other papers", { span: 3, hint: "On a Form 1099 or W-2G. Leave out Forms W-2 and 1099-R, which TaxVault adds" }),
         ],
       },
     ],
   },
-  { id: "review", title: "Review", group: "Finish", custom: true, intro: "Clear what is open, compare your entries with your papers, then read the return." },
+  { id: "review", title: "Review", group: "Finish", custom: true, intro: "Answer what is left, compare each entry with its paper, then read the return." },
   { id: "return", title: "Your return, line by line", group: "Finish", custom: true, intro: "Open any line to see how it was worked out and where the numbers came from." },
   { id: "file", title: "File", group: "Finish", custom: true, intro: "TaxVault does not send anything to the IRS. You file the finished return yourself." },
   { id: "about", title: "About TaxVault", group: "Finish", custom: true, intro: "What it covers, what it does not, and where the rules come from." },
@@ -1064,33 +1176,39 @@ export const SECTIONS = [
 
 export const section = (id) => SECTIONS.find((entry) => entry.id === id) ?? SECTIONS[0];
 
+/** What an entry is called: its own name, or its number while it has none. */
+export const entryName = (list, item, index) => list.title(item)?.trim() || `${list.one[0].toUpperCase()}${list.one.slice(1)} ${/^Form/.test(list.one) ? "number " : ""}${index + 1}`;
+
 /** The title of a page inside a sentence: "self-employment", but "Form 1042-S". */
 export function titleInText(id) {
   const { title } = section(id);
   return /^(Form|Social Security)\b/.test(title) ? title : title[0].toLowerCase() + title.slice(1);
 }
 
-/** Which screen a finding belongs to. */
+/** Which screen a finding belongs to. A few questions stand on another page than the rest of their section. */
 const HOME = { filing: "people", dependents: "people", screening: "situations", credits: "choices", california: "state" };
-export const screenFor = (issueSection) => HOME[issueSection] ?? issueSection;
+const ELSEWHERE_ON = {
+  "digital.question": "situations", "dividend.#.california_half": "dividends", "documents.complete": "review", "f8843.steps": "residency", "oi.days": "residency", "residency.spouse_work_authorized": "people",
+};
+export const screenFor = (issueSection, code) => ELSEWHERE_ON[code.replace(/\.\d+(?=\.|$)/g, ".#")] ?? HOME[issueSection] ?? issueSection;
 
 /**
  * Sections the person opened or that go with the kind of return, plus any that hold entries or
  * need an answer, so nothing entered and nothing asked for is ever hidden.
  */
 export function isOpen(entry, facts, result) {
-  if (entry.track) return result?.residency?.track === entry.track;
+  if (entry.open) return entry.open(facts, result);
   if (entry.shown?.(facts, result)) return true;
   if (!entry.situation && !entry.shown) return true;
   if (facts.situations?.[entry.situation]) return true;
-  if (result?.issues?.some((issue) => ["fix", "unsupported"].includes(issue.level) && screenFor(issue.section) === entry.id)) return true;
+  if (result?.issues?.some((issue) => ["fix", "unsupported"].includes(issue.level) && screenFor(issue.section, issue.code) === entry.id)) return true;
   const list = LISTS[entry.list];
   if (list) return (facts[list.path] ?? []).length > 0 || (entry.id === "sales" && facts.carryover?.had_losses === "yes") || (entry.id === "other_income" && Boolean(facts.personal_1099k));
   const held = facts[entry.id];
   return Boolean(held) && Object.values(held).some((value) => (Array.isArray(value) ? value.length : value !== "" && value !== null));
 }
 
-/** The first page of the interview. Each one opens a section. */
+/** The first page of the interview. Each one opens a section. The name of the paper follows. */
 export const SITUATIONS = [
   ["job", "Worked at a job", "Form W-2", "February 1"],
   ["business", "Did contract, freelance or gig work", "Form 1099-NEC", "February 1"],
@@ -1104,7 +1222,7 @@ export const SITUATIONS = [
   ["form_1042s", "Got a Form 1042-S, for a scholarship, treaty-exempt pay or investments", "Form 1042-S", "March 15"],
   ["other_income", "Won a prize, gambled, got a scholarship for living costs, sold used things online or had other income", "", ""],
   ["hsa", "Had a health savings account (HSA)", "Form 1099-SA", "February 1"],
-  ["adjustments", "Paid student loan interest, put money in an IRA, or taught school", "Form 1098-E", "February 1"],
+  ["adjustments", "Paid student loan interest, put money in an IRA or ABLE account, or taught school", "Form 1098-E", "February 1"],
   ["car_loan", "Paid interest on a loan for a new car", "Form 1098-VLI", "February 1"],
   ["itemized", "Paid a mortgage or property tax, gave to charity, or had large medical bills", "Form 1098", "February 1"],
   ["care", "Paid for child or dependent care", "", ""],
@@ -1113,12 +1231,25 @@ export const SITUATIONS = [
   ["payments", "Paid estimated tax", "", ""],
 ];
 
+/** The headings on that page. */
+export const SITUATION_GROUPS = [
+  ["Money that came in", ["job", "business", "interest", "dividends", "sales", "digital_income", "government", "benefits", "retirement", "form_1042s", "other_income"]],
+  ["Money you paid or set aside", ["hsa", "adjustments", "car_loan", "itemized", "care", "education", "marketplace", "payments"]],
+];
+export const SCREENING_GROUPS = [
+  ["Property and businesses", ["rental", "k1", "farm", "home_sale", "casualty", "energy_or_vehicle_credit"]],
+  ["Work and pay", ["stock_options", "foreign_income", "household_employee", "clergy", "unusual_pay"]],
+  ["Family", ["alimony", "adoption", "registered_domestic_partner", "trust_or_estate"]],
+  ["Investments and accounts", ["foreign_trust", "opportunity_fund", "unusual_investment", "unusual_account"]],
+  ["Debts, earlier years and everything else", ["canceled_debt", "earlier_year", "other_complex"]],
+];
+
 /** What TaxVault cannot prepare. Marking one stops the return. */
 export const SCREENING = [
   ["rental", "Rent from a home, land, equipment or anything else, or royalties"],
   ["k1", "A Schedule K-1 from a partnership, S corporation, trust or estate"],
   ["farm", "Farm income"],
-  ["home_sale", "Sale of a home or other real estate"],
+  ["home_sale", "Sale of a home or other real estate", "Also interest from someone who bought your home and pays you directly, even if you sold it years ago"],
   ["stock_options", "Incentive stock options, or employer stock with special rules (Forms 3921 and 3922)"],
   ["alimony", "Alimony under an agreement from before 2019"],
   ["foreign_income", "Work outside the United States, or foreign tax beyond what your Forms 1099 show"],
@@ -1129,12 +1260,12 @@ export const SCREENING = [
   ["adoption", "Adoption costs"],
   ["energy_or_vehicle_credit", "A credit for solar power at home, an electric car or a charger", "For 2026 that is only a solar credit carried over from 2025, an electric car you ordered by September 30, 2025 and got in 2026, or a charger installed by June 30, 2026. Solar panels, heat pumps, insulation and cars bought in 2026 bring no credit, so do not mark this for them"],
   ["registered_domestic_partner", "A registered domestic partnership"],
-  ["foreign_trust", "Money from, or put into, a foreign trust, or a share of 10% or more in a company outside the United States"],
+  ["foreign_trust", "Money from, or put into, a foreign trust, or a share of 10% or more in a company outside the United States", "For citizens and residents, also shares, bonds or loans abroad that are not in an account, if everything you own abroad was worth more than $50,000 on December 31, 2026, or $75,000 on any day. On a joint return, that is $100,000 and $150,000"],
   ["opportunity_fund", "An investment in a qualified opportunity fund, even if you did not sell it", "The gain you put off is taxed for 2026"],
   ["unusual_investment", "A less common investment", "Futures, index options or other contracts on Form 6781, a short sale, an installment sale, a like-kind exchange, qualified small business stock, or a Form 2439 from a fund"],
   ["unusual_pay", "Less common pay", "Tips you did not report to your employer, wages your employer called contract pay (Form 8919), combat pay, pay from a foreign embassy or an international organization, Medicaid waiver payments, pay for work in prison, Olympic or Paralympic prize money, railroad pay or retirement, nonqualified deferred pay, or a U.S. job you commuted to from a home in Canada or Mexico"],
   ["unusual_account", "Money from a less common account", "A 529 plan or ABLE account, if any of it was not spent on school or disability costs. A long-term care policy (Form 1099-LTC), an Archer or Medicare Advantage MSA, a Trump account, or IRA money moved into an HSA"],
-  ["earlier_year", "Something left over from an earlier year", "A net operating loss, a passive loss or a credit, a school refund for costs you claimed a credit for, or more than $3,000 you paid back that was taxed in an earlier year"],
+  ["earlier_year", "Something left over from an earlier year", "A net operating loss, a passive loss or a credit, a school refund for costs you claimed a credit for, or more than $3,000 you paid back that was taxed in an earlier year. Also a health savings account that got the full 2025 amount because of your plan on December 1, 2025, or money from an IRA, if you lost that plan in 2026, even if the account is closed"],
   ["canceled_debt", "A debt that was canceled or forgiven", "A student loan, a credit card, a mortgage or a car loan. For 2026, most forgiven student loans are income again"],
   ["other_complex", "Something else", "Bankruptcy, a pension from outside the United States, income from Puerto Rico or another territory, estimated tax paid together with a spouse you have since divorced, a tax year that does not end on December 31, or an amended return"],
 ];

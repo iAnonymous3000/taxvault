@@ -1,52 +1,77 @@
 // Input boxes. They look like the boxes on a paper form: number and label at the top left,
 // your entry below in blue.
 
-import { html, useEffect, useId, useRef, useState } from "../vendor/ui.js";
-import { add, get, remove, set, store } from "./store.js";
-import { dollars, readCount, readDate, readMoney, showDate, showMoney } from "./values.js";
-import { isJoint, LISTS } from "./sections.js";
+import { html, useEffect, useId, useLayoutEffect, useRef, useState } from "../vendor/ui.js";
+import { add, get, isSeen, remove, set, setUnread, store, unread } from "./store.js";
+import { dollars, MONTHS, readCount, readDate, readMoney, showDate, showMoney } from "./values.js";
+import { entryName, isJoint, LISTS } from "./sections.js";
 import { forgetField, watchField } from "./paper.js";
 
 const join = (base, key) => (base && key ? `${base}.${key}` : base || key);
+/** How wide a box is, out of six. `alone` is for a small screen, where two boxes share a row. */
+const width = (def) => `span-${def.span}${def.alone ? " alone" : ""}`;
 
-function Label({ def, id }) {
-  return html`<label class="label" for=${id}>${def.box && html`<b class="box-number">${def.box}</b> `}${def.label}</label>`;
+/** Puts the cursor in the first box, or on the answer that is already chosen. */
+function enter(part) {
+  const input = part?.querySelector("input:not([type=radio]), select, input:checked") ?? part?.querySelector("input");
+  input?.focus({ preventScroll: true });
+  // An entry can be taller than the screen, so the box itself has to be in view.
+  (input?.closest("[data-path]") ?? part)?.scrollIntoView({ block: "center", behavior: "instant" });
+}
+
+/** A link can ask for one question. When that question is drawn, the cursor goes there. */
+function useSeek(path) {
+  const box = useRef(null);
+  useLayoutEffect(() => {
+    if (!path || store.target !== path) return;
+    store.target = "";
+    enter(box.current);
+  });
+  return box;
+}
+/** Whether the question a link asked for is this one, or inside this part. */
+const isSought = (path) => store.target === path || store.target.startsWith(`${path}.`);
+
+/** A question the return still needs. Nothing is said on a page that the person has not finished with. */
+const isAsked = (path) => store.asks.has(path) && isSeen(location.hash.split("/")[1]);
+const Asked = ({ path }) => isAsked(path) && html`<span class="asked">Still to answer</span>`;
+
+function Label({ def, id, path }) {
+  return html`<span class="label-row"><label class="label" for=${id}>${def.box && html`<b class="box-number">${def.box}</b> `}${def.label}</label>${path && html`<${Asked} path=${path} />`}</span>`;
 }
 
 /** One text-like box. `read` turns typing into a value, or an error the person can act on. */
 function TextBox({ def, path, read, show, mode, kind, choices }) {
   const id = useId();
-  const stored = get(path);
-  const [draft, setDraft] = useState(show(stored));
-  const [error, setError] = useState("");
-  const [focused, setFocused] = useState(false);
-  useEffect(() => {
-    // Follow changes made elsewhere, such as undo or a number picked from a document.
-    if (!focused && !error) setDraft(show(stored));
-  }, [stored, focused]);
+  // Text that cannot be read stays as it was typed, on this page and when the person comes back.
+  const kept = unread(path);
+  // What is being typed, and null as soon as the box is left. Then it shows the answer itself, so it
+  // follows changes made elsewhere, such as undo or a number picked from a document.
+  const [draft, setDraft] = useState(null);
+  // Any complaint waits until the box is left.
+  const error = kept !== undefined && draft === null ? read(kept).error ?? "" : "";
 
-  const commit = (text) => {
+  const take = (text) => {
     const result = read(text);
-    setError(result.error ?? "");
-    set(path, result.value);
-    setDraft(result.error ? text : show(result.value));
+    if (result.error) setUnread(path, text, result.value);
+    else set(path, result.value);
   };
+  const commit = (text) => {
+    take(text);
+    setDraft(null);
+  };
+  const box = useSeek(path);
   // A number clicked in a document goes where this box is now. The box can move up when a row goes.
   const latest = useRef(commit);
   latest.current = commit;
   useEffect(() => () => forgetField(id), []);
-  return html`<div class=${`box span-${def.span} ${error ? "has-error" : ""}`} data-path=${path}>
-    <${Label} def=${def} id=${id} />
+  return html`<div class=${`box ${width(def)} ${error ? "has-error" : ""}`} data-path=${path} ref=${box}>
+    <${Label} def=${def} id=${id} path=${def.quiet ? "" : path} />
     <input id=${id} class=${kind} type="text" inputmode=${mode} autocomplete="off" spellcheck=${false} maxlength=${def.max && kind === "words" ? def.max : choices ? 200 : 120} list=${choices ? `${id}-list` : undefined}
-      value=${draft} aria-invalid=${Boolean(error)} aria-describedby=${error || def.hint ? `${id}-help` : undefined}
-      onFocus=${() => { setFocused(true); if (kind === "money") watchField({ id, label: def.label, fill: (text) => latest.current(text) }); }}
-      onInput=${(event) => {
-        setDraft(event.currentTarget.value);
-        // Keep the running result current while typing, and hold any complaint until the box is left.
-        const result = read(event.currentTarget.value);
-        if (!result.error) { setError(""); set(path, result.value); }
-      }}
-      onBlur=${(event) => { setFocused(false); commit(event.currentTarget.value); }} />
+      value=${draft ?? kept ?? show(get(path))} aria-invalid=${Boolean(error)} aria-describedby=${error || def.hint ? `${id}-help` : undefined}
+      onFocus=${() => { if (kind === "money") watchField({ id, label: def.label, fill: (text) => latest.current(text) }); }}
+      onInput=${(event) => { setDraft(event.currentTarget.value); take(event.currentTarget.value); }}
+      onBlur=${(event) => commit(event.currentTarget.value)} />
     ${choices && html`<datalist id=${`${id}-list`}>${choices.map((choice) => html`<option value=${choice}></option>`)}</datalist>`}
     ${error ? html`<span class="error" id=${`${id}-help`} role="alert">${error}</span>` : def.hint && html`<span class="hint" id=${`${id}-help`}>${def.hint}</span>`}
   </div>`;
@@ -93,8 +118,8 @@ const Count = ({ def, path }) =>
 function Select({ def, path, options = def.options }) {
   const id = useId();
   const value = get(path);
-  return html`<div class=${`box span-${def.span}`} data-path=${path}>
-    <${Label} def=${def} id=${id} />
+  return html`<div class=${`box ${width(def)}`} data-path=${path} ref=${useSeek(path)}>
+    <${Label} def=${def} id=${id} path=${path} />
     <select id=${id} class=${value === undefined || value === null || value === "" || value === "unanswered" ? "empty" : ""} value=${value ?? ""}
       onChange=${(event) => {
         const chosen = options.find(([key]) => String(key) === event.currentTarget.value);
@@ -121,8 +146,9 @@ function Choices({ def, path, options }) {
   const name = useId();
   const value = get(path) ?? def.fallback;
   const yesNo = def.type === "yesno";
-  return html`<fieldset class=${`question span-6 ${yesNo ? "yes-no" : "pick"}`} data-path=${path}>
+  return html`<fieldset class=${`question span-6 ${yesNo ? "yes-no" : "pick"}`} data-path=${path} ref=${useSeek(path)}>
     <legend>${def.label}</legend>
+    <${Asked} path=${path} />
     <div class="options">
       ${options.map(([key, label, detail]) => html`<label class="option">
         <input type="radio" name=${name} value=${key} checked=${value === key} onChange=${() => set(path, key)} />
@@ -143,7 +169,8 @@ const Pick = ({ def, path }) => {
 
 function Check({ def, path, value, onChange }) {
   const id = useId();
-  return html`<div class=${`check span-${def.span}`} data-path=${path}>
+  return html`<div class=${`check ${width(def)}`} data-path=${path} ref=${useSeek(path)}>
+    ${path && html`<${Asked} path=${path} />`}
     <label class="option">
       <input id=${id} type="checkbox" checked=${Boolean(value ?? get(path))} onChange=${(event) => (onChange ?? ((on) => set(path, on)))(event.currentTarget.checked)} />
       <span class="tick" aria-hidden="true"></span>
@@ -174,20 +201,32 @@ function useRowKeys(rows) {
 
 const NO_ROWS = [];
 
+/** The first box of an entry or row that was just added gets the cursor. */
+function useFresh() {
+  const fresh = useRef(false);
+  const part = useRef(null);
+  useLayoutEffect(() => {
+    if (!fresh.current || !part.current) return;
+    fresh.current = false;
+    enter(part.current);
+  });
+  return [part, () => { fresh.current = true; }];
+}
+
 function Rows({ def, path }) {
   const list = get(path) ?? NO_ROWS;
   const keys = useRowKeys(list);
+  const [last, added] = useFresh();
+  const adder = useRef(null);
   return html`<div class="rows span-6" data-path=${path}>
     ${def.label && html`<p class="rows-label">${def.label}</p>`}
-    ${list.map((item, index) => html`<div class="row" key=${keys[index]} role="group" aria-label=${`Entry ${index + 1}`}>
+    ${list.map((item, index) => html`<div class="row" key=${keys[index]} ref=${index === list.length - 1 ? last : undefined} role="group" aria-label=${`Entry ${index + 1}`}>
       <${Fields} fields=${def.columns} base=${`${path}.${index}`} item=${item} form=${true} />
-      <button type="button" class="link quiet" onClick=${() => remove(path, index, "Entry")}>Remove<span class="for-reader"> entry ${index + 1}</span></button>
+      <button type="button" class="link quiet" onClick=${() => { adder.current.focus(); remove(path, index, "Entry"); }}>Remove<span class="for-reader"> entry ${index + 1}</span></button>
     </div>`)}
-    <button type="button" class="link" onClick=${() => add(path, {})}>${def.add}</button>
+    <button type="button" class="link" ref=${adder} onClick=${() => { added(); add(path, {}); }}>${def.add}</button>
   </div>`;
 }
-
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 /** Form 1095-A: twelve months by three columns, with a shortcut for years with no changes. */
 function Months({ def, path }) {
@@ -208,11 +247,11 @@ function Months({ def, path }) {
   </div>`;
 }
 
-const MonthCell = ({ path, label }) => html`<div class="month-cell"><${TextBox} def=${{ label, span: 1 }} path=${path} mode="decimal" kind="money" show=${showMoney} read=${readMoney} /></div>`;
+const MonthCell = ({ path, label }) => html`<div class="month-cell"><${TextBox} def=${{ label, span: 1, quiet: true }} path=${path} mode="decimal" kind="money" show=${showMoney} read=${readMoney} /></div>`;
 
 /** Form 8843 asks for the visa held in each of six earlier years. The engine wants 2020 first. */
 function Years({ def, path }) {
-  return html`<div class="rows span-6" data-path=${path}><p class="rows-label">${def.label}. ${def.hint}</p><div class="grid form">
+  return html`<div class="rows span-6" data-path=${path} ref=${useSeek(path)}><p class="rows-label">${def.label}. ${def.hint}</p><${Asked} path=${path} /><div class="grid form">
     ${def.years.map((year) => html`<${YearCell} def=${{ label: String(year), span: 1, upper: true, max: 5 }} path=${path} index=${year - 2020} />`)}
   </div></div>`;
 }
@@ -229,6 +268,19 @@ const KINDS = {
   yesno: YesNo, pick: Pick, check: Check, rows: Rows, months: Months, years: Years,
 };
 
+/** Marks the boxes that would have no neighbor on a small screen, so that they leave no hole there. */
+function pairUp(fields, form) {
+  const alone = new Set();
+  let open = null;
+  for (const def of fields) {
+    const whole = def.span > 3 || ["note", "yesno", "pick", "rows", "months", "years"].includes(def.type) || (form && def.type === "check");
+    if (whole && open) alone.add(open);
+    open = whole || open ? null : def;
+  }
+  if (open) alone.add(open);
+  return fields.map((def) => (alone.has(def) ? { ...def, alone: true } : def));
+}
+
 /** Draws the fields that apply. `form` puts them in ruled boxes like the paper. */
 function Fields({ fields, base = "", item = {}, form = false }) {
   // Ticks that only open more boxes. Conditions get the entry itself, because some look it up in its list.
@@ -238,7 +290,7 @@ function Fields({ fields, base = "", item = {}, form = false }) {
     .map((def) => (typeof def.hint === "function" ? { ...def, hint: def.hint(item, store.facts, store.result) } : def));
   if (!shown.length) return null;
   return html`<div class=${form ? "grid form" : "grid"}>
-    ${shown.map((def) => {
+    ${pairUp(shown, form).map((def) => {
       if (def.type === "note") return html`<p class="note span-6">${def.label}</p>`;
       if (def.virtual) return html`<${Check} def=${def} value=${Boolean(opened[def.key])} onChange=${(on) => setOpened({ ...opened, [def.key]: on })} />`;
       return html`<${KINDS[def.type]} key=${`${def.key}-${def.label}`} def=${def} path=${join(base, def.key)} />`;
@@ -248,7 +300,10 @@ function Fields({ fields, base = "", item = {}, form = false }) {
 
 /** A group of fields under one heading. Optional groups start folded behind an "Add" button. */
 export function Block({ block, base = "", item = {} }) {
-  const [open, setOpen] = useState(!block.folded?.(item, store.facts, store.result));
+  const [opened, setOpen] = useState(!block.folded?.(item, store.facts, store.result));
+  const sought = !opened && [...(block.fields ?? []), ...(block.after ?? [])].some((def) => def.key && isSought(join(base, def.key)));
+  useLayoutEffect(() => { if (sought) setOpen(true); });
+  const open = opened || sought;
   if (block.when && !block.when(block.item ?? item, store.facts, store.result)) return null;
   const body = html`
     ${block.intro && html`<p class="intro">${block.intro}</p>`}
@@ -264,40 +319,49 @@ export function Block({ block, base = "", item = {} }) {
 /** Repeating papers. Each one folds to a single line so a long list stays readable. */
 export function Entries({ list }) {
   const items = store.facts[list.path] ?? [];
-  const [open, setOpen] = useState(items.length === 1 ? 0 : -1);
+  const [chosen, setOpen] = useState(items.length === 1 ? 0 : -1);
+  const sought = items.findIndex((_, index) => isSought(`${list.path}.${index}`));
+  const [body, added] = useFresh();
+  const adder = useRef(null);
+  useLayoutEffect(() => {
+    if (sought < 0) return;
+    setOpen(sought);
+    // A link to the entry as a whole. One to a question in it is for that question to answer.
+    if (store.target === `${list.path}.${sought}`) enter(body.current);
+  });
+  const open = sought >= 0 ? sought : chosen;
   const create = () => {
     const start = structuredClone(list.start);
     // On a joint return the person has to say whose paper it is.
     if (list.owned && !isJoint(store.facts)) start.owner = "you";
+    added();
     setOpen(add(list.path, start));
   };
+  const left = {};
+  for (const [issue, { entry }] of store.places) if (issue.level === "fix" && entry) left[entry] = (left[entry] ?? 0) + 1;
   return html`<div class="papers">
     ${items.map((item, index) => {
-      const title = list.title(item)?.trim() || `${list.one[0].toUpperCase()}${list.one.slice(1)} ${index + 1}`;
+      const title = entryName(list, item, index);
       const amount = list.amount(item);
-      const problems = (store.result?.issues ?? []).filter((issue) => {
-        // Finding codes look like "w2.0.box1": the list, the entry, the matter.
-        const [name, entry] = issue.code.split(".");
-        return issue.level === "fix" && name.startsWith((list.codes ?? list.path).slice(0, 3)) && entry === String(index);
-      }).length;
+      const problems = left[`${list.path}.${index}`] ?? 0;
       return html`<article class=${`paper ${open === index ? "open" : ""}`} key=${index} aria-label=${title}>
         <header>
           <button type="button" class="paper-head" aria-expanded=${open === index} onClick=${() => setOpen(open === index ? -1 : index)}>
             ${list.tag && html`<span class="tag">${list.tag}</span>`}
             <span class="paper-title">${title}</span>
-            ${problems > 0 && html`<span class="count">${problems} open</span>`}
+            ${problems > 0 && html`<span class="left">${problems} left</span>`}
             ${amount && html`<span class="paper-amount">${dollars(amount)}</span>`}
           </button>
         </header>
-        ${open === index && html`<div class="paper-body">
+        ${open === index && html`<div class="paper-body" ref=${body}>
           ${list.blocks.map((block) => html`<${Block} key=${block.title ?? "main"} block=${block} base=${`${list.path}.${index}`} item=${item} />`)}
           <footer class="paper-foot">
-            <button type="button" class="line-button" onClick=${() => setOpen(-1)}>Done</button>
-            <button type="button" class="link quiet" onClick=${() => { setOpen(-1); remove(list.path, index, title); }}>Remove</button>
+            <button type="button" class="line-button" onClick=${(event) => { event.currentTarget.closest(".paper").querySelector(".paper-head").focus(); setOpen(-1); }}>Done</button>
+            <button type="button" class="link quiet" onClick=${() => { adder.current.focus(); setOpen(-1); remove(list.path, index, title); }}>Remove</button>
           </footer>
         </div>`}
       </article>`;
     })}
-    <button type="button" class=${items.length ? "line-button" : "button"} onClick=${create}>${items.length ? list.add.replace(/^Add an? /, "Add another ") : list.add}</button>
+    <button type="button" class=${items.length ? "line-button" : "button"} ref=${adder} onClick=${create}>${items.length ? list.add.replace(/^Add an? /, "Add another ") : list.add}</button>
   </div>`;
 }

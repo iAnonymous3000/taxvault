@@ -40,6 +40,7 @@
     },
     "california": {
       "status": "full_year",
+      "spouse_same": "yes",
       "renter": "no",
       "health_coverage_all_year": "yes",
       "bought_without_tax": "no"
@@ -158,7 +159,8 @@
         "from": "Home Lender",
         "state": "received"
       }
-    ]
+    ],
+    "wash_sales": "no"
   },
   "issues": [
     "california.forms",

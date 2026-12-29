@@ -14,6 +14,7 @@
       "exempt_group": "student",
       "exempt_years_before": 3,
       "exempt_all_year": "yes",
+      "followed_rules": "yes",
       "days_current": 360,
       "days_prior1": 350,
       "days_prior2": 340,

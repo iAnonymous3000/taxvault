@@ -1,5 +1,6 @@
 // Shows a document from your device beside the form while you type. The file is drawn in this
-// tab and is not kept. Numbers in a PDF can be clicked to fill the box you were in.
+// tab and is not kept. Numbers in a PDF can be clicked, or picked from a list, to fill the box you
+// were in.
 
 import { html, useEffect, useRef, useState } from "../vendor/ui.js";
 
@@ -28,7 +29,19 @@ async function readPdf(bytes) {
   return pdfjs.getDocument({ data: bytes, isEvalSupported: false, disableAutoFetch: true }).promise;
 }
 
-/** Places of the numbers on a page, as fractions of its size. */
+/** The words that say what an amount is: on the same row before it, or else right above it. */
+function wordsFor(place, items) {
+  const near = items.filter((item) => /[A-Za-z]{3}/.test(item.str) && item !== place.item).map((item) => {
+    const across = place.x - item.transform[4];
+    const up = item.transform[5] - place.item.transform[5];
+    if (Math.abs(up) < 4 && across > 0) return [across / 4, item.str];
+    return [up >= 4 && up < 40 && Math.abs(across) < 160 ? up * 2 + Math.abs(across) : Infinity, item.str];
+  }).filter(([distance]) => distance < Infinity).sort((a, b) => a[0] - b[0]);
+  const inside = place.item.str.slice(0, place.at).trim();
+  return (/[A-Za-z]{3}/.test(inside) ? inside : near[0]?.[1].trim() ?? "").slice(-60);
+}
+
+/** Places of the numbers on a page, as fractions of its size, and the words beside them. */
 async function numbersOn(page, viewport) {
   const { items } = await page.getTextContent();
   const found = [];
@@ -43,13 +56,14 @@ async function numbersOn(page, viewport) {
       found.push({
         text: match[0], left: (x + match.index * each) / viewport.width, top: (y - height) / viewport.height,
         width: (match[0].length * each) / viewport.width, height: (height * 1.25) / viewport.height,
+        words: wordsFor({ item, at: match.index, x: item.transform[4] + (item.width / item.str.length) * match.index }, items),
       });
     }
   }
   return found;
 }
 
-function PdfPage({ page, width }) {
+function PdfPage({ page, width, tell: found }) {
   const canvas = useRef(null);
   const [numbers, setNumbers] = useState([]);
   useEffect(() => {
@@ -62,7 +76,7 @@ function PdfPage({ page, width }) {
     area.height = Math.floor(viewport.height * sharp);
     const task = page.render({ canvas: area, canvasContext: area.getContext("2d"), viewport, transform: [sharp, 0, 0, sharp, 0, 0] });
     task.promise.catch(() => {});
-    numbersOn(page, viewport).then((list) => !stopped && setNumbers(list));
+    numbersOn(page, viewport).then((list) => { if (!stopped) { setNumbers(list); found(page.pageNumber, list); } });
     return () => { stopped = true; task.cancel(); };
   }, [page, width]);
   const pc = (part) => `${part * 100}%`;
@@ -73,15 +87,36 @@ function PdfPage({ page, width }) {
   </div>`;
 }
 
-export function PaperPane() {
+/** The document on screen. The frame holds it, so it stays open from one page to the next. */
+export function usePaper() {
   const [paper, setPaper] = useState(null);
+  useEffect(() => () => paper?.close(), [paper]);
+  return [paper, setPaper];
+}
+
+/** The same numbers as a list, for the keyboard, for screen readers and for small screens. */
+function NumberList({ numbers, label }) {
+  const [chosen, setChosen] = useState("");
+  const [done, setDone] = useState("");
+  const pick = numbers[chosen];
+  return html`<div class="number-list">
+    <div class="box"><label class="label" for="paper-number">Or choose a number from the list</label>
+      <select id="paper-number" value=${chosen} onChange=${(event) => { setChosen(event.currentTarget.value); setDone(""); }}><option value="">Choose</option>${numbers.map((number, index) => html`<option value=${index}>${number.text}${number.words && ` ${number.words}`}</option>`)}</select></div>
+    <button type="button" class="line-button" disabled=${!pick || !label} onClick=${() => { target?.fill(pick.text); setDone(`${pick.text} is in ${label}.`); }}>${label ? "Put it in the box" : "Choose an amount box first"}</button>
+    <p class="hint" role="status">${done}</p>
+  </div>`;
+}
+
+export function PaperPane({ paper, setPaper }) {
   const [problem, setProblem] = useState("");
   const [label, setLabel] = useState(target?.label ?? "");
   const [width, setWidth] = useState(0);
+  const [numbers, setNumbers] = useState({});
   const pane = useRef(null);
   useEffect(() => { tell = setLabel; return () => { tell = () => {}; }; }, []);
-  useEffect(() => { setWidth(pane.current?.clientWidth ?? 340); }, [paper]);
-  useEffect(() => () => paper?.url && URL.revokeObjectURL(paper.url), [paper]);
+  useEffect(() => { setWidth(pane.current?.clientWidth ?? 340); setNumbers({}); }, [paper]);
+  const found = useRef((page, list) => setNumbers((all) => ({ ...all, [page]: list }))).current;
+  const all = Object.values(numbers).flat();
 
   const open = async (event) => {
     const file = event.currentTarget.files?.[0];
@@ -90,13 +125,14 @@ export function PaperPane() {
     setProblem("");
     try {
       if (file.type.startsWith("image/")) {
-        setPaper({ name: file.name, url: URL.createObjectURL(file) });
+        const url = URL.createObjectURL(file);
+        setPaper({ name: file.name, url, close: () => URL.revokeObjectURL(url) });
         return;
       }
       const document = await readPdf(new Uint8Array(await file.arrayBuffer()));
       const count = Math.min(document.numPages, MAX_PAGES);
       const pages = await Promise.all(Array.from({ length: count }, (_, index) => document.getPage(index + 1)));
-      setPaper({ name: file.name, pages, cut: document.numPages > MAX_PAGES });
+      setPaper({ name: file.name, pages, cut: document.numPages > MAX_PAGES, close: () => document.destroy() });
     } catch (error) {
       setProblem(error?.name === "PasswordException" ? "This PDF has a password. Open it in another app and save a copy without one." : "This file could not be opened. Use a PDF or a picture.");
     }
@@ -107,8 +143,9 @@ export function PaperPane() {
     ${problem && html`<p class="error" role="alert">${problem}</p>`}
     ${paper && html`<p class="paper-name">${paper.name}<button type="button" class="link quiet" onClick=${() => setPaper(null)}>Close</button></p>`}
     ${paper?.pages && html`<p class="hint">${label ? html`Click a number to put it in <b>${label}</b>.` : "Click into an amount box first, then click a number in the document."}</p>`}
+    ${all.length > 0 && html`<${NumberList} key=${paper.name} numbers=${all} label=${label} />`}
     ${paper?.url && html`<img src=${paper.url} alt=${`Your document ${paper.name}`} />`}
-    ${width > 0 && paper?.pages?.map((page) => html`<${PdfPage} key=${page.pageNumber} page=${page} width=${width} />`)}
+    ${width > 0 && paper?.pages?.map((page) => html`<${PdfPage} key=${page.pageNumber} page=${page} width=${width} tell=${found} />`)}
     ${paper?.cut && html`<p class="hint">Only the first ${MAX_PAGES} pages are shown.</p>`}
   </div>`;
 }
