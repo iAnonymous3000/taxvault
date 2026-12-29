@@ -8,7 +8,7 @@
 //   open       what the IRS leaves out. Nothing is guessed: `tries` has the answers that were tried.
 //   result     what came out. A box that differs is there as [IRS, TaxVault].
 //   reasons    who is right about each difference, and where the IRS says so.
-//   proof      a second run with other inputs, which shows that these reasons explain every amount.
+//   proof      a run without what TaxVault does not cover. It shows that every other amount is the same.
 //   notes      where a return contradicts itself or the forms of 2026.
 // Boxes have the names of web/forms/2026/maps.json. A box without a name there is described in words.
 // Addresses of employers, signatures, preparers and attached letters are left out.

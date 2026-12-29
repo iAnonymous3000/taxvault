@@ -14,8 +14,8 @@ Checked on December 28, 2026, against the IRS and California documents published
 | Premium tax credit, worked out from the income and the share to pay in PolicyEngine US | 284 of the same households | All within $12 |
 | Form 1040-NR against Tax-Calculator with the rules for nonresidents | 5,355 of 6,000 random returns | All within $15 |
 | Returns worked line by line from the official forms, outside the program | 9 returns, 185 lines | 182 lines show the same amount. The other 3 stay blank, as the forms say |
-| The made-up returns that the IRS publishes for testing tax software, box by box | All 12 for Form 1040 and Form 1040-NR | The IRS prints results for 3 of them. One agrees in every amount, one differs, and TaxVault stops on the third. [All 12 are listed below](#the-test-returns-of-the-irs) |
-| Ordinary situations, almost all from separate reviews, with the right result worked out from the official documents | 141 returns | All met what is stored for them, after the corrections described below. That is a federal amount for 108, and the reason why TaxVault stops for the other 33. One also tests a California amount |
+| The made-up returns that the IRS publishes for testing tax software, box by box | All 12 for Form 1040 and Form 1040-NR | The IRS prints results for 3 of them. One agrees in every amount, and TaxVault stops on the other two. [All 12 are listed below](#the-test-returns-of-the-irs) |
+| Ordinary situations, almost all from separate reviews, with the right result worked out from the official documents | 142 returns | All met what is stored for them, after the corrections described below. That is a federal amount for 108, and the reason why TaxVault stops for the other 34. One also tests a California amount |
 | The amounts, rates and payment dates that the calculation uses | 367 figures | Typed a second time from the official documents by automated readers who had not seen the first list. The two lists are equal. A test finds amounts and rates that stand in the calculation code instead. Ages and numbers of months are in the code, and not on the lists |
 | The federal, earned income credit and California tables | 4,468 rows | Every row matches the published rates |
 | Filled IRS forms | 100 returns | Every number, name and text was read back from the PDF, inside its own box |
@@ -76,6 +76,8 @@ Four more situations came with a later correction, for students and trainees fro
 
 Three more came with a correction for new businesses, after the comparison with the [test returns of the IRS](#the-test-returns-of-the-irs). Costs from before the opening could be typed in as other costs, and TaxVault deducted all of them at once. The law allows nothing before the year of the opening. From then on it allows up to $5,000 at once and spreads the rest over 180 months, on Form 4562-B. TaxVault does not have that form. It now asks when the business opened and what was spent before. It stops above $5,000, and a business that is not open yet has to come out of the return.
 
+One more came after the same comparison. A designer who claims the credit for the health insurance of her workers needs Form 3800. TaxVault said nothing about it. Now it stops.
+
 ## The households that differ
 
 Two final amounts differ. Both come from rounding to whole dollars right at the edge of a rule. The IRS allows rounding, and whoever rounds has to round every amount. TaxVault always does.
@@ -112,7 +114,7 @@ Every year the IRS publishes made-up returns, and makers of tax software send th
 | [Form 1040, scenario 4](https://www.irs.gov/pub/irs-efile/1040-mef-ats-scenario-4-09222026.pdf) | A blind student with a job and two children, who claims credits that were denied before | No | Stops. It has no Form 8862, which is needed after a credit was denied. |
 | [Form 1040, scenario 5](https://www.irs.gov/pub/irs-efile/1040-mef-ats-scenario-5-09222026.pdf) | A job, and a refund split between two accounts | No | Can be prepared. The refund goes to one account, because TaxVault leaves out Form 8888. |
 | [Form 1040, scenario 6](https://www.irs.gov/pub/irs-efile/1040-mef-ats-scenario-6-09222026.pdf) | An 18-year-old with a job, slot machine winnings and a share in a gambling partnership | No | Stops. It does not take a Schedule K-1 from a partnership. |
-| [Form 1040, scenario 12](https://www.irs.gov/pub/irs-efile/ty26-1040-ats-scenario-12.pdf) | A job and a design business, with a bought clean energy credit and a deduction for an energy-efficient building | Yes | Differs. The IRS comes to a refund of $8,097, and TaxVault to $3,071 to pay. TaxVault leaves out the credit and the building deduction, where the IRS is right. The IRS leaves out the deduction for business income, where TaxVault is right. If the business started in 2026, which the IRS leaves open, TaxVault stops instead. |
+| [Form 1040, scenario 12](https://www.irs.gov/pub/irs-efile/ty26-1040-ats-scenario-12.pdf) | A job and a design business, with a bought clean energy credit and a deduction for an energy-efficient building | Yes | Stops. It has no Form 3800 for the bought credit, no Form 7205 for the deduction for the building, and no Form 4562-B if the business started in 2026, which the IRS leaves open. |
 | [Form 1040, scenario 13](https://www.irs.gov/pub/irs-efile/ty26-1040-ats-scenario-13.pdf) | A job, a farm, a partnership that sold farmland, overtime pay and a car loan | Yes | Stops. It has no Schedule F for the farm and does not take a Schedule K-1 from a partnership. |
 | [Form 1040, scenario 14](https://www.irs.gov/pub/irs-efile/ty26-1040-ats-scenario-14.pdf) | A job and two children, with the earned income credit | Yes | Agrees. All 50 amounts are the same, with a refund of $9,348. |
 | [Form 1040-NR, scenario 1](https://www.irs.gov/pub/irs-efile/1040NR-mef-ats-scenario-1-09222026.pdf) | A visitor from the United Kingdom with a job, a consulting business and money from an IRA | No | Stops. The printed days make this person a U.S. resident from April 8 on, and TaxVault does not prepare a return for a year with two statuses. |
@@ -123,24 +125,22 @@ The IRS prints results for only 3 of the 12. The others show what goes in and no
 
 **Scenario 14 agrees.** All 50 amounts are the same. In 3 of them the IRS writes a zero where TaxVault leaves the box empty. Thirteen more boxes with ticks, words or bank numbers are not the same, and none of them changes an amount. In two of these the IRS follows the form more closely: it writes son and daughter on Schedule EIC, and TaxVault writes child.
 
-**Scenario 12 differs**, for three reasons:
+**Scenario 12 was wrong at first.** The IRS comes to a refund of $8,097. TaxVault came to $3,071 to pay, for three reasons:
 
-| Line | IRS | TaxVault | Why | Who is right |
+| What | IRS | TaxVault | Effect on the result | Who is right |
 | --- | --- | --- | --- | --- |
-| Schedule C, line 31, profit | $8,661 | $13,661 | TaxVault leaves out the deduction for energy-efficient buildings (Form 7205), here $5,000 | IRS |
-| Form 1040, line 13b, deduction for business income | Empty | $2,539 | The IRS does not take it and gives no reason. Form 8995 allows it | TaxVault |
-| Form 1040, line 20, credits | $10,000 | Empty | TaxVault leaves out credits for businesses (Form 3800) | IRS |
-| Result | Refund of $8,097 | $3,071 to pay | All three | |
+| A bought credit for clean energy (Form 3800) | $10,000 | Left out | $10,000 | IRS |
+| The deduction for an energy-efficient building (Form 7205) | $5,000 | Left out | $1,520 | IRS |
+| The deduction for business income (Form 8995) | Not taken, and no reason given | Taken. It is $1,610 with the right profit | $352 the other way | TaxVault |
 
-With these three set aside, every amount is the same. The About page names both things that TaxVault leaves out. The return itself says nothing about them.
+TaxVault left out the first two without a word on the return. Only the About page named them. It now asks about both, and stops, because it has neither form. With these three set aside, every amount is the same. A test still checks that.
 
-**What the IRS leaves out was not guessed.** Birthdays, citizenship and other answers are often missing. For the three returns that TaxVault can finish, it ran with different answers to each of them. That makes 96 versions of scenario 14, 1,152 of scenario 12 and 16 of scenario 5. All versions of 14 agree. In half of the versions of 12, the business started in 2026. The IRS leaves that box empty, but it spreads start-up costs of $10,000 from January 1, 2026 on. There TaxVault stops, because it does not have Form 4562-B. In a third of the others, the return for 2025 was a joint one with less tax. There it stops for Form 2210. With the lower tax of the IRS it would not.
+**What the IRS leaves out was not guessed.** Birthdays, citizenship and other answers are often missing. For the two returns that TaxVault can finish, it ran with different answers to each of them. That makes 96 versions of scenario 14 and 16 of scenario 5. All versions of 14 agree.
 
-**In ten of the 12 returns, something does not fit together or does not fit the rules.** In scenario 13, for example, Form 1062 takes the same gain off twice. Two of the three people with Form 1040-NR would file Form 1040 instead: the first page calls one of them a citizen, and the other was here for 328 days. The files in [validation/irs](../validation/irs) list these places under `notes`, next to the inputs, every printed box and who is right about each difference.
+**In ten of the 12 returns, something does not fit together or does not fit the rules.** In scenario 13, for example, Form 1062 takes the same gain off twice. Two of the three people with Form 1040-NR would file Form 1040 instead: the first page calls one of them a citizen, and the other was here for 328 days. The files in [validation/irs](../validation/irs) list these places under `notes`, next to the inputs, every printed box and the reason for each difference.
 
-**Not corrected yet.** The comparison also led to three gaps in TaxVault. One is closed: it now asks about costs from before a business opened. Two are left:
+**Not corrected yet.** The comparison also led to two more gaps in TaxVault. One is closed: it now asks about costs from before a business opened. One is left:
 
-- A credit for businesses or the deduction for energy-efficient buildings is left out without a word on the return.
 - Patrons of a farm cooperative, who sell or buy through it, cannot use Form 8995 for the deduction for business income. TaxVault does not ask about it. This is rare, because TaxVault already stops on a farm.
 
 The list of the IRS has three more returns, one with Form 4868 for more time and two with Form 1040-SS. TaxVault has neither form.
@@ -168,7 +168,7 @@ Neither model covers these. They rest on the nine returns, on the situations fro
 
 ```sh
 npm run check                                        # everything except the two models
-node validation/compare_irs.mjs 1040-12              # every difference of one test return of the IRS
+node validation/compare_irs.mjs 1040-14              # every difference of one test return of the IRS
 
 cargo build -p taxvault-engine --examples
 python3 -m venv .venv                                # with Python 3.13 or 3.14

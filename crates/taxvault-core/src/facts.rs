@@ -515,6 +515,8 @@ model! {
         pub casualty: bool,
         pub adoption: bool,
         pub energy_or_vehicle_credit: bool,
+        /// A credit on Form 3800, or the deduction for an energy-efficient commercial building (Form 7205).
+        pub business_credit: bool,
         pub registered_domestic_partner: bool,
         /// Got money from a foreign trust, set one up or put money in one (Form 3520).
         pub foreign_trust: bool,

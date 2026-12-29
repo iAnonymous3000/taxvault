@@ -1525,6 +1525,12 @@ pub fn screening(facts: &Return, track: Track, issues: &mut Issues) {
             "Several of these credits ended during 2025 and 2026, and the rest need Forms 5695, 8936 or 8911.",
         ),
         (
+            s.business_credit,
+            "business_credit",
+            "You claim a tax credit for a business or the deduction for an energy-efficient commercial building",
+            "The credits go on Form 3800 and the deduction on Form 7205. Some of the credits also lower the costs on Schedule C.",
+        ),
+        (
             s.registered_domestic_partner,
             "rdp",
             "You are in a registered domestic partnership",

@@ -58,7 +58,7 @@ export const LEFT_OUT = [
   "Contributions of a business owner to a solo 401(k) or a SIMPLE plan, and the higher share of meal costs for truck drivers",
   "A business that both spouses run together. You can split it yourself and enter one part for each. For costs from before it opened, $5,000 is the limit for both parts together.",
   "The new deductions for tips and overtime when they are on a Form 1099",
-  "Rare business deductions, such as depletion and the costs of energy-efficient buildings",
+  "Rare business deductions, such as depletion",
   "Exemptions from self-employment tax for the fees of a notary public, for some religious groups and under agreements with other countries, and the optional methods on Schedule SE",
   "Bond premium, and interest you paid to the seller of a bond. Both stay in your taxable interest.",
   "The line on Schedule B for interest and dividends that belong partly to someone else. You enter only your part.",
@@ -71,7 +71,7 @@ export const LEFT_OUT = [
   "A parent whom several people support together, none of them with more than half (Form 2120)",
   "On Schedule A: foreign tax, interest on money borrowed to invest, classroom costs above $350, work costs of disabled people and other rare deductions",
   "On Schedule 1: travel of reservists and performing artists, moving costs of the armed forces, and legal fees in discrimination cases",
-  "Credits for elderly or disabled people, for mortgage credit certificates, for fuel, and for businesses (Schedule R, Forms 8396, 4136 and 3800)",
+  "Credits for elderly or disabled people, for mortgage credit certificates and for fuel (Schedule R, Forms 8396 and 4136)",
   "Care from 2025 that you paid for in 2026",
   "The other way to figure the premium credit for the year you married",
   "State tax and costs that lower the net investment income tax",
@@ -84,9 +84,8 @@ export const LEFT_OUT = [
 /** The made-up returns that the IRS publishes for testing tax software. docs/validation.md has all of them. */
 export const IRS_RETURNS = {
   agrees: "1 agrees in every amount: a job and two children, with the earned income credit.",
-  differs: "1 differs: a job and a design business. The IRS comes to a refund of $8,097, and TaxVault to $3,071 to pay. TaxVault leaves out a credit for businesses and the deduction for energy-efficient buildings, and the IRS leaves out the deduction for business income. If that business started in 2026, which the IRS leaves open, TaxVault stops instead.",
   prepared: "1 can be prepared, but the IRS prints no results to compare: a job, and a refund split between two accounts.",
-  stops: "9 stop, because TaxVault does not cover something on them: a household employee, a statutory employee, a farm, rent, a Schedule K-1, a loss from a disaster, a credit that was denied before, or a year with two residency statuses.",
+  stops: "10 stop, because TaxVault does not cover something on them: a household employee, a statutory employee, a tax credit for a business, a farm, rent, a Schedule K-1, a loss from a disaster, a credit that was denied before, or a year with two residency statuses.",
 };
 
 export const STATES_COVERED = [

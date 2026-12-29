@@ -56,6 +56,7 @@ TaxVault says so and stops when one of these comes up. The app has the full list
 - Goods for sale, depreciation, equipment over $2,500, and more than $5,000 spent before a business opened
 - After-tax IRA money and Roth conversions (Form 8606), stock options, foreign earned income and foreign funds
 - The business income deduction above $201,750 of taxable income ($403,500 on a joint return)
+- Credits for a business (Form 3800) and the deduction for energy-efficient commercial buildings (Form 7205)
 - Dual-status years, treaty claims for investment gains, a child two people both want to claim, and community income that has to be split with a spouse or former spouse
 
 It leaves out some things that are allowed, so a person can pay more than the law asks. Examples are actual home office and car costs, bond premium, the deductions for tips and overtime on Forms 1099, and the credit for elderly or disabled people. The app lists these under About too.

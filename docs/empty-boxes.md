@@ -112,7 +112,8 @@ Boxes go by their line on the form. The few without a line go by their field nam
 | --- | --- | --- |
 | `5a` `6f` `6i` `6j` `6m` | Clean energy and vehicle credits | Stops: A credit for solar power |
 | `5b` `6e` | Reserved | Not used |
-| `6a` `6k` `f2_22` `6z` | Credits for a business and other rare credits | Left out |
+| `6a` | Credits for a business (Form 3800) | Stops: A tax credit for a business |
+| `6k` `f2_22` `6z` | Other rare credits | Left out |
 | `6b` `6h` | Credits left from an earlier year | Stops: Something left over from an earlier year |
 | `6c` | Adoption credit | Stops: Adoption costs |
 | `6d` | Credit for the elderly or disabled | Left out |
@@ -122,7 +123,7 @@ Boxes go by their line on the form. The few without a line go by their field nam
 | `12` | Fuel tax credit | Left out |
 | `13a` | Tax paid by a fund (Form 2439) | Stops: A less common investment |
 | `13b` | Income paid back that was taxed earlier | Stops: Something left over from an earlier year |
-| `13c` to `13z` | Energy payments, section 965, farmland sales and rare payments | Stops: A credit for solar power; Farm income; Sale of a home or other real estate |
+| `13c` to `13z` | Energy payments, section 965, farmland sales and rare payments | Stops: A credit for solar power; A tax credit for a business; Farm income; Sale of a home or other real estate |
 | `14` | Total of lines 13a to 13z | Not used. All of them are empty |
 
 ## Schedule 3-A
@@ -160,9 +161,10 @@ Boxes go by their line on the form. The few without a line go by their field nam
 | `c1_6` | Statutory employee | Stops: box 13 of Form W-2 |
 | `4` `c2_1` to `42` | Goods for sale | Stops: the question about goods |
 | `6` | Other business income | Not used. All of it goes on line 1 |
-| `12` `27a` | Depletion, energy efficient buildings | Left out |
+| `12` | Depletion | Left out |
 | `13` | Depreciation | Stops: the equipment question of each business |
 | `14` `19` | Benefits and pensions for employees | Not used. They go with the other costs |
+| `27a` | Energy-efficient commercial buildings (Form 7205) | Stops: A tax credit for a business |
 | `c1_7[1]` | Money in the business that is not at risk | Stops: the question that comes up with a loss |
 
 ## Schedule D

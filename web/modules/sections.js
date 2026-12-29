@@ -1243,7 +1243,7 @@ export const SITUATION_GROUPS = [
   ["Money you paid or set aside", ["hsa", "adjustments", "car_loan", "itemized", "care", "education", "marketplace", "payments"]],
 ];
 export const SCREENING_GROUPS = [
-  ["Property and businesses", ["rental", "k1", "farm", "home_sale", "casualty", "energy_or_vehicle_credit"]],
+  ["Property and businesses", ["rental", "k1", "farm", "business_credit", "home_sale", "casualty", "energy_or_vehicle_credit"]],
   ["Work and pay", ["stock_options", "foreign_income", "household_employee", "clergy", "unusual_pay"]],
   ["Family", ["alimony", "adoption", "registered_domestic_partner", "trust_or_estate"]],
   ["Investments and accounts", ["foreign_trust", "opportunity_fund", "unusual_investment", "unusual_account"]],
@@ -1265,6 +1265,7 @@ export const SCREENING = [
   ["casualty", "A loss from a disaster or theft"],
   ["adoption", "Adoption costs"],
   ["energy_or_vehicle_credit", "A credit for solar power at home, an electric car or a charger", "For 2026 that is only a solar credit carried over from 2025, an electric car you ordered by September 30, 2025 and got in 2026, or a charger installed by June 30, 2026. Solar panels, heat pumps, insulation and cars bought in 2026 bring no credit, so do not mark this for them"],
+  ["business_credit", "A tax credit for a business, or the deduction for an energy-efficient commercial building", "For example a credit for the health insurance, the retirement plan or the paid family leave of your workers, for the tax on their tips, for making your business accessible to disabled people, or one that you bought (Form 3800). The deduction (Form 7205) can also go to the designer of a public building. Do not mark this for the business income deduction, which TaxVault figures for you"],
   ["registered_domestic_partner", "A registered domestic partnership"],
   ["foreign_trust", "Money from, or put into, a foreign trust, or a share of 10% or more in a company outside the United States", "For citizens and residents, also shares, bonds or loans abroad that are not in an account, if everything you own abroad was worth more than $50,000 on December 31, 2026, or $75,000 on any day. On a joint return, that is $100,000 and $150,000"],
   ["opportunity_fund", "An investment in a qualified opportunity fund, even if you did not sell it", "The gain you put off is taxed for 2026"],
