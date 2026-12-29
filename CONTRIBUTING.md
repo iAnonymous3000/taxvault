@@ -30,6 +30,8 @@ npm run check
 
 It checks the vendored libraries, lints, runs the unit tests, fills the IRS forms and reads the values back, runs the Rust checks, and goes through the app in a desktop and a phone browser. `ALL_BROWSERS=1 npm run test:browser` adds Firefox and Safari's engine.
 
+The browser tests start a server of their own, on a port that belongs to the folder. So they always test the folder you start them in, also while `npm start` or the tests of another folder are running. If a program already uses that port, the run stops before the first test. End that program, or choose another port with `TEST_PORT=4199 npm run test:browser`. For two runs from one folder at the same time, give one of them another port and an `--output` folder of its own.
+
 If you change how tax is calculated, also run the comparisons in [docs/validation.md](docs/validation.md).
 
 ## Where things go
