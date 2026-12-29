@@ -143,10 +143,10 @@ function Pdf({ from }) {
   </div>`;
 }
 
-/** What the lone Form 8843 still needs. The person signs it like a return. */
+/** What the lone Form 8843 still needs. The person signs it like a return, and only the lists tell whether it is enough. */
 function open8843() {
   const { facts, result } = store;
-  const about = (issue) => /^(unread\.)?(f8843|oi|residency|nonresident)\./.test(issue.code);
+  const about = (issue) => /^(unread\.)?(f8843|oi|residency|nonresident|list|situations)\.|^screening\.answered$/.test(issue.code);
   const letters = unprintable([facts, identity]);
   return [
     ...missing8843({ facts, identity }).map((words) => `Enter ${words}`),

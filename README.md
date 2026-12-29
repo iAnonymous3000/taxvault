@@ -34,7 +34,7 @@ Then open the address it prints, `http://127.0.0.1:4173`. The local server answe
 
 A finished packet needs all of this: covered situations only, every question answered, every point checked, every entry compared, final IRS forms, your numbers, and your own confirmation. Anything less is marked "Review copy, do not file" on each page.
 
-A question without an answer is never read as a "no", and the main boxes of each paper cannot be left empty. A box to tick counts as not marked until you tick it, and a box that is often empty on the real paper, such as box 2a of Form 1099-DIV, counts as empty. The last step puts every entry next to its paper, so that a missed box shows up.
+A question without an answer is never read as a "no", and the main boxes of each paper cannot be left empty. A box to tick counts as not marked until you tick it, and a box that is often empty on the real paper, such as box 2a of Form 1099-DIV, counts as empty. The last step puts every entry next to its paper, so that a missed box shows up. If a newer version adds or rewords an entry on the list of what happened in 2026, or on the list of situations it does not prepare, your saved return asks you to look at that list again.
 
 ## What it covers
 

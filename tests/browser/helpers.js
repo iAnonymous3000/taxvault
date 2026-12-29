@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test as base } from "@playwright/test";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { listsNow } from "../../web/modules/questions.js";
 
 const KEY = "taxvault-2026";
 export const example = async (name) => JSON.parse(await readFile(new URL(`../../web/examples/${name}.json`, import.meta.url), "utf8"));
@@ -33,9 +34,9 @@ export async function load(page, address) {
   }
 }
 
-/** Opens the app with a return already in the tab. */
+/** Opens the app with a return already in the tab. Its lists were confirmed as they are now, unless `app` says otherwise. */
 export async function open(page, facts, hash = "#/start", app = {}) {
-  await page.addInitScript(([key, value]) => { if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, value); }, [KEY, JSON.stringify({ facts, app })]);
+  await page.addInitScript(([key, value]) => { if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, value); }, [KEY, JSON.stringify({ facts, app: { lists: listsNow(), ...app } })]);
   await load(page, `/${hash}`);
   await expect(page.locator("h1").first()).toBeVisible();
 }

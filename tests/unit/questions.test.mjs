@@ -1,19 +1,19 @@
 // Every open item has to lead to its question. The screens also have to notice what the engine
-// cannot see: text no box could read, papers that arrived and were never entered, and a person who is
-// listed twice.
+// cannot see: text no box could read, papers that arrived and were never entered, a person who is
+// listed twice, and a list with entries that nobody has seen.
 import { describe, expect, it } from "vitest";
-import { allItems, formOf, isBlank, papersOf, questions, questionsOf } from "../../web/modules/questions.js";
+import { allItems, formOf, isBlank, listsNow, papersOf, questions, questionsOf } from "../../web/modules/questions.js";
 import { SCREENING, SCREENING_GROUPS, screenFor, SITUATION_GROUPS, SITUATIONS } from "../../web/modules/sections.js";
 import { keysAfterRemoval } from "../../web/modules/values.js";
 import { CASES, from } from "./cases.mjs";
 import { EXAMPLES, example, run } from "./engine.mjs";
 import { get, onScreen, put } from "./screen.mjs";
 
-/** What the screens add to the engine's items. */
+/** What the screens add to the engine's items. The lists were confirmed as they are now, unless `app` says otherwise. */
 function own(facts, app = {}, said) {
   const result = run(facts);
   const engine = new Set(result.issues);
-  return allItems(facts, app, result, questions(facts, result), said).filter((item) => !engine.has(item));
+  return allItems(facts, { lists: listsNow(), ...app }, result, questions(facts, result), said).filter((item) => !engine.has(item));
 }
 /** Drawn by the pages with a design of their own. */
 const LAST_WORD = ["situations.answered", "screening.answered", "choices.income_complete"];
@@ -136,7 +136,7 @@ describe("text that no box can read", () => {
   it("is not also called an empty box", () => {
     const open = put(facts, "you.date_of_birth", "");
     const result = run(open);
-    const items = allItems(open, { unread: { "you.date_of_birth": "31/31/1990" } }, result, questions(open, result));
+    const items = allItems(open, { lists: listsNow(), unread: { "you.date_of_birth": "31/31/1990" } }, result, questions(open, result));
     expect(result.issues.filter((issue) => issue.code === "people.you.dob")).toHaveLength(1);
     expect(items.filter((issue) => issue.level === "fix").map((issue) => issue.code)).toEqual(["unread.you.date_of_birth"]);
   });
@@ -173,6 +173,73 @@ describe("a person who is listed twice", () => {
     expect(codes(child, { ...child, first_name: "Kim" })).toEqual([]);
     expect(codes(child, { ...child, date_of_birth: "2019-05-02" })).toEqual([]);
     expect(codes({ ...child, first_name: "", date_of_birth: "" }, { ...child, first_name: "", date_of_birth: "" })).toEqual([]);
+  });
+});
+
+describe("a list that was confirmed in an earlier version", () => {
+  const { facts } = example("single_wages");
+  const entries = [...SITUATIONS.map((entry) => ["situations", ...entry]), ...SCREENING.map((entry) => ["screening", ...entry])];
+  const earlier = (name, change) => {
+    const lists = listsNow();
+    change(lists[name]);
+    return { lists };
+  };
+
+  it.each(entries)("is open again when %s.%s is new", (name, key, label) => {
+    const items = own(facts, earlier(name, (list) => { delete list[key]; }));
+    expect(items).toMatchObject([{ level: "fix", paths: [`${name}.${key}`, `${name}.answered`] }]);
+    expect(items[0].detail).toContain(`"${label}"`);
+    expect(screenFor(items[0].section, items[0].code)).toBe("situations");
+  });
+
+  /** What `look` finds while an entry of a list says something else. */
+  const reworded = (entry, words, look) => {
+    const before = [...entry];
+    try {
+      Object.assign(entry, words);
+      return look();
+    } finally {
+      entry.splice(0, entry.length, ...before);
+    }
+  };
+
+  it.each([["situations", "label", 1, SITUATIONS], ["situations", "form", 2, SITUATIONS], ["screening", "label", 1, SCREENING], ["screening", "hint", 2, SCREENING]])("is open again when on the list %s the %s of an entry says something else", (name, _, part, list) => {
+    const lists = listsNow();
+    const entry = list.find((words) => words[part]);
+    const label = part === 1 ? `${entry[1]}, and one more thing` : entry[1];
+    const items = reworded(entry, { [part]: `${entry[part]}, and one more thing` }, () => own(facts, { lists }));
+    expect(items).toMatchObject([{ paths: [`${name}.${entry[0]}`, `${name}.answered`], detail: expect.stringContaining(`"${label}"`) }]);
+  });
+
+  it("reads what earlier versions kept about an entry", () => {
+    // Saved returns hold these. If one changes, all of them are asked about every entry again.
+    const kept = (words) => reworded(SCREENING[0], words, () => listsNow().screening[SCREENING[0][0]]);
+    expect(kept({ 1: "Rent from a home", 2: "Also from a room" })).toBe("22011l33qgyeb");
+    expect(kept({ 1: "Rent from a home", 2: undefined })).toBe("gf59ib8twlte");
+  });
+
+  it("names a few of many changes, and leads to all of them in the order of the page", () => {
+    const keys = SCREENING_GROUPS.flatMap(([, group]) => group).slice(0, 9);
+    const [item] = own(facts, earlier("screening", (list) => { for (const key of keys) delete list[key]; }));
+    expect(item.detail).toContain(`"${SCREENING.find(([key]) => key === keys[2])[1]}" and 6 more. `);
+    expect(item.paths).toEqual([...keys.map((key) => `screening.${key}`), "screening.answered"]);
+  });
+
+  it("is open again as a whole when the return does not tell what it said", () => {
+    const items = own(facts, { lists: undefined });
+    expect(items.map((item) => item.paths)).toEqual([["situations.answered"], ["screening.answered"]]);
+    expect(items.map((item) => item.detail)).toEqual([0, 1].map(() => expect.stringContaining("It may have new entries")));
+  });
+
+  it("stays confirmed when an entry is gone, and while nothing has changed", () => {
+    expect(own(facts)).toEqual([]);
+    expect(own(facts, earlier("screening", (list) => { list.prepared_by_now = "old words"; }))).toEqual([]);
+  });
+
+  it("is asked for once when it was never confirmed", () => {
+    const open = { ...facts, situations: { ...facts.situations, answered: false }, screening: { ...facts.screening, answered: false } };
+    expect(own(open, { lists: {} })).toEqual([]);
+    expect(run(open).issues.filter((item) => item.level === "fix").map((item) => item.code).sort()).toEqual(["screening.answered", "situations.answered"]);
   });
 });
 

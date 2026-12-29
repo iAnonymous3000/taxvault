@@ -1,9 +1,9 @@
 // Which questions are on screen, which one each open item is about, and what the screens notice by
 // themselves before the engine sees anything: text that cannot be read, papers that arrived and
-// were never entered, and a person who is listed twice.
+// were never entered, a person who is listed twice, and a list with entries that nobody has seen.
 
-import { isOpen, LISTS, SECTIONS } from "./sections.js";
-import { MONTHS } from "./values.js";
+import { isOpen, LISTS, SCREENING, SCREENING_GROUPS, SECTIONS, SITUATION_GROUPS, SITUATIONS } from "./sections.js";
+import { fingerprint, inWords, MONTHS } from "./values.js";
 
 const at = (from, path) => path.split(".").reduce((part, key) => part?.[key], from);
 export const isBlank = (value) => value === undefined || value === null || value === "" || value === "unanswered";
@@ -274,6 +274,7 @@ function placesOf(code) {
  * behind one item. An item about a whole page has none.
  */
 export function questionsOf(issue, shown, facts) {
+  if (issue.paths) return issue.paths;
   if (issue.path) return shown.has(issue.path) ? [issue.path] : [];
   const found = placesOf(issue.code).flatMap((place) => {
     if (!place.includes("*")) return shown.has(place) ? [place] : [];
@@ -419,6 +420,40 @@ function twiceItems(facts) {
   return out;
 }
 
+const inOrder = (groups, list) => groups.flatMap(([, keys]) => keys.map((key) => list.find(([name]) => name === key)));
+/** The two lists that a person confirms as a whole, with their entries in the order of the page. */
+export const CONFIRMED = {
+  situations: { heading: "Mark what applies to 2026", entries: inOrder(SITUATION_GROUPS, SITUATIONS) },
+  screening: { heading: "Situations TaxVault does not prepare", entries: inOrder(SCREENING_GROUPS, SCREENING) },
+};
+const wording = ([, label, hint = ""]) => fingerprint([label, hint]);
+
+/** What the lists say now, entry by entry. The return keeps it for each list that the person confirms. */
+export const listsNow = () => Object.fromEntries(Object.entries(CONFIRMED).map(([name, { entries }]) => [name, Object.fromEntries(entries.map((entry) => [entry[0], wording(entry)]))]));
+
+/**
+ * A list is confirmed as it was at that time, and a return can be opened in a later version. The list
+ * is open again if an entry is new or says something else, or if the return does not tell what it said.
+ */
+function listItems(facts, app) {
+  return Object.entries(CONFIRMED).filter(([name]) => facts[name]?.answered).flatMap(([name, { heading, entries }]) => {
+    const read = app.lists?.[name];
+    const changed = entries.filter((entry) => read?.[entry[0]] !== wording(entry));
+    if (!changed.length) return [];
+    const item = { level: "fix", section: name, code: `list.${name}` };
+    const last = `${name}.answered`;
+    if (!read) {
+      return [{ ...item, paths: [last], title: `Go through the list "${heading}" again`, detail: "It may have new entries since you confirmed it. Mark what applies to you, and then confirm the list again." }];
+    }
+    const labels = changed.map(([, label]) => `"${label}"`);
+    const named = labels.length > 4 ? [...labels.slice(0, 3), `${labels.length - 3} more`] : labels;
+    return [{
+      ...item, paths: [...changed.map(([key]) => `${name}.${key}`), last], title: `Look at what is new on the list "${heading}"`,
+      detail: `Since you confirmed it, TaxVault added or changed ${inWords(named)}. Mark what applies to you, and then confirm the list again.`,
+    }];
+  });
+}
+
 /**
  * The engine's items together with those of the screens, which keep the return open like any other.
  * The same gap is listed once: a box with text in it is not also called empty.
@@ -436,5 +471,6 @@ export function allItems(facts, app, result, shown, said) {
     ...typed,
     ...paperItems(facts, said).filter((item) => !raised.has(`situations.${item.section}`)),
     ...twiceItems(facts),
+    ...listItems(facts, app),
   ];
 }

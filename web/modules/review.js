@@ -32,8 +32,9 @@ function Finding({ issue, here }) {
   const elsewhere = page !== here;
   const done = issue.level === "review" && isReviewed(issue);
   const lead = issue.level === "fix" && (elsewhere || path || entry);
-  // The question itself is on this page, with its own explanation. Only what is wrong with an answer needs words.
-  const plain = lead && !elsewhere && path && isBlank(get(path)) && unread(path) === undefined;
+  // The question itself is on this page, with its own explanation. Only what is wrong with an answer, or
+  // new on a list, needs words.
+  const plain = lead && !elsewhere && path && !issue.paths && isBlank(get(path)) && unread(path) === undefined;
   return html`<li class=${`finding ${issue.level} ${done ? "checked" : ""}`}>
     <p class="finding-title">${lead ? html`<${To} issue=${issue}>${issue.title}</${To}>` : issue.title}</p>
     ${!done && !plain && html`<${Words} issue=${issue} />`}

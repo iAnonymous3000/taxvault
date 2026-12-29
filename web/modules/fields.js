@@ -33,11 +33,14 @@ function useSeek(path) {
 /** Whether the question a link asked for is this one, or inside this part. */
 const isSought = (path) => store.target === path || store.target.startsWith(`${path}.`);
 
-/** A question the return still needs. Nothing is said on a page that the person has not finished with. */
-const isAsked = (path) => store.asks.has(path) && isSeen(location.hash.split("/")[1]);
+/**
+ * A question the return still needs. Nothing is said on a page that the person has not finished with,
+ * unless it has words of its own (`text`): those are about something that was finished before.
+ */
+const isAsked = (path, text) => store.asks.has(path) && (Boolean(text) || isSeen(location.hash.split("/")[1]));
 /** One answer is there, and it can be the wrong one. A list can have gaps. */
 const isGiven = (value) => !isBlank(value) && value !== false && !Array.isArray(value);
-const Asked = ({ path }) => isAsked(path) && html`<span class="asked">${isGiven(get(path)) ? "Check this answer" : "Still to answer"}</span>`;
+const Asked = ({ id, path, text }) => isAsked(path, text) && html`<span class="asked" id=${id}>${text ?? (isGiven(get(path)) ? "Check this answer" : "Still to answer")}</span>`;
 
 function Label({ def, id, path }) {
   return html`<span class="label-row"><label class="label" for=${id}>${def.box && html`<b class="box-number">${def.box}</b> `}${def.label}</label>${path && html`<${Asked} path=${path} />`}</span>`;
@@ -172,10 +175,11 @@ const Pick = ({ def, path }) => {
 
 function Check({ def, path, value, onChange }) {
   const id = useId();
+  const asked = path && isAsked(path, def.asked) ? `${id}-asked` : undefined;
   return html`<div class=${`check ${width(def)}`} data-path=${path} ref=${useSeek(path)}>
-    ${path && html`<${Asked} path=${path} />`}
+    ${asked && html`<${Asked} id=${asked} path=${path} text=${def.asked} />`}
     <label class="option">
-      <input id=${id} type="checkbox" checked=${Boolean(value ?? get(path))} onChange=${(event) => (onChange ?? ((on) => set(path, on)))(event.currentTarget.checked)} />
+      <input id=${id} type="checkbox" aria-describedby=${asked} checked=${Boolean(value ?? get(path))} onChange=${(event) => (onChange ?? ((on) => set(path, on)))(event.currentTarget.checked)} />
       <span class="tick" aria-hidden="true"></span>
       <span class="option-text">${def.box && html`<b class="box-number">${def.box}</b> `}${def.label}${def.hint && html`<small>${def.hint}</small>`}</span>
     </label>

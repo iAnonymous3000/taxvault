@@ -1,7 +1,7 @@
 // The return being prepared, the engine's answer to it, and the numbers that are never saved.
 
 import startEngine, { evaluate, rule_sources } from "../pkg/taxvault_wasm.js";
-import { allItems, entryOf, questions, questionsOf } from "./questions.js";
+import { allItems, entryOf, listsNow, questions, questionsOf } from "./questions.js";
 import { screenFor } from "./sections.js";
 import { afterRemoval, fingerprint, keysAfterRemoval, TAX_YEAR } from "./values.js";
 
@@ -9,9 +9,10 @@ const SESSION_KEY = `taxvault-${TAX_YEAR}`;
 
 /**
  * `facts` goes to the engine. `app` holds what only the screens need: what the person marked, the
- * text that no box could read, and the pages they have left at least once.
+ * text that no box could read, the pages they have left at least once, and what the lists said when
+ * they confirmed them.
  */
-const blank = () => ({ facts: { tax_year: TAX_YEAR }, app: { checked: {}, reviewed: {}, entered: {}, accepted: "", example: "", unread: {}, seen: {} } });
+const blank = () => ({ facts: { tax_year: TAX_YEAR }, app: { checked: {}, reviewed: {}, entered: {}, accepted: "", example: "", unread: {}, seen: {}, lists: {} } });
 
 export const store = {
   facts: blank().facts,
@@ -229,6 +230,12 @@ export function mark(kind, key, thing, on) {
   setApp({ [kind]: marks });
 }
 export const isMarked = (kind, key, thing) => store.app[kind][key] === fingerprint(thing);
+
+/** "I read this list" is about what it says now. A later version asks about the entries that are new by then. */
+export function confirmList(name, on) {
+  if (on) setApp({ lists: { ...store.app.lists, [name]: listsNow()[name] } });
+  set(`${name}.answered`, on);
+}
 
 /** "I have read the whole return" is about this return. Any change to an answer undoes it. */
 export const accept = (on) => setApp({ accepted: on ? fingerprint(store.facts) : "" });

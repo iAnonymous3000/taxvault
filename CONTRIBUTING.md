@@ -35,7 +35,7 @@ If you change how tax is calculated, also run the comparisons in [docs/validatio
 ## Where things go
 
 - A new input: add the field to `crates/taxvault-core/src/facts.rs` and to a screen in `web/modules/sections.js`. A test fails if one is missing.
-- A new question that decides something: raise a finding while it is unanswered, and show the question whenever the finding can appear. `tests/unit/blanks.test.mjs` and `tests/unit/reach.test.mjs` fail otherwise.
+- A new question that decides something: raise a finding while it is unanswered, and show the question whenever the finding can appear. `tests/unit/blanks.test.mjs` and `tests/unit/reach.test.mjs` fail otherwise. A box to tick that raises no finding counts as not marked, also in a return that was saved before the box was there. Only the two lists on the page "What happened in 2026" ask again by themselves, when an entry is new or reworded.
 - Every answer has to be reachable from an empty page. `tests/unit/journey.test.mjs` types each test return in that way, and `tests/browser/screens.spec.js` does it again in the app itself.
 - Never ask for something that is not used. `tests/unit/matters.test.mjs` fails if an answer changes nothing.
 - A new form line: add it to the form in the engine with the printed line number, a plain explanation, and the lines it comes from. Then map its box in `scripts/update_forms.py`.

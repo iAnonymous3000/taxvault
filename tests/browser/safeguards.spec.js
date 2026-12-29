@@ -1,6 +1,9 @@
 // What keeps a wrong or unfinished return from looking finished, and what a person typed from
 // getting lost on the way.
-import { answer, clear, example, expect, goTo, heading, identify, kept, open, savedPages, test, tick, type } from "./helpers.js";
+import { readFile } from "node:fs/promises";
+import { listsNow } from "../../web/modules/questions.js";
+import { SCREENING } from "../../web/modules/sections.js";
+import { answer, clear, example, expect, goTo, heading, identify, kept, load, open, savedPages, test, tick, type } from "./helpers.js";
 
 const wages = (await example("single_wages")).facts;
 const family = (await example("family_two_children")).facts;
@@ -111,9 +114,11 @@ test("a text that does not fit on the form never leaves as a copy to sign", asyn
   for (const words of await savedPages(page)) expect(words).toContain("REVIEW COPY, DO NOT FILE");
 });
 
+/** A student with nothing to report. */
+const quiet = { ...student, situations: { answered: true }, w2: [], interest: [], dividends: [], sales: [], form_1042s: [], documents: [], payments: { ...student.payments, estimated: [] } };
+
 test("Form 8843 by itself stays a review copy until it has a name", async ({ page }) => {
-  const quiet = { ...student, you: { ...student.you, last_name: "" }, situations: { answered: true }, w2: [], interest: [], dividends: [], sales: [], form_1042s: [], documents: [], payments: { ...student.payments, estimated: [] } };
-  await open(page, quiet, "#/file");
+  await open(page, { ...quiet, you: { ...student.you, last_name: "" } }, "#/file");
   await identify(page);
   await type(page, "Passport number", "X0000000");
   await type(page, "Your address in your home country", "1 Example Road, Bengaluru, India");
@@ -128,6 +133,20 @@ test("Form 8843 by itself stays a review copy until it has a name", async ({ pag
   await goTo(page, "file");
   for (const point of await form.getByRole("link").all()) await expect(point).toBeVisible();
   await expect(form).not.toContainText("Enter your last name");
+});
+
+test("Form 8843 by itself waits for a list that is open again", async ({ page }) => {
+  const lists = listsNow();
+  delete lists.situations.form_1042s;
+  await open(page, quiet, "#/file", { lists });
+  const form = page.locator("section").filter({ has: page.getByRole("heading", { name: "You may only need Form 8843" }) });
+  const item = form.getByRole("link", { name: 'Look at what is new on the list "Mark what applies to 2026"' });
+  await item.click();
+  await heading(page, "What happened in 2026");
+  await page.getByRole("checkbox", { name: "This list is complete" }).check();
+  await goTo(page, "file");
+  await expect(form).toBeVisible();
+  await expect(item).toHaveCount(0);
 });
 
 test("the voucher is for the amount on the check", async ({ page }) => {
@@ -181,6 +200,74 @@ test("clearing the tab asks first, and gives back every PDF", async ({ page }) =
   await expect(page.getByRole("link", { name: "Start a return" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.held.size)).toBe(0);
   expect(await kept(page)).toBeNull();
+});
+
+test("what is new on a list that was confirmed in an earlier version is asked about", async ({ page }) => {
+  const [key, label] = SCREENING.at(-3);
+  const lists = listsNow();
+  delete lists.screening[key];
+  await open(page, wages, "#/file", { lists });
+  await expect(page.locator(".gate")).toContainText("1 question left.");
+  await goTo(page, "review");
+  await expect(page.locator(".finding.fix")).toContainText(label);
+  await page.locator(".finding.fix").getByRole("link").click();
+  await heading(page, "What happened in 2026");
+  const entry = page.locator(`[data-path="screening.${key}"]`);
+  const last = page.getByRole("checkbox", { name: "I read this list and marked everything that applies" });
+  await expect(entry.getByRole("checkbox")).toBeFocused();
+  await expect(entry).toContainText("New on this list");
+  await expect(page.getByText("New on this list")).toHaveCount(1);
+  await expect(page.locator(".page-left")).toContainText(label);
+  await expect(last).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "This list is complete" })).toBeChecked();
+
+  await last.check();
+  await expect(page.getByText("New on this list")).toHaveCount(0);
+  await page.reload();
+  await expect(last).toBeChecked();
+  await goTo(page, "file");
+  await expect(page.locator(".gate")).not.toContainText("question left");
+});
+
+test("a list that is open again says so, also on a page that the person has not left yet", async ({ page }) => {
+  const lists = listsNow();
+  delete lists.screening.k1;
+  lists.screening.farm = "other words";
+  await open(page, wages, "#/situations", { lists, seen: {} });
+  const says = (path, words) => expect(page.locator(`[data-path="${path}"]`).getByRole("checkbox")).toHaveAccessibleDescription(words);
+  await says("screening.k1", "New on this list");
+  await says("screening.farm", "Changed on this list");
+  await says("screening.rental", "");
+  await says("screening.answered", "Confirm this list again");
+  await says("situations.answered", "");
+  await expect(page.locator(".asked")).toHaveText(["New on this list", "Changed on this list", "Confirm this list again"]);
+});
+
+test("nothing has to be confirmed again in an example, or in a file from this version", async ({ page }) => {
+  const settled = async () => {
+    await expect(page.locator(".result-line")).toBeVisible();
+    await expect(page.locator(".finding.fix")).toHaveCount(0);
+  };
+  await load(page, "/");
+  await page.getByRole("button", { name: "A retired couple" }).click();
+  await heading(page, "Your return, line by line");
+  await goTo(page, "review");
+  await settled();
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Passphrase", { exact: true }).fill("four plain words here");
+  await dialog.getByLabel("Passphrase again").fill("four plain words here");
+  const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Save the file" }).click()]);
+  const file = await readFile(await download.path());
+  await dialog.getByRole("button", { name: "The file is there" }).click();
+  await goTo(page, "start");
+  await page.getByRole("button", { name: "Open a saved file" }).click();
+  await dialog.locator('input[type="file"]').setInputFiles({ name: "my.taxvault", mimeType: "application/json", buffer: file });
+  await dialog.getByLabel("Passphrase").fill("four plain words here");
+  await dialog.getByRole("button", { name: "Open the file" }).click();
+  await heading(page, "Review");
+  await settled();
 });
 
 test("an open item leads to its question", async ({ page }) => {

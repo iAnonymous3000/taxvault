@@ -1,7 +1,10 @@
-// The marks a person sets on Review, and whether a return has to be filed at all.
+// The marks a person sets on Review, a return from an earlier version, and whether a return has to be
+// filed at all.
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { filingNeed, gate, isReviewed, papers, review } from "../../web/modules/check.js";
-import { identity, load, set, store } from "../../web/modules/store.js";
+import { listsNow } from "../../web/modules/questions.js";
+import { SCREENING, SITUATIONS } from "../../web/modules/sections.js";
+import { confirmList, content, identity, load, set, store } from "../../web/modules/store.js";
 import { example, json } from "./engine.mjs";
 
 beforeAll(() => { store.maps = json("web/forms/2026/maps.json"); });
@@ -35,12 +38,49 @@ describe("a point the person checked", () => {
   });
 });
 
+describe("a return that was saved by an earlier version", () => {
+  const { facts } = example("single_wages");
+
+  it.each([["situations", SITUATIONS], ["screening", SCREENING]])("asks about what is new on the list %s, once", (name, [[key]]) => {
+    const lists = listsNow();
+    delete lists[name][key];
+    load({ facts, app: { lists } });
+    expect(step("answers")).toMatchObject({ done: false, detail: "1 question left." });
+    expect(store.places.get(point(`list.${name}`))).toEqual({ page: "situations", path: `${name}.${key}`, entry: "" });
+    // Another change to the return does not settle it.
+    set("you.first_name", "Sam");
+    expect(step("answers").done).toBe(false);
+    confirmList(name, true);
+    expect(step("answers").done).toBe(true);
+    load(structuredClone(content()));
+    expect(step("answers").done).toBe(true);
+    expect(store.facts).toEqual({ ...facts, you: { ...facts.you, first_name: "Sam" } });
+  });
+
+  it("asks about both lists when it does not tell what they said", () => {
+    load({ facts, app: {} });
+    expect(step("answers")).toMatchObject({ done: false, detail: "2 questions left." });
+    confirmList("situations", true);
+    expect(step("answers")).toMatchObject({ done: false, detail: "1 question left." });
+    confirmList("screening", true);
+    expect(step("answers").done).toBe(true);
+  });
+
+  it("does not count a list whose tick was taken away", () => {
+    load({ facts, app: { lists: listsNow() } });
+    confirmList("screening", false);
+    expect(step("answers")).toMatchObject({ done: false, detail: "1 question left." });
+    expect(store.result.issues.filter((issue) => issue.level === "fix").map((issue) => issue.code)).toEqual(["screening.answered"]);
+  });
+});
+
 describe("the steps before a packet", () => {
   it("count a paper that was never entered as a question left", () => {
     const { facts } = example("single_wages");
-    load({ facts });
+    const app = { lists: listsNow() };
+    load({ facts, app });
     expect(step("answers").done).toBe(true);
-    load({ facts: { ...facts, documents: [...facts.documents, { form: "Form W-2", from: "Second job", state: "received" }] } });
+    load({ facts: { ...facts, documents: [...facts.documents, { form: "Form W-2", from: "Second job", state: "received" }] }, app });
     expect(step("answers")).toMatchObject({ done: false, detail: "1 question left." });
   });
 

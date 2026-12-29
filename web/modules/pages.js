@@ -1,11 +1,11 @@
 // The pages that are not plain lists of boxes: start, what happened, documents, about.
 
 import { html, useEffect, useLayoutEffect, useState } from "../vendor/ui.js";
-import { add, isPaperMarked, isSeen, load, remove, say, set, store, work } from "./store.js";
+import { add, confirmList, get, isPaperMarked, isSeen, load, remove, say, set, store, work } from "./store.js";
 import { Block, Check } from "./fields.js";
 import { loadExample } from "./files.js";
 import { IRS_RETURNS, LEFT_OUT, STATES_COVERED, STOPS } from "./limits.js";
-import { papersOf } from "./questions.js";
+import { CONFIRMED, listsNow, papersOf } from "./questions.js";
 import { PaperTick } from "./review.js";
 import { SCREENING, SCREENING_GROUPS, section, SITUATION_GROUPS, SITUATIONS } from "./sections.js";
 import { plural } from "./values.js";
@@ -24,7 +24,8 @@ export const EXAMPLES = [
 async function openExample(id) {
   try {
     const example = await loadExample(id);
-    load({ facts: example.facts, app: { example: example.name } });
+    // The examples come with this version, so their lists are up to date.
+    load({ facts: example.facts, app: { example: example.name, lists: listsNow() } });
     location.hash = "#/return";
   } catch (error) {
     say(error.message);
@@ -74,17 +75,29 @@ export function StartPage({ heading, openFile, leave }) {
 /** A long list under a few headings, so that nobody has to read it as one column. */
 const grouped = (groups, list, draw) => groups.map(([title, keys]) => html`<div class="check-group" role="group" aria-label=${title} key=${title}><h3>${title}</h3>${keys.map((key) => draw(list.find(([name]) => name === key)))}</div>`);
 
+/** One entry of a list. TaxVault can add it, or change its words, after the person confirmed the list. */
+const listEntry = (name) => ([key, label, hint]) => html`<${Check} key=${key} path=${`${name}.${key}`}
+  def=${{ label, hint, span: 6, asked: store.app.lists[name]?.[key] ? "Changed on this list" : "New on this list" }} />`;
+
+/** The tick that confirms a list. It is off again when the list has entries that the person never saw. */
+function LastWord({ name, label }) {
+  const path = `${name}.answered`;
+  const confirmed = Boolean(get(path));
+  return html`<div class="last-word"><${Check} path=${path} value=${confirmed && !store.asks.has(path)} onChange=${(on) => confirmList(name, on)}
+    def=${{ label, span: 6, asked: confirmed ? "Confirm this list again" : undefined }} /></div>`;
+}
+
 export function SituationsPage() {
   return html`
-    <section class="block"><h2>Mark what applies to 2026</h2>
-      <div class="two">${grouped(SITUATION_GROUPS, SITUATIONS, ([key, label, form]) => html`<${Check} key=${key} def=${{ label, hint: form, span: 6 }} path=${`situations.${key}`} />`)}</div>
-      <div class="last-word"><${Check} def=${{ label: "This list is complete", span: 6 }} path="situations.answered" /></div>
+    <section class="block"><h2>${CONFIRMED.situations.heading}</h2>
+      <div class="two">${grouped(SITUATION_GROUPS, SITUATIONS, listEntry("situations"))}</div>
+      <${LastWord} name="situations" label="This list is complete" />
     </section>
     ${section("situations").blocks.map((block) => html`<${Block} key=${block.title} block=${block} />`)}
-    <section class="block"><h2>Situations TaxVault does not prepare</h2>
+    <section class="block"><h2>${CONFIRMED.screening.heading}</h2>
       <p class="intro">Mark any that apply. TaxVault stops the return, so you find out now and not after an hour of typing.</p>
-      <div class="two flow">${grouped(SCREENING_GROUPS, SCREENING, ([key, label, hint]) => html`<${Check} key=${key} def=${{ label, hint, span: 6 }} path=${`screening.${key}`} />`)}</div>
-      <div class="last-word"><${Check} def=${{ label: "I read this list and marked everything that applies", span: 6 }} path="screening.answered" /></div>
+      <div class="two flow">${grouped(SCREENING_GROUPS, SCREENING, listEntry("screening"))}</div>
+      <${LastWord} name="screening" label="I read this list and marked everything that applies" />
     </section>`;
 }
 
