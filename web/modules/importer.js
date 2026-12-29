@@ -67,6 +67,22 @@ export function headingRow(rows) {
   return most >= 3 ? known.indexOf(most) : Math.max(0, rows.findIndex((row) => row.some(Boolean)));
 }
 
+/** Count nonblank rows below the headings. Keep blank rows for the original row numbers. */
+export function checkRows(rows, top) {
+  let count = 0;
+  for (let i = top + 1; i < rows.length; i += 1) {
+    if (!rows[i].some(Boolean)) continue;
+    count += 1;
+    if (count > MAX_ROWS) return `This file has more than ${MAX_ROWS.toLocaleString("en-US")} nonblank rows below the headings. Split it by month, or ask your broker for totals.`;
+  }
+  return count ? "" : "This file has no rows. Export your sales as a CSV file.";
+}
+
+// Similar amounts or dates alone are weak evidence. A repeated trade is a question, never
+// permission to discard a row. Cost missing and cost zero must stay different.
+const key = (sale) => JSON.stringify([sale.description, sale.acquired, sale.sold,
+  ...[sale.proceeds, sale.basis].map((value) => value === "" || value === null || value === undefined ? "" : Number(value))]);
+
 /** Rounds extra decimals to cents, because exchanges export many places. */
 function cents(text) {
   // A comma after the point is the way some countries write 1,234.56.
@@ -91,6 +107,8 @@ const day = (text) => {
  */
 export function toSales(rows, columns, { kind, reporting, headings = [], first = 2 }) {
   const problems = [];
+  const firstRow = new Map();
+  const pairs = [];
   // Brokers write no code next to a loss that a wash sale disallows. The heading says what it is.
   const wash = !(columns.adjustment_code >= 0) && /wash|disallow/i.test(headings[columns.adjustment] ?? "");
   const isTotal = (row) => /^(grand |sub)?totals?\b/i.test(row.find(Boolean) ?? "") && !row[columns.sold];
@@ -116,9 +134,12 @@ export function toSales(rows, columns, { kind, reporting, headings = [], first =
     if (!sale.sold) fail("there is no date sold");
     if (sale.sold && !sale.sold.startsWith("2026")) fail(`it was sold on ${showDate(sale.sold)}, not in 2026`);
     if (sale.proceeds === "") fail("there are no proceeds");
+    const match = key(sale);
+    if (firstRow.has(match)) pairs.push([firstRow.get(match), index + first]);
+    else firstRow.set(match, index + first);
     return [sale];
   });
-  return { sales, problems };
+  return { sales, problems, pairs };
 }
 
 /** With the name of the month, so that a file with the day first shows. */
@@ -131,14 +152,16 @@ export function ImportSales({ done }) {
   const [kind, setKind] = useState("");
   const [reporting, setReporting] = useState("");
   const [problem, setProblem] = useState("");
+  const [checked, setChecked] = useState(false);
   const open = async (event) => {
     const chosen = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
     if (!chosen) return;
     const rows = readCsv(await chosen.text());
     const top = headingRow(rows);
-    if (!rows.slice(top + 1).some((row) => row.some(Boolean))) return setProblem("This file has no rows. Export your sales as a CSV file.");
-    if (rows.length > MAX_ROWS) return setProblem(`This file has more than ${MAX_ROWS} rows. Split it by month, or ask your broker for totals.`);
+    const error = checkRows(rows, top);
+    if (error) return setProblem(error);
+    setChecked(false);
     setProblem("");
     setFile({ name: chosen.name, headings: rows[top], rows: rows.slice(top + 1), first: top + 2 });
     return setColumns(suggest(rows[top]));
@@ -146,21 +169,23 @@ export function ImportSales({ done }) {
   if (!file) {
     return html`<div class="importer">
       <h2>Import from a file</h2>
-      <p class="intro">Most brokers and exchanges can export a CSV of closed trades or a gain and loss report. The file is read here and is not kept.</p>
+      <p class="intro">Most brokers and exchanges can export a CSV of closed trades or a gain and loss report. The file is read here and is not kept. Each file can have up to ${MAX_ROWS.toLocaleString("en-US")} nonblank rows below the headings, including any totals.</p>
       <label class="button file"><input type="file" accept=".csv,text/csv,text/plain" onChange=${open} />Choose a CSV file</label>
       <button type="button" class="link quiet" onClick=${done}>Cancel</button>
       ${problem && html`<p class="error" role="alert">${problem}</p>`}
     </div>`;
   }
   const ready = COLUMNS.every(([key, , , needed]) => !needed || columns[key] >= 0) && kind && reporting;
-  const { sales, problems } = ready ? toSales(file.rows, columns, { ...file, kind, reporting }) : { sales: [], problems: [] };
+  const { sales, problems, pairs = [] } = ready ? toSales(file.rows, columns, { ...file, kind, reporting }) : { sales: [], problems: [] };
   const blankBasis = sales.filter((sale) => sale.basis === "").length;
   const adjusted = addMoney(sales.map((sale) => sale.adjustment));
-  const key = (sale) => [sale.description, sale.acquired, sale.sold, sale.proceeds, sale.basis].join("|");
   const here = new Set((get("sales") ?? []).map(key));
   const again = sales.filter((sale) => here.has(key(sale))).length;
-  const choose = (label, value, change, options, span = 3) => html`<label class=${`box span-${span}`}><span class="label">${label}</span><select value=${value} class=${value === "" || value === -1 ? "empty" : ""} onChange=${(event) => change(event.currentTarget.value)}>${options.map(([key, words]) => html`<option value=${key}>${words}</option>`)}</select></label>`;
+  const needsReview = again > 0 || pairs.length > 0;
+  const canAdd = sales.length > 0 && problems.length === 0 && (!needsReview || checked);
+  const choose = (label, value, change, options, span = 3) => html`<label class=${`box span-${span}`}><span class="label">${label}</span><select value=${value} class=${value === "" || value === -1 ? "empty" : ""} onChange=${(event) => { setChecked(false); change(event.currentTarget.value); }}>${options.map(([key, words]) => html`<option value=${key}>${words}</option>`)}</select></label>`;
   const finish = () => {
+    if (!canAdd) return;
     set("sales", [...(get("sales") ?? []), ...sales]);
     say(`${plural(sales.length, "sale")} added.`);
     done();
@@ -178,8 +203,11 @@ export function ImportSales({ done }) {
       <p>The first one is ${sales[0].description}, ${bought(sales[0].acquired)} and sold on ${inWords(sales[0].sold)}. Compare it and these totals with your broker's before you add them.</p>
       <dl><dt>Sales</dt><dd>${sales.length}</dd><dt>Proceeds</dt><dd>${dollars(addMoney(sales.map((s) => s.proceeds)))}</dd><dt>Cost basis</dt><dd>${dollars(addMoney(sales.map((s) => s.basis)))}</dd>${Number(adjusted) !== 0 && html`<dt>Adjustments</dt><dd>${dollars(adjusted)}</dd>`}${blankBasis > 0 && html`<dt>Without a cost</dt><dd>${blankBasis}</dd>`}</dl>
       ${again > 0 && html`<p class="error" role="alert">${again === sales.length ? "These sales are" : again === 1 ? "One of these sales is" : `${again} of these sales are`} already on this page. Added again, they count twice.</p>`}
+      ${pairs.length > 0 && html`<p class="error" role="alert">Possible repeats in this file. Compare rows ${pairs.slice(0, 4).map(([one, two]) => one + " and " + two).join(", ")}${pairs.length > 4 ? " and " + (pairs.length - 4) + " more pairs" : ""}. The description, dates, proceeds and cost match. Separate trades can look alike.</p>`}
+      ${pairs.length > 4 && html`<details><summary>See all ${pairs.length} matching pairs</summary><p>${pairs.map(([one, two]) => one + " and " + two).join(", ")}</p></details>`}
+      ${needsReview && html`<label class="option"><input type="checkbox" checked=${checked} onChange=${(event) => setChecked(event.currentTarget.checked)} /><span class="tick" aria-hidden="true"></span><span class="option-text">I checked the possible repeats and want to add every sale in this file<small>Otherwise, cancel and correct the file. Nothing has been added yet.</small></span></label>`}
       ${blankBasis > 0 && html`<p class="hint">Sales without a cost stay open until you enter one. TaxVault never uses zero for you.</p>`}
     </div>`}
-    <p class="actions"><button type="button" class="button" disabled=${!sales.length || problems.length > 0} onClick=${finish}>Add ${ready ? plural(sales.length, "sale") : "these sales"}</button> <button type="button" class="link quiet" onClick=${done}>Cancel</button></p>
+    <p class="actions"><button type="button" class="button" disabled=${!canAdd} onClick=${finish}>Add ${ready ? plural(sales.length, "sale") : "these sales"}</button> <button type="button" class="link quiet" onClick=${done}>Cancel</button></p>
   </div>`;
 }

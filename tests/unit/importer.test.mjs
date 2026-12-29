@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { headingRow, readCsv, suggest, toSales } from "../../web/modules/importer.js";
+import { checkRows, headingRow, readCsv, suggest, toSales } from "../../web/modules/importer.js";
 
 const options = { kind: "digital", reporting: "basis_not_reported", owner: "you" };
 
@@ -76,5 +76,32 @@ describe("turning rows into sales", () => {
   it("stops on anything it cannot read, with the row number", () => {
     const { problems } = toSales([["ETH", "1/1/2025", "2/2/2025", "100", "50"], ["", "soon", "2/2/2026", "ten", "50"]], columns, options);
     expect(problems).toEqual(expect.arrayContaining([expect.stringContaining("Row 2: it was sold on 02/02/2025"), expect.stringContaining('Row 3: date acquired "soon"'), expect.stringContaining('Row 3: proceeds "ten"'), expect.stringContaining("Row 3: there is no description")]));
+  });
+});
+
+describe("limits and repeated sales", () => {
+  const header = "Asset,Date Acquired,Date Sold,Proceeds,Cost Basis";
+  const sale = "Example,2025-01-02,2026-02-03,25.00,20.00";
+  it("allows 5,000 data rows regardless of the title, header, blank rows or final newline", () => {
+    for (const end of ["", "\n", "\r\n\r\n"]) {
+      const rows = readCsv(["Export", "", header, "", ...Array(5000).fill(sale)].join("\n") + end);
+      expect(checkRows(rows, headingRow(rows))).toBe("");
+      rows.push(sale.split(","));
+      expect(checkRows(rows, headingRow(rows))).toContain("5,000");
+    }
+    expect(checkRows(readCsv(header + "\n  \n"), 0)).toContain("no rows");
+  });
+
+  it("identifies the original row numbers and preserves each sale, including identical trades", () => {
+    const rows = readCsv([header, sale, "", "Total,,,25,20", sale.replace("25.00,20.00", "25,20"), sale, sale.replace("20.00", "19")].join("\n"));
+    const { pairs, sales, problems } = toSales(rows.slice(1), suggest(rows[0]), options);
+    expect(problems).toEqual([]);
+    expect(pairs).toEqual([[2, 5], [2, 6]]);
+    expect(sales).toHaveLength(4);
+  });
+
+  it("distinguishes a missing cost from an explicit zero", () => {
+    const rows = readCsv([header, sale.replace("20.00", "0"), sale.replace("20.00", "")].join("\n"));
+    expect(toSales(rows.slice(1), suggest(rows[0]), options).pairs).toEqual([]);
   });
 });

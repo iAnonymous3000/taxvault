@@ -237,3 +237,39 @@ test("the page can be used with the keyboard alone", async ({ page, isMobile }) 
   await page.keyboard.press("Space");
   await expect(page.locator(".verdict")).toContainText("You file Form 1040.");
 });
+
+test("repeated trades require a review that resets when the mapping changes", async ({ page }) => {
+  await open(page, { ...family.facts, sales: [], situations: { ...family.facts.situations, sales: true } }, "#/sales");
+  const sale = "Example,2025-01-02,2026-02-03,25.00,20.00";
+  const box = page.locator(".importer");
+  const add = box.getByRole("button", { name: /^Add/ });
+  const checked = box.getByRole("checkbox", { name: /checked the possible repeats/ });
+  const preview = async (count) => {
+    await page.getByRole("button", { name: "Import many sales from a file" }).click();
+    const csv = ["Asset,Date Acquired,Date Sold,Proceeds,Cost Basis", ...Array(count).fill(sale), ""].join("\n");
+    await box.locator('input[type="file"]').setInputFiles({ name: "trades.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    await page.getByLabel("These are").selectOption("security");
+    await page.getByLabel("The broker sent").selectOption("basis_reported");
+  };
+  await preview(2);
+  await expect(box.getByRole("alert")).toContainText("rows 2 and 3");
+  await expect(add).toBeDisabled();
+  await checked.check();
+  await expect(add).toBeEnabled();
+  await page.getByLabel("The broker sent").selectOption("basis_not_reported");
+  await expect(checked).not.toBeChecked();
+  await expect(add).toBeDisabled();
+  await checked.check();
+  await add.click();
+  await expect(page.locator(".paper")).toHaveCount(2);
+  await preview(1);
+  await expect(box.getByRole("alert")).toContainText("already");
+  await expect(checked).not.toBeChecked();
+  await expect(add).toBeDisabled();
+  await box.getByRole("button", { name: "Cancel" }).click();
+  expect(JSON.parse(await kept(page)).facts.sales).toHaveLength(2);
+  await preview(6);
+  await box.locator("summary").click();
+  await expect(box.locator("details")).toContainText("2 and 7");
+  await expect(page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).resolves.toBe(true);
+});
