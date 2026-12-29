@@ -1,0 +1,14 @@
+# Whose reviews and approval count for a release. scripts/release_gate.py accepts a record only when
+# the person named in it signed it with a key from this list. Nobody is on the list yet.
+#
+# One line for each person, in the format that ssh-keygen calls "allowed signers":
+#
+#   "Name as in the record" namespaces="tax_review@taxvault" ssh-ed25519 AAAA...
+#
+# - The name has no comma. A title such as CPA goes into the qualification.
+# - namespaces says what the key may sign: tax_review, privacy_review, approval or table_review,
+#   each followed by @taxvault, with commas between them.
+# - Get the key from the person directly and make sure that it is theirs. A signature shows that
+#   the holder of the key signed. It cannot show who holds the key.
+#
+# The list belongs to what is reviewed. If it changes after a review, the gate closes again.

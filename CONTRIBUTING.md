@@ -7,8 +7,8 @@ Thank you for helping. People sign returns that come out of this program, so cor
 - **Official sources only.** Every rate, limit, line number and rule needs an IRS or Franchise Tax Board document for tax year 2026. Put it in the `source` of the rule. News sites, blogs and other tax software are good for finding a question, not for answering it.
 - **Never assume.** If an answer is missing, the engine raises a finding. It does not fill in a zero, a "no" or last year's figure.
 - **Stop when it is not covered.** A situation TaxVault cannot prepare gets an `unsupported` finding that says what to do instead. Do not approximate it.
-- **Nothing leaves the browser.** No network requests, analytics, fonts or scripts from other hosts. Taxpayer numbers, addresses and bank details stay out of the engine, the saved file and the browser's storage.
-- **People sign reviews.** Do not mark a table `human_verified` or fill in `docs/release-signoff.toml` unless you did that review yourself.
+- **Nothing leaves the browser.** No network requests, analytics, fonts or scripts from other hosts. What a person types on the File page, such as Social Security numbers, the home address and bank details, stays out of the engine, the saved file and the browser's storage.
+- **People sign reviews.** Do not mark a table `human_verified` or fill in `docs/release-signoff.toml` unless you did that review yourself. You sign it with your own key.
 - **No real tax data.** Use made-up people in tests, issues and screenshots. The Social Security Administration never issues numbers that start with 000.
 
 ## Setup

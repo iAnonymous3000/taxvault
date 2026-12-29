@@ -17,6 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -25,6 +26,17 @@ jobs:
           fetch-depth: 0
       - name: Release gate
         run: python3 scripts/release_gate.py
+      # The gate approves the source. The build made from it is approved on GitHub: the deploy job
+      # waits for the people listed as required reviewers, and would not wait without that list.
+      - name: Somebody has to approve the finished build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          people=$(gh api "repos/$GITHUB_REPOSITORY/environments/github-pages" --jq '[.protection_rules[].reviewers // [] | .[]] | length')
+          if [ "$people" -eq 0 ]; then
+            echo "::error::Nobody is asked to approve the build. List the required reviewers of the environment github-pages first, see docs/release-checklist.md."
+            exit 1
+          fi
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version: 24
@@ -40,8 +52,24 @@ jobs:
           npm run test:unit
           npx playwright install --with-deps chromium firefox webkit
           CI=1 npm run test:browser
+      - name: Include the corresponding source from the approved commit
+        run: |
+          cmp LICENSE web/pkg/LICENSE
+          test -s web/wasm-notices.txt
+          git archive --format=zip --prefix=taxvault/ --output=web/pkg/taxvault-source.zip HEAD
+          sed -i 's|<p id="source">.*</p>|<p><a href="pkg/taxvault-source.zip" download>Download the source code for this build (ZIP)</a></p>|' web/licenses.html
+          grep -Fq 'href="pkg/taxvault-source.zip"' web/licenses.html
       - name: Serve files as they are
         run: touch web/.nojekyll
+      - name: Say exactly what would be published
+        run: |
+          (cd web && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$RUNNER_TEMP/files.txt"
+          {
+            echo "Commit \`$GITHUB_SHA\`, $(wc -l < "$RUNNER_TEMP/files.txt") files. SHA-256 of the list below: \`$(sha256sum < "$RUNNER_TEMP/files.txt" | cut -d ' ' -f 1)\`"
+            echo '```'
+            cat "$RUNNER_TEMP/files.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:

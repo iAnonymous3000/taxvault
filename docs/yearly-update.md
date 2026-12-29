@@ -32,7 +32,7 @@ python3 scripts/extract_tables.py          # compare the stored tables with the 
 python3 scripts/extract_tables.py --write  # rebuild them
 ```
 
-Requires `pdftotext` (poppler). The script reads each row by its position on the page and compares it with the published rate schedules. Rebuilding resets the tables to `machine_checked`, because no person has looked at the new rows. A person who compares a table with the official PDF records it in the header of the file, with the `reviewed_rows` that the release gate prints. A row that changes later no longer matches, and the gate closes.
+Requires `pdftotext` (poppler). The script reads each row by its position on the page and compares it with the published rate schedules. Rebuilding resets the tables to `machine_checked`, because no person has looked at the new rows. A person who compares a table with the official PDF records it in the header of the file, with the `reviewed_rows` that the release gate prints, and signs the file as described in [release-checklist.md](release-checklist.md). If a row or the source changes later, neither matches any more, and the gate closes.
 
 ## California
 

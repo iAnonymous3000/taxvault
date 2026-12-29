@@ -14,24 +14,46 @@ python3 scripts/release_gate.py
 
 - no named person has checked the tax tables (they are `machine_checked`)
 - no tax professional has reviewed the rules
+- nobody is listed as a reviewer or approver in [release-signers](release-signers)
 - 5 of 30 IRS forms, and many groups of rules, still rest on drafts or on last year's state instructions. The gate lists each one.
-- no one has approved a release
+- no one has approved a release, and GitHub does not yet ask anyone to approve a build
 
 ## What the gate requires
 
 | Requirement | Where it is recorded | Who can record it |
 | --- | --- | --- |
-| Each tax table was compared with the official PDF | The header of each file in `tax-table/`: `human_verified`, `reviewed_by`, `reviewed_at`, and `reviewed_rows`, which the gate prints for the rows it finds | The person who compared it |
+| Each tax table was compared with the official PDF | The header of each file in `tax-table/`: `human_verified`, `reviewed_by`, `reviewed_at`, and `reviewed_rows`, which the gate prints for the table it finds | The person who compared it |
 | A tax professional reviewed the rules, forms and limits | `[tax_review]` in `docs/release-signoff.toml` | A CPA, enrolled agent or tax attorney |
 | Someone confirmed that no tax data leaves or stays behind in the browser | `[privacy_review]` in `docs/release-signoff.toml` | The reviewer |
 | Every IRS form and every rule source is final | `web/forms/2026/maps.json` and `rules/*.toml` | The update scripts and whoever reads the final documents |
-| Each review and the approval name an exact commit, and nothing but these records changed after it | `[approval]` in `docs/release-signoff.toml` | The person who decides to publish |
+| Each review and the approval name an exact commit by its full ID, and nothing but these records changed after it | `[approval]` in `docs/release-signoff.toml` | The person who decides to publish |
+| The people named are the ones who signed | A signature for each table and each record, by a key in [release-signers](release-signers) | The person named |
+| Someone approved the finished build | On GitHub, when the workflow waits | A required reviewer of the environment `github-pages` |
 
 Never fill in a review that did not happen. A script does not count as a reviewer, however careful the check was.
 
+## How a person signs
+
+A signature needs an SSH key, such as the one that many people already use for GitHub. `ssh-keygen -t ed25519` makes one. Before the review starts, whoever runs the project adds the person to [release-signers](release-signers), after getting the public key from that person directly.
+
+For a tax table, fill in its header, then sign the file:
+
+```sh
+ssh-keygen -Y sign -f ~/.ssh/id_ed25519 -n table_review@taxvault tax-table/federal_2026_table.csv
+```
+
+For a review or the approval, fill in that part of `docs/release-signoff.toml`, read the text that will be signed, then sign it. The parts are `tax_review`, `privacy_review` and `approval`:
+
+```sh
+python3 scripts/release_gate.py tax_review
+python3 scripts/release_gate.py tax_review | ssh-keygen -Y sign -f ~/.ssh/id_ed25519 -n tax_review@taxvault > docs/release-signoff.tax_review.sig
+```
+
+Any later change to the table or the record makes the signature invalid. A signature proves that the holder of the key signed exactly this text. That the key belongs to the person, and that the person really is a tax professional, is for whoever adds them to the list to find out.
+
 ## Trust levels of a tax table
 
-- `unverified`: TaxVault refuses to calculate with it.
+- `unverified`: TaxVault calculates nothing while one of its tables has this level. The same happens when a row or a column is missing.
 - `machine_checked`: a script read every row from the official PDF and matched it with the published rates. Good enough for your own return. The app says that no person has signed off.
 - `human_verified`: a named person did the comparison. Without a name, the engine treats it as `machine_checked`.
 
@@ -43,9 +65,12 @@ Never fill in a review that did not happen. A script does not count as a reviewe
 4. Read the list of limits in the app and in the README. Both have to match what the engine stops on.
 5. Decide, with a lawyer if needed, whether offering this to other people brings duties where you live, such as rules for tax return preparers or software providers.
 6. Check that [incident-runbook.md](incident-runbook.md) names someone who will answer.
+7. Check the [WebAssembly notices](../web/wasm-notices.txt) against the locked Rust dependencies and the [library and font notices](../web/vendor/licenses/) against the files in `web/vendor/`.
 
 ## After approval
 
-1. Put the approved commit in `[approval]` and commit only that file and the table headers. Any other change closes the gate again, also when it is a single row of a tax table.
-2. Start the "Publish to GitHub Pages" workflow by hand.
-3. Open the published page, load an example, make a review copy, and confirm in the browser's network panel that nothing goes to another host.
+1. Put the approved commit in `[approval]`, sign it, and commit only the records, the table headers and the signatures. Any other change closes the gate again, also when it is a single row of a tax table or the source in its header.
+2. In the repository on GitHub, list who may approve a build: **Settings**, **Environments**, **github-pages**, **Required reviewers**. This is needed once. The workflow stops if nobody is listed.
+3. Start the "Publish to GitHub Pages" workflow by hand. When it waits, the approver compares the commit in the summary with the approved one, downloads the artifact `github-pages` from the same page, tries it, and only then approves. The summary lists the SHA-256 of every file, to compare with the published ones.
+4. Open the published page, load an example, make a review copy, and confirm in the browser's network panel that nothing goes to another host.
+5. Open **Source code and licenses**. Download the license and the source ZIP. Run `unzip -z taxvault-source.zip` and check that the commit ID matches the commit the workflow built.
