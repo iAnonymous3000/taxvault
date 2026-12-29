@@ -36,7 +36,8 @@
    "other_state": "TX"
   },
   "payments": {
-   "prior_year_tax": 0
+   "prior_year_tax": 0,
+   "joint_last_year": "no"
   },
   "choices": {
    "income_complete": true
@@ -88,7 +89,8 @@
     "your_contributions": 1200,
     "distributions": 2000,
     "qualified_expenses": 1400,
-    "penalty_free": "no"
+    "penalty_free": "no",
+    "penalty_free_part": 0
    }
   ],
   "retirement": [
@@ -130,11 +132,11 @@
   "f1040s2 6": "103",
   "f1040s2 13c": "120",
   "f1040s2 17b": "63",
-  "f8889 3": "4400",
-  "f8889 12": "2900",
-  "f8889 13": "1200",
-  "f8889 16": "600",
-  "f8889 17b": "120",
+  "f8889:You 3": "4400",
+  "f8889:You 12": "2900",
+  "f8889:You 13": "1200",
+  "f8889:You 16": "600",
+  "f8889:You 17b": "120",
   "f1040s3 11": "1395"
  }
 }

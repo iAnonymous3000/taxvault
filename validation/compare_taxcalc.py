@@ -1,31 +1,27 @@
 #!/usr/bin/env python3
 """Compare TaxVault with Tax-Calculator, an independent open-source federal model.
 
-    python3 -m venv .venv && .venv/bin/pip install taxcalc
+    python3 -m venv .venv && .venv/bin/pip install -r validation/requirements.txt
     cargo build -p taxvault-engine --examples
     .venv/bin/python validation/compare_taxcalc.py --count 3000
 
 Every household is synthetic and random, with a fixed seed. Tax-Calculator uses the exact
 rate schedule, while the IRS makes most people use tables printed in $50 rows, so small
 differences are expected. The limits below are the largest differences the tables can cause.
+
+It covers the federal tax of citizens and residents. It leaves out returns that TaxVault stops on,
+and no household has a digital asset, a treaty, Marketplace insurance or a state return.
 """
 
 from __future__ import annotations
 
-import argparse
 import collections
-import json
 import random
-import subprocess
 import sys
-from pathlib import Path
 
-import pandas as pd
-import taxcalc
+from report import Report, arguments, evaluate, finish, pinned
 
-ROOT = Path(__file__).resolve().parent.parent
-RUNNER = ROOT / "target" / "debug" / "examples" / "evaluate"
-FINAL_LIMIT = 15
+FINAL = "final federal tax"
 STATUS = {"single": 1, "married_joint": 2, "married_separate": 3, "head_of_household": 4, "surviving_spouse": 5}
 
 
@@ -79,7 +75,7 @@ def household(rng: random.Random, kind: str) -> tuple[dict, dict]:
         if owner == "you":
             codes = [{"code": c, "amount": v} for c, v in (("TT", overtime), ("TP", tips)) if v]
         return {
-            "owner": owner, "employer": f"Employer {index}", "box1": amount, "box2": int(amount * 0.12),
+            "owner": owner, "employer": f"Employer {index}", "ein": f"12-345678{index}", "box1": amount, "box2": int(amount * 0.12),
             "box3": oasdi, "box4": round(oasdi * 0.062, 2), "box5": amount,
             "box6": round(amount * 0.0145 + max(0, amount - 200_000) * 0.009, 2), "box12": codes,
             "states": [{"state": "NY", "wages": amount, "withheld": state_tax if owner == "you" else 0}],
@@ -108,10 +104,10 @@ def household(rng: random.Random, kind: str) -> tuple[dict, dict]:
         "tax_year": 2026,
         "situations": {"answered": True},
         "residency": {"group": "citizen", "all_year": "yes", "spouse_work_authorized": "yes", "spouse_resident": "yes"},
-        "filing": {"status": status, "community_state": "no", "us_home_over_half": "yes", "spouse_itemizes": "no",
+        "filing": {"status": status, "community_state": "no", "us_home_over_half": "yes", "together_at_year_end": "yes", "spouse_itemizes": "no",
                    # Tax-Calculator taxes the benefits of separate filers as if they lived apart.
                    "lived_apart_all_year": "yes", "hoh_marriage": "unmarried", "married_during_year": "no",
-                   "paid_over_half_of_home": "yes", "spouse_death_year": 2025},
+                   "paid_over_half_of_home": "yes", "spouse_death_year": 2025, "unmarried_since_death": "yes"},
         "you": person("Alex", age),
         "spouse": person("Jordan", spouse_age or 40) if joint or status == "married_separate" else {},
         "dependents": [
@@ -130,6 +126,7 @@ def household(rng: random.Random, kind: str) -> tuple[dict, dict]:
         "carryover": {"had_losses": "no"},
         "collectibles_sold": "no",
         "digital_asset_answer": "no",
+        "wash_sales": "no",
         "businesses": [{**company(o, a), **({"sep_contribution": sep, "health_premiums": premiums, "health_is_marketplace": "no"} if o == "you" else {})}
                        for o, a in zip(("you", "spouse"), business) if a],
         "government_payments": [{"payer": "State", "unemployment": unemployment, "from_california": "no"}] if unemployment else [],
@@ -137,16 +134,16 @@ def household(rng: random.Random, kind: str) -> tuple[dict, dict]:
         "retirement": ([{"owner": "you", "payer": "Plan", "gross": pension, "taxable": pension, "codes": "7", "is_ira": "no", "federal_withheld": 0}] if pension else [])
         + ([{"owner": "you", "payer": "401(k)", "gross": early, "taxable": early, "codes": "1", "is_ira": "no", "federal_withheld": 0}] if early else []),
         "car_loans": [{"vin": "1FTFW1E50NFA00000", "interest": car, "new_vehicle": "yes", "us_assembled": "yes",
-                       "personal_use": "yes", "loan_after_2024": "yes"}] if car else [],
+                       "personal_use": "yes", "loan_after_2024": "yes", "lender_unrelated": "yes"}] if car else [],
         "itemized": {"medical": medical, "real_estate_tax": property_tax, "mortgage_interest": mortgage,
-                     "mortgage_within_limit": "yes", "cash_gifts": cash_gifts},
+                     "mortgage_within_limit": "yes", "cash_gifts": cash_gifts, "gifts_to_dafs": 0},
         "care": {"providers": [{"name": "Care", "address": "1 Main", "city": "Troy", "state": "NY", "zip": "12180",
                                 "household_employee": "no", "related": "no", "amount": care}],
                  "people": [{"dependent": i, "expenses": care / len(care_people)} for i in care_people],
                  "your_student_months": 0, "spouse_student_months": 0, "paid_last_year_expenses": "no"} if care else {},
-        "california": {"status": "none", "other_state": "NY"},
-        "payments": {"prior_year_tax": 0},
-        "choices": {"income_complete": True, "skip_eic": False, "credit_denied": "no"},
+        "california": {"status": "none", "other_state": "NY", "customers_there": "no"},
+        "payments": {"prior_year_tax": 0, "joint_last_year": "yes" if joint else "no"},
+        "choices": {"income_complete": True, "skip_eic": False, "credit_denied": "no", "foreign_income_on_forms": "yes"},
     }
     row = {
         "FLPDYR": 2026, "MARS": STATUS[status], "XTOT": 1 + joint + kids, "EIC": min(3, kids),
@@ -170,19 +167,37 @@ def household(rng: random.Random, kind: str) -> tuple[dict, dict]:
     return facts, row
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--count", type=int, default=2000)
-    parser.add_argument("--seed", type=int, default=2026)
-    parser.add_argument("--show", type=int, default=6)
-    args = parser.parse_args()
-    rng = random.Random(args.seed)
-    cases = [household(rng, rng.choice(["low", "low", "middle", "middle", "high"])) for _ in range(args.count)]
-    lines = "\n".join(json.dumps(facts) for facts, _ in cases)
-    result = subprocess.run([str(RUNNER)], input=lines, capture_output=True, text=True, check=True)
-    ours = [json.loads(line) for line in result.stdout.splitlines()]
+# Each output: the lines it stands on, and the largest difference that counts as equal.
+OUTPUTS = {
+    "adjusted gross income": (lambda f: f["f1040"]["11a"], 3),
+    "taxable benefits": (lambda f: f["f1040"]["6b"], 2),
+    "taxable income": (lambda f: f["f1040"]["15"], 8),
+    "senior deduction": (lambda f: f["f1040s1a"]["43"], 2),
+    "tips deduction": (lambda f: f["f1040s1a"]["15"], 2),
+    "overtime deduction": (lambda f: f["f1040s1a"]["27"], 2),
+    "car loan deduction": (lambda f: f["f1040s1a"]["36"], 2),
+    "business income deduction": (lambda f: f["f1040"]["13b"], 4),
+    "tax before credits": (lambda f: f["f1040"]["18"], 12),
+    "self-employment tax": (lambda f: f["f1040s2"]["4"], 2),
+    "additional Medicare tax": (lambda f: f["f1040s2"]["11"] + f["f1040s2"]["17b"], 2),
+    "net investment income tax": (lambda f: f["f1040s2"]["6"], 2),
+    # Often limited by the tax, so the tables matter here too.
+    "care credit": (lambda f: f["f1040s3"]["2"], 5),
+    "child and dependent credits": (lambda f: f["f1040"]["19"] + f["f1040"]["28"], 15),
+    "earned income credit": (lambda f: f["f1040"]["27a"], 12),
+    FINAL: (lambda f: f["summary"]["total_tax"] - f["summary"]["refundable_credits"], 15),
+}
+# These depend on whether the household itemizes. When both deductions lead to the same final tax,
+# TaxVault takes the standard deduction and Tax-Calculator may not. The report shows whether it is the same.
+AFTER_CHOICE = {"taxable income", "business income deduction", "tax before credits", "care credit", "child and dependent credits"}
 
-    table = pd.DataFrame([row for _, row in cases]).fillna(0)
+
+def model(rows: list[dict]) -> tuple[dict, list[bool]]:
+    """Tax-Calculator's amount for each output, and whether each household itemizes there."""
+    import pandas as pd
+    import taxcalc
+
+    table = pd.DataFrame(rows).fillna(0)
     table.insert(0, "RECID", range(1, len(table) + 1))
     records = taxcalc.Records(data=table, start_year=2026, gfactors=None, weights=None, exact_calculations=True)
     policy = taxcalc.Policy()
@@ -191,80 +206,58 @@ def main() -> int:
     policy.set_year(2026)
     calc = taxcalc.Calculator(policy=policy, records=records, verbose=False)
     calc.calc_all()
-    get = lambda name: calc.array(name)
-
-    checks = {
-        "adjusted gross income": (lambda e: e["f1040"]["11a"], get("c00100"), 3),
-        "taxable benefits": (lambda e: e["f1040"]["6b"], get("c02500"), 2),
-        "taxable income": (lambda e: e["f1040"]["15"], get("c04800"), 8),
-        "senior deduction": (lambda e: e["f1040s1a"]["43"], get("senior_deduction"), 2),
-        "tips deduction": (lambda e: e["f1040s1a"]["15"], get("tip_income_deduction"), 2),
-        "overtime deduction": (lambda e: e["f1040s1a"]["27"], get("overtime_income_deduction"), 2),
-        "car loan deduction": (lambda e: e["f1040s1a"]["36"], get("auto_loan_interest_deduction"), 2),
-        "business income deduction": (lambda e: e["f1040"]["13b"], get("qbided"), 4),
-        "tax before credits": (lambda e: e["f1040"]["18"], get("c05800"), 12),
-        "self-employment tax": (lambda e: e["f1040s2"]["4"], get("setax"), 2),
-        "additional Medicare tax": (lambda e: e["f1040s2"]["11"] + e["f1040s2"]["17b"], get("ptax_amc"), 2),
-        "net investment income tax": (lambda e: e["f1040s2"]["6"], get("niit"), 2),
-        # Often limited by the tax, so the tables matter here too.
-        "care credit": (lambda e: e["f1040s3"]["2"], get("c07180"), 5),
-        "child and dependent credits": (lambda e: e["f1040"]["19"] + e["f1040"]["28"], get("c07220") + get("odc") + get("c11070"), 15),
-        "earned income credit": (lambda e: e["f1040"]["27a"], get("eitc"), 12),
+    get = calc.array
+    theirs = {
+        "adjusted gross income": get("c00100"),
+        "taxable benefits": get("c02500"),
+        "taxable income": get("c04800"),
+        "senior deduction": get("senior_deduction"),
+        "tips deduction": get("tip_income_deduction"),
+        "overtime deduction": get("overtime_income_deduction"),
+        "car loan deduction": get("auto_loan_interest_deduction"),
+        "business income deduction": get("qbided"),
+        "tax before credits": get("c05800"),
+        "self-employment tax": get("setax"),
+        "additional Medicare tax": get("ptax_amc"),
+        "net investment income tax": get("niit"),
+        "care credit": get("c07180"),
+        "child and dependent credits": get("c07220") + get("odc") + get("c11070"),
+        "earned income credit": get("eitc"),
+        FINAL: get("iitax") + get("setax") + get("ptax_amc"),
     }
-    # These depend on whether the household itemizes. When both deductions lead to the same
-    # final tax, TaxVault takes the standard deduction and Tax-Calculator may not.
-    after_choice = {"taxable income", "business income deduction", "tax before credits", "care credit",
-                    "child and dependent credits"}
-    summary = collections.defaultdict(lambda: [0, 0, 0.0, []])
-    skipped = collections.Counter()
-    used = ties = 0
-    model_total = get("iitax") + get("setax") + get("ptax_amc")
-    for index, (e, (facts, row)) in enumerate(zip(ours, cases)):
-        if "error" in e:
-            raise SystemExit(e["error"])
-        stops = [i["code"] for i in e["issues"] if i["level"] in ("unsupported", "fix")]
-        if stops:
-            skipped.update(stops)
+    return theirs, [bool(amount > 0) for amount in get("c04470")]
+
+
+def compare(answers: list[dict], theirs: dict, itemizes: list[bool]) -> Report:
+    report = Report({name: limit for name, (_, limit) in OUTPUTS.items()})
+    for index, answer in enumerate(answers):
+        if not report.finished(answer):
             continue
-        used += 1
-        lines_by_form = {}
-        for form in e["federal"]["forms"]:
-            lines_by_form.setdefault(form["id"], {line["id"]: float(line["value"]) for line in form["lines"] if line["kind"] == "money"})
-        net = float(e["federal"]["summary"]["total_tax"]) - float(e["federal"]["summary"]["refundable_credits"])
-        entry = summary["final federal tax"]
-        entry[0] += 1
-        gap = net - float(model_total[index])
-        if abs(gap) > FINAL_LIMIT:
-            entry[1] += 1
-            entry[3].append((round(gap, 2), index, net, round(float(model_total[index]), 2)))
-        else:
-            entry[2] = max(entry[2], abs(gap))
-        different = (e["federal"]["summary"]["deduction_kind"] == "itemized") != bool(get("c04470")[index] > 0)
-        ties += different
-        for name, (mine, theirs, limit) in checks.items():
-            if different and name in after_choice:
-                continue
-            try:
-                left = mine(collections.defaultdict(lambda: collections.defaultdict(float), {k: collections.defaultdict(float, v) for k, v in lines_by_form.items()}))
-            except KeyError as error:
-                raise SystemExit(f"{name}: missing {error}")
-            gap = left - float(theirs[index])
-            entry = summary[name]
-            entry[0] += 1
-            entry[2] = max(entry[2], abs(gap)) if abs(gap) <= limit else entry[2]
-            if abs(gap) > limit:
-                entry[1] += 1
-                entry[3].append((round(gap, 2), index, left, round(float(theirs[index]), 2)))
-    print(f"{used} households compared, {len(cases) - used} stopped by TaxVault on purpose: {dict(skipped)}")
-    print(f"{ties} households use a different deduction in the two programs with the same final tax")
-    failures = 0
-    for name, (count, bad, largest, examples) in summary.items():
-        failures += bad
-        limit = FINAL_LIMIT if name == "final federal tax" else checks[name][2]
-        print(f"{name:30} {count - bad:5}/{count} within ${limit}  largest accepted gap ${largest:.2f}")
-        for gap, index, left, right in sorted(examples, key=lambda x: -abs(x[0]))[: args.show]:
-            print(f"      case {index}: TaxVault {left:,.0f}  Tax-Calculator {right:,.2f}  gap {gap:,.2f}  {cases[index][0]['filing']['status']}")
-    return 1 if failures else 0
+        summary = answer["federal"]["summary"]
+        forms = collections.defaultdict(lambda: collections.defaultdict(float))
+        forms["summary"] = {name: float(summary[name]) for name in ("total_tax", "refundable_credits")}
+        for form in answer["federal"]["forms"]:
+            if form["id"] not in forms:
+                forms[form["id"]] = collections.defaultdict(float, {line["id"]: float(line["value"]) for line in form["lines"] if line["kind"] == "money"})
+        other = (summary["deduction_kind"] == "itemized") != itemizes[index]
+        if other:
+            report.other_deduction.append(index)
+        for name, (ours, _) in OUTPUTS.items():
+            if other and name in AFTER_CHOICE:
+                report.leave_out(name, index, "with another deduction than the model")
+            else:
+                report.compare(name, index, ours(forms), theirs[name][index])
+    return report
+
+
+def main() -> int:
+    args = arguments(__doc__, count=2000, seed=2026)
+    version = pinned("taxcalc")
+    rng = random.Random(args.seed)
+    cases = [household(rng, rng.choice(["low", "low", "middle", "middle", "high"])) for _ in range(args.count)]
+    facts = [case[0] for case in cases]
+    report = compare(evaluate(facts), *model([case[1] for case in cases]))
+    return finish(report, args, version, facts, FINAL)
 
 
 if __name__ == "__main__":

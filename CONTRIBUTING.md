@@ -39,7 +39,7 @@ If you change how tax is calculated, also run the comparisons in [docs/validatio
 - Every answer has to be reachable from an empty page. `tests/unit/journey.test.mjs` types each test return in that way, and `tests/browser/screens.spec.js` does it again in the app itself.
 - Never ask for something that is not used. `tests/unit/matters.test.mjs` fails if an answer changes nothing.
 - A new form line: add it to the form in the engine with the printed line number, a plain explanation, and the lines it comes from. Then map its box in `scripts/update_forms.py`.
-- A new figure: put it in `rules/`, with its source and status. Have someone who has not seen it type it into `validation/figures.json` from the same document. A test compares the two.
+- A new figure: put it in `rules/`, with its source and status. Have someone who has not seen it type it into `validation/figures.json` from the same document. A test compares the two, and another one fails when an amount stands in the calculation code instead.
 - A mistake someone found: add the return to `validation/situations.json` with the right result, worked out from the official documents and not with TaxVault.
 - A new stop: name it in `web/modules/limits.js`, which fills the About page. `tests/unit/limits.test.mjs` compares the two.
 - A box that stays empty: write in `docs/empty-boxes.md` what belongs there and which question reveals it. `tests/unit/boxes.test.mjs` fails otherwise, and it checks that each stop named there really stops the return.

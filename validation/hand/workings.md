@@ -249,4 +249,4 @@ Scenarios A to H were recomputed by a separate path, and all totals agreed.
 5. **G, Schedule 3-A.** Only a draft exists. Its form and instructions agree with each other. The instructions warn that claiming a credit now, while not eligible, blocks the refundable part for 2026 even if status changes later.
 6. **H, SEP limit.** The final 2026 Pub. 560 is not out, so this figure rests on the draft.
 7. **I, reward tokens.** The IRS has not said where rewards come from or whether they are connected with a business. They are taxed at 30% on Schedule NEC here, which is the cautious answer.
-8. **Blank lines.** Form 8962 line 26 in C, and lines 28 and 29 in D, are compared as zero, because the 2026 form leaves them blank or reserved.
+8. **Blank lines.** Form 8962 line 26 in C, and lines 28 and 29 in D, have to stay blank, because the 2026 form says so or reserves them. In the files they are `null`. A line that has to show 0 is `"0"`.

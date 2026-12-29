@@ -18,6 +18,7 @@
    "exempt_group": "student",
    "exempt_years_before": 3,
    "exempt_all_year": "yes",
+   "followed_rules": "yes",
    "work_authorized": "yes",
    "took_green_card_steps": "no",
    "visa_type": "F-1",
@@ -147,7 +148,8 @@
    }
   ],
   "itemized": {
-   "cash_gifts": 300
+   "cash_gifts": 300,
+   "gifts_to_dafs": 0
   }
  },
  "expect": {

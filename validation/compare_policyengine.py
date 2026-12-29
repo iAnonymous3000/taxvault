@@ -1,27 +1,29 @@
 #!/usr/bin/env python3
 """Compare TaxVault with PolicyEngine US, an independent open-source tax model.
 
-    .venv/bin/pip install policyengine-us
+    python3 -m venv .venv && .venv/bin/pip install -r validation/requirements.txt
     cargo build -p taxvault-engine --examples
     .venv/bin/python validation/compare_policyengine.py --count 400
 
 This run covers what Tax-Calculator does not work out itself: IRA and student loan
 deductions, HSA, savers and education credits, gifts, the premium tax credit, and California
 income tax for full-year residents. Every household is synthetic, with a fixed seed.
+
+Three limits of it. The model does not add advance payments that have to be repaid to the tax, so
+the federal tax of those households is not compared. The model supplies the income and the share to
+pay for the premium tax credit, and this script works out the credit from them. No household has a
+digital asset or a treaty.
 """
 
 from __future__ import annotations
 
-import argparse
 import collections
-import json
 import random
-import subprocess
 import sys
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-RUNNER = ROOT / "target" / "debug" / "examples" / "evaluate"
+from report import Report, arguments, evaluate, finish, pinned
+
+FEDERAL = "federal income tax without the premium tax credit"
 YEAR = "2026"
 STATUS = {"single": "SINGLE", "married_joint": "JOINT", "head_of_household": "HEAD_OF_HOUSEHOLD"}
 
@@ -77,7 +79,7 @@ def household(rng: random.Random, index: int):
         "tax_year": 2026,
         "situations": {"answered": True},
         "residency": {"group": "citizen", "all_year": "yes", "spouse_work_authorized": "yes", "spouse_resident": "yes"},
-        "filing": {"status": status, "community_state": "no", "us_home_over_half": "yes", "paid_over_half_of_home": "yes",
+        "filing": {"status": status, "community_state": "no", "us_home_over_half": "yes", "together_at_year_end": "yes", "paid_over_half_of_home": "yes",
                    "hoh_marriage": "unmarried", "married_during_year": "no"},
         "you": person("Alex", age),
         "spouse": person("Jordan", spouse_age) if joint else {},
@@ -96,21 +98,22 @@ def household(rng: random.Random, index: int):
         "carryover": {"had_losses": "no"},
         "collectibles_sold": "no",
         "digital_asset_answer": "no",
+        "wash_sales": "no",
         "businesses": [{"owner": "you", "activity": "Consulting", "code": "541600", "materially_participated": "yes", "cash_method": "yes",
                         "made_1099_payments": "no", "has_inventory": "no", "buys_equipment": "no",
                         "receipts": [{"payer": "Client", "form": "none", "amount": business}]}] if business else [],
         "government_payments": [{"payer": "EDD", "unemployment": unemployment, "from_california": "yes"}] if unemployment else [],
         "social_security": [{"net_benefits": benefits, "federal_withheld": 0}] if benefits else [],
-        "adjustments": {"student_loan_interest": student_loan, "student_loan_confirmed": "yes", "ira_you": ira, "recent_distributions": 0},
+        "adjustments": {"student_loan_interest": student_loan, "student_loan_confirmed": "yes", "student_loan_unrelated": "yes", "ira_you": ira, "recent_distributions": 0},
         "hsa": [{"owner": "you", "coverage": "self_only", "months_eligible": 12, "your_contributions": hsa, "distributions": 0}] if hsa else [],
-        "itemized": {"cash_gifts": gifts, "real_estate_tax": property_tax, "mortgage_interest": mortgage, "mortgage_within_limit": "yes"},
+        "itemized": {"cash_gifts": gifts, "gifts_to_dafs": 0, "real_estate_tax": property_tax, "mortgage_interest": mortgage, "mortgage_within_limit": "yes"},
         "education": [{"who": "you", "school": "State University", "school_ein": "94-0000000", "school_address": "1 College Way, Fresno CA 93721",
                        "got_1098t": "yes", "got_1098t_last_year_box7": "no",
                        "qualified_expenses": tuition, "aotc_claimed_four_years": "no" if aotc else "yes",
                        "at_least_half_time": "yes", "finished_four_years": "no", "felony": "no"}] if tuition else [],
-        "california": {"status": "full_year", "renter": "yes" if renter else "no", "renter_exempt_home": "no", "health_coverage_all_year": "yes",
+        "california": {"status": "full_year", "spouse_same": "yes", "renter": "yes" if renter else "no", "renter_exempt_home": "no", "health_coverage_all_year": "yes",
                        "bought_without_tax": "no", "hsa_earnings": 0},
-        "payments": {"prior_year_tax": 0},
+        "payments": {"prior_year_tax": 0, "joint_last_year": "yes" if joint else "no"},
         "choices": {"income_complete": True, "credit_denied": "no"},
     }
     # With a business, the premium credit and the health insurance deduction change each other.
@@ -163,18 +166,34 @@ def household(rng: random.Random, index: int):
     return facts, people, unit, home, members, joint
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--count", type=int, default=300)
-    parser.add_argument("--seed", type=int, default=7)
-    parser.add_argument("--show", type=int, default=5)
-    args = parser.parse_args()
-    rng = random.Random(args.seed)
-    cases = [household(rng, i) for i in range(args.count)]
-    lines = "\n".join(json.dumps(case[0]) for case in cases)
-    out = subprocess.run([str(RUNNER)], input=lines, capture_output=True, text=True, check=True)
-    ours = [json.loads(line) for line in out.stdout.splitlines()]
+# Each output: the lines it stands on, the variable of the model, and the largest difference that counts as equal.
+OUTPUTS = {
+    "IRA deduction": (lambda f, ca: f["f1040s1"]["20"], "traditional_ira_deduction", 12),
+    "student loan deduction": (lambda f, ca: f["f1040s1"]["21"], "student_loan_interest_ald", 3),
+    "adjusted gross income": (lambda f, ca: f["f1040"]["11a"], "adjusted_gross_income", 15),
+    "taxable income": (lambda f, ca: f["f1040"]["15"], "taxable_income", 15),
+    "nonrefundable education credits": (lambda f, ca: f["f1040s3"]["3"], "education_tax_credits", 15),
+    "savers credit": (lambda f, ca: f["f1040s3"]["4"], "savers_credit", 5),
+    "earned income credit": (lambda f, ca: f["f1040"]["27a"], "eitc", 12),
+    FEDERAL: (lambda f, ca: f["summary"]["total_tax"] - f["summary"]["refundable_credits"] + f["f1040s3"]["9"]
+              - f["f1040s2"]["4"] - f["f1040s2"]["11"] - f["f1040s2"]["17b"], "income_tax", 16),
+    "income as a percentage of poverty": (lambda f, ca: f["f8962"]["5"], "aca_magi_fraction", 0.01),
+    "share of income to pay": (lambda f, ca: f["f8962"]["7"], "aca_required_contribution_percentage", 0.00001),
+    "premium tax credit, worked out here from the model's income and share": (lambda f, ca: f["f8962"]["24"], "aca_magi", 12),
+    "California adjusted gross income": (lambda f, ca: float(ca["agi"]), "ca_agi", 15),
+    "California taxable income": (lambda f, ca: float(ca["taxable_income"]), "ca_taxable_income", 15),
+    "California income tax before refundable credits": (lambda f, ca: float(ca["total_tax"]), "ca_income_tax_before_refundable_credits", 10),
+}
+POVERTY, SHARE, PREMIUM = list(OUTPUTS)[8:11]
+# When both deductions give the same final tax, the two programs may pick differently.
+AFTER_CHOICE = {"taxable income", "nonrefundable education credits", "savers credit"}
+# Advance payments that have to be repaid leave more tax for the credits to cover, and the
+# model does not add them to the tax.
+BEFORE_REPAYMENT = {"nonrefundable education credits", "savers credit", FEDERAL}
 
+
+def model(cases: list[tuple]) -> tuple[dict, list[bool]]:
+    """PolicyEngine's amount for each output, and whether each household itemizes there."""
     from policyengine_core.reforms import Reform
     from policyengine_us import Simulation
 
@@ -198,78 +217,54 @@ def main() -> int:
     sim = Simulation(situation=situation, reform=published)
     get = lambda name: sim.calculate(name, int(YEAR), map_to="tax_unit")
 
-    checks = {
-        "IRA deduction": (lambda f, s: f["f1040s1"]["20"], "traditional_ira_deduction", 12),
-        "student loan deduction": (lambda f, s: f["f1040s1"]["21"], "student_loan_interest_ald", 3),
-        "adjusted gross income": (lambda f, s: f["f1040"]["11a"], "adjusted_gross_income", 15),
-        "taxable income": (lambda f, s: f["f1040"]["15"], "taxable_income", 15),
-        "nonrefundable education credits": (lambda f, s: f["f1040s3"]["3"], "education_tax_credits", 15),
-        "savers credit": (lambda f, s: f["f1040s3"]["4"], "savers_credit", 5),
-        "earned income credit": (lambda f, s: f["f1040"]["27a"], "eitc", 12),
-        "federal income tax": (lambda f, s: s["federal"], "income_tax", 16),
-        "income as a percentage of poverty": (lambda f, s: f["f8962"]["5"], "aca_magi_fraction", 0.01),
-        "share of income to pay": (lambda f, s: f["f8962"]["7"], "aca_required_contribution_percentage", 0.00001),
-        "premium tax credit": (lambda f, s: f["f8962"]["24"], "aca_magi", 12),
-        "California adjusted gross income": (lambda f, s: float(s["ca"]["agi"]), "ca_agi", 15),
-        "California taxable income": (lambda f, s: float(s["ca"]["taxable_income"]), "ca_taxable_income", 15),
-        "California income tax": (lambda f, s: float(s["ca"]["total_tax"]), "ca_income_tax_before_refundable_credits", 10),
-    }
-    itemizes = get("tax_unit_itemizes")
-    # When both deductions give the same final tax, the two programs may pick differently.
-    after_choice = {"taxable income", "nonrefundable education credits", "savers credit"}
-    # Advance payments that have to be repaid leave more tax for the credits to cover, and the
-    # model does not add them to the tax.
-    before_repayment = {"nonrefundable education credits", "savers credit", "federal income tax"}
-    marketplace = {"income as a percentage of poverty", "share of income to pay", "premium tax credit"}
-    ties = 0
-    model = {name: get(variable) for name, (_, variable, _) in checks.items()}
-    model["income as a percentage of poverty"] = model["income as a percentage of poverty"] * 100
+    theirs = {name: get(variable) for name, (_, variable, _) in OUTPUTS.items()}
+    theirs[POVERTY] = theirs[POVERTY] * 100
     for index, (facts, *_) in enumerate(cases):
         # The benchmark and the premium are typed in, so the model only supplies the share to pay.
         for policy in facts.get("marketplace", []):
-            pay = model["premium tax credit"][index] * model["share of income to pay"][index]
-            model["premium tax credit"][index] = max(0, min(sum(policy["premiums"]), sum(policy["benchmark"]) - pay))
-    stops, summary, used = collections.Counter(), collections.defaultdict(lambda: [0, 0.0, []]), 0
-    for index, (e, case) in enumerate(zip(ours, cases)):
-        blockers = [i["code"] for i in e["issues"] if i["level"] in ("unsupported", "fix")]
-        if blockers:
-            stops.update(blockers)
+            pay = theirs[PREMIUM][index] * theirs[SHARE][index]
+            theirs[PREMIUM][index] = max(0, min(sum(policy["premiums"]), sum(policy["benchmark"]) - pay))
+    return theirs, [bool(itemizes) for itemizes in get("tax_unit_itemizes")]
+
+
+def compare(answers: list[dict], theirs: dict, itemizes: list[bool]) -> Report:
+    report = Report({name: limit for name, (_, _, limit) in OUTPUTS.items()})
+    for index, answer in enumerate(answers):
+        if not report.finished(answer):
             continue
-        used += 1
+        summary = answer["federal"]["summary"]
         forms = collections.defaultdict(lambda: collections.defaultdict(float))
-        for form in e["federal"]["forms"]:
+        forms["summary"] = {name: float(summary[name]) for name in ("total_tax", "refundable_credits")}
+        for form in answer["federal"]["forms"]:
             if form["id"] not in forms:
                 forms[form["id"]] = collections.defaultdict(float, {l["id"]: float(l["value"]) for l in form["lines"] if l["kind"] in ("money", "count", "ratio")})
-        top = e["federal"]["summary"]
-        extra = {
-            "federal": float(top["total_tax"]) - float(top["refundable_credits"]) + forms["f1040s3"]["9"]
-            - forms["f1040s2"]["4"] - forms["f1040s2"]["11"] - forms["f1040s2"]["17b"],
-            "ca": e["california"]["summary"],
-        }
-        different = (top["deduction_kind"] == "itemized") != bool(itemizes[index])
-        ties += different
-        for name, (mine, _, limit) in checks.items():
-            if different and name in after_choice or forms["f1040s2"]["1a"] and name in before_repayment:
-                continue
+        other = (summary["deduction_kind"] == "itemized") != itemizes[index]
+        if other:
+            report.other_deduction.append(index)
+        insured, poverty = "f8962" in forms, forms["f8962"]["5"]
+        for name, (ours, *_) in OUTPUTS.items():
+            if other and name in AFTER_CHOICE:
+                report.leave_out(name, index, "with another deduction than the model")
+            elif forms["f1040s2"]["1a"] and name in BEFORE_REPAYMENT:
+                report.leave_out(name, index, "with advance payments to repay")
+            elif name in (POVERTY, SHARE, PREMIUM) and not insured:
+                report.leave_out(name, index, "without Form 8962")
             # Outside 100% to 400% of poverty the credit depends on more than the numbers.
-            if name in marketplace and ("f8962" not in forms or not 100 <= forms["f8962"]["5"] <= 400):
-                continue
-            gap = mine(forms, extra) - float(model[name][index])
-            entry = summary[name]
-            entry[0] += 1
-            if abs(gap) > limit:
-                entry[2].append((round(gap, 2), index, mine(forms, extra), round(float(model[name][index]), 2)))
+            elif name in (POVERTY, SHARE, PREMIUM) and not 100 <= poverty <= 400:
+                report.leave_out(name, index, "outside 100% to 400% of the poverty line")
             else:
-                entry[1] = max(entry[1], abs(gap))
-    print(f"{used} households compared, {len(cases) - used} stopped by TaxVault on purpose: {dict(stops)}")
-    print(f"{ties} households use a different deduction in the two programs")
-    bad = 0
-    for name, (count, largest, examples) in summary.items():
-        bad += len(examples)
-        print(f"{name:35} {count - len(examples):4}/{count} within ${checks[name][2]}  largest accepted gap ${largest:.2f}")
-        for gap, index, left, right in sorted(examples, key=lambda x: -abs(x[0]))[: args.show]:
-            print(f"      case {index}: TaxVault {left:,.0f}  PolicyEngine {right:,.2f}  gap {gap:,.2f}  {cases[index][0]['filing']['status']}")
-    return 1 if bad else 0
+                report.compare(name, index, ours(forms, answer["california"]["summary"]), theirs[name][index])
+    return report
+
+
+def main() -> int:
+    args = arguments(__doc__, count=300, seed=7)
+    version = pinned("policyengine-us")
+    rng = random.Random(args.seed)
+    cases = [household(rng, i) for i in range(args.count)]
+    facts = [case[0] for case in cases]
+    report = compare(evaluate(facts), *model(cases))
+    return finish(report, args, version, facts, FEDERAL)
 
 
 if __name__ == "__main__":

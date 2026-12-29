@@ -20,14 +20,14 @@ Include the commit, the steps to reproduce it, and what it affects. Use made-up 
 
 - **Network leaks.** The page's Content Security Policy allows connections to its own files only. Browser tests fail if any request goes elsewhere.
 - **Other pages and people on your network.** The local server listens on 127.0.0.1, refuses other host names, and forbids framing.
-- **Data left behind.** Answers are kept in the tab's session storage, which the browser holds in its own files until the tab is closed, and may restore if the tab is reopened. The Clear button removes them. Taxpayer numbers, addresses and bank details are held in memory only.
+- **Data left behind.** Answers are kept in the tab's session storage, which the browser holds in its own files until the tab is closed, and may restore if the tab is reopened. The Clear button removes them. They include names, dates of birth, income and the numbers of employers and businesses. What is typed on the File page, such as Social Security numbers, the home address and bank details, is held in memory only.
 - **A lost or stolen file.** Saved files use AES-256-GCM with a key derived from your passphrase (PBKDF2-SHA256, 600,000 rounds). The strength of the passphrase is what protects the file. There is no recovery.
 - **Tampered libraries.** Third-party code is copied into the repository from locked versions and checked against checksums in continuous integration.
 
 ## What it cannot protect against
 
 - malware, browser extensions or other people with access to your computer
-- the finished PDF, which contains your taxpayer numbers and is not encrypted
+- the PDFs you make, including review copies and payment vouchers, which contain your taxpayer numbers and are not encrypted
 - a copy of TaxVault that someone else changed or hosts
 
 ## Supported versions

@@ -67,46 +67,60 @@ fn every_example_return_matches() {
             let expected: Vec<&str> = expected.iter().map(|f| f.as_str().unwrap()).collect();
             assert_eq!(attached, expected, "{file}: packet");
         }
+        // A return without a result has nothing to carry over.
+        let carried = result["federal"]["carryforwards"]
+            .as_array()
+            .map(|list| list.iter().map(|carry| serde_json::json!([carry["label"], carry["amount"]])).collect::<Value>());
+        assert_eq!(carried.unwrap_or_default(), example["carryforwards"], "{file}: amounts for next year");
     }
 }
 
-/// Every line of a result as "form line", federal and California. A missing line reads as zero.
-fn lines(result: &Value) -> BTreeMap<String, Decimal> {
+/// Every line of a result as "form line", or "form:copy line" where a form belongs to one person or business.
+fn lines(result: &Value) -> BTreeMap<String, String> {
     let forms = |part: &str| result[part]["forms"].as_array().cloned().unwrap_or_default();
     let mut lines = BTreeMap::new();
     for form in forms("federal").into_iter().chain(forms("california")) {
+        let name = match form["copy"].as_str() {
+            Some(copy) => format!("{}:{copy}", form["id"].as_str().unwrap()),
+            None => form["id"].as_str().unwrap().to_string(),
+        };
         for line in form["lines"].as_array().unwrap() {
-            if let Ok(value) = line["value"].to_string().trim_matches('"').parse() {
-                lines.insert(format!("{} {}", form["id"].as_str().unwrap(), line["id"].as_str().unwrap()), value);
-            }
+            let key = format!("{name} {}", line["id"].as_str().unwrap());
+            let value = line["value"].to_string().trim_matches('"').to_string();
+            assert!(lines.insert(key.clone(), value).is_none(), "{key} is there twice");
         }
     }
     lines
 }
 
-fn check_lines(name: &str, facts: &Value, expected: &Value) -> usize {
+/// Compares the lines and returns how many have an amount and how many stay blank.
+fn check_lines(name: &str, facts: &Value, expected: &Value) -> (usize, usize) {
     let result = run(facts);
     assert!(result.get("error").is_none(), "{name}: {}", result["error"]);
     let open: Vec<&Value> =
         result["issues"].as_array().unwrap().iter().filter(|i| i["level"] == "fix" || i["level"] == "unsupported").collect();
     assert!(open.is_empty(), "{name} is incomplete: {open:?}");
     let actual = lines(&result);
-    let expected = expected.as_object().unwrap();
-    for (line, value) in expected {
-        let value: Decimal = value.as_str().unwrap().parse().unwrap();
-        assert_eq!(actual.get(line).copied().unwrap_or_default(), value, "{name}: {line}");
+    let (mut amounts, mut blanks) = (0, 0);
+    for (line, value) in expected.as_object().unwrap() {
+        let found = actual.get(line).map(String::as_str).unwrap_or_default();
+        // `null` is a line that has to stay blank. A zero has to be printed as one.
+        if let Some(value) = value.as_str() {
+            assert_eq!(found.parse::<Decimal>().ok(), value.parse().ok(), "{name}: {line} is {found:?}");
+            amounts += 1;
+        } else {
+            assert_eq!(found, "", "{name}: {line} has to stay blank");
+            blanks += 1;
+        }
     }
-    expected.len()
+    (amounts, blanks)
 }
 
 #[test]
 fn hand_worked_returns_match() {
-    let (mut people, mut checked) = (0, 0);
-    for (name, case) in folder("validation/hand") {
-        checked += check_lines(&name, &case["facts"], &case["expect"]);
-        people += 1;
-    }
-    assert_eq!((people, checked), (9, 185));
+    let checked: Vec<_> = folder("validation/hand").iter().map(|(name, case)| check_lines(name, &case["facts"], &case["expect"])).collect();
+    let sum = |part: fn(&(usize, usize)) -> usize| checked.iter().map(part).sum::<usize>();
+    assert_eq!((checked.len(), sum(|c| c.0), sum(|c| c.1)), (9, 182, 3));
 }
 
 /// The same hand check, when the state also taxes the pay that the treaty exempts.

@@ -63,7 +63,8 @@
   ],
   "adjustments": {
    "student_loan_interest": 900,
-   "student_loan_confirmed": "yes"
+   "student_loan_confirmed": "yes",
+   "student_loan_unrelated": "yes"
   },
   "marketplace": [
    {
@@ -129,7 +130,7 @@
   "f8962 8a": "4625",
   "f8962 24": "1351",
   "f8962 25": "2520",
-  "f8962 26": "0",
+  "f8962 26": null,
   "f8962 27": "1169"
  }
 }

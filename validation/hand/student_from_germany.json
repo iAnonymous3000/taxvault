@@ -16,6 +16,7 @@
    "exempt_group": "student",
    "exempt_years_before": 2,
    "exempt_all_year": "yes",
+   "followed_rules": "yes",
    "work_authorized": "yes",
    "took_green_card_steps": "no",
    "visa_type": "F-1",

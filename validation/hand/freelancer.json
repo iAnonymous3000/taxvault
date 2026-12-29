@@ -31,7 +31,8 @@
   "digital_asset_answer": "no",
   "california": {
    "status": "none",
-   "other_state": "TX"
+   "other_state": "TX",
+   "customers_there": "no"
   },
   "payments": {
    "prior_year_tax": 0,
@@ -52,7 +53,8 @@
      "date": "2027-01-15",
      "amount": 1200
     }
-   ]
+   ],
+   "joint_last_year": "no"
   },
   "choices": {
    "income_complete": true
@@ -119,14 +121,14 @@
   ]
  },
  "expect": {
-  "f1040sc 7": "38000",
-  "f1040sc 9": "2242",
-  "f1040sc 24b": "450",
-  "f1040sc 28": "6032",
-  "f1040sc 30": "700",
-  "f1040sc 31": "31268",
-  "f1040sse 12": "4418",
-  "f1040sse 13": "2209",
+  "f1040sc:Design 7": "38000",
+  "f1040sc:Design 9": "2242",
+  "f1040sc:Design 24b": "450",
+  "f1040sc:Design 28": "6032",
+  "f1040sc:Design 30": "700",
+  "f1040sc:Design 31": "31268",
+  "f1040sse:You 12": "4418",
+  "f1040sse:You 13": "2209",
   "f1040 8": "31268",
   "f1040 10": "8309",
   "f1040 11a": "23049",

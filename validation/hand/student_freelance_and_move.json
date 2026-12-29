@@ -21,6 +21,7 @@
    "exempt_group": "student",
    "exempt_years_before": 2,
    "exempt_all_year": "yes",
+   "followed_rules": "yes",
    "work_authorized": "yes",
    "took_green_card_steps": "no",
    "visa_type": "F-1",
@@ -71,7 +72,8 @@
      "date": "2026-04-15",
      "amount": 500
     }
-   ]
+   ],
+   "joint_last_year": "no"
   },
   "choices": {
    "income_complete": true
@@ -204,8 +206,8 @@
   ]
  },
  "expect": {
-  "f1040sc 7": "6400",
-  "f1040sc 31": "6220",
+  "f1040sc:Design 7": "6400",
+  "f1040sc:Design 31": "6220",
   "f1040nr 1a": "88250",
   "f1040nr 1z": "88250",
   "f1040nr 8": "6220",

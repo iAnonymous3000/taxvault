@@ -35,7 +35,8 @@
   },
   "payments": {
    "prior_year_tax": 0,
-   "household_dependents_income": 0
+   "household_dependents_income": 0,
+   "joint_last_year": "yes"
   },
   "choices": {
    "income_complete": true,
@@ -157,7 +158,7 @@
   "f8962 24": "0",
   "f8962 25": "8100",
   "f8962 27": "8100",
-  "f8962 28": "0",
-  "f8962 29": "0"
+  "f8962 28": null,
+  "f8962 29": null
  }
 }

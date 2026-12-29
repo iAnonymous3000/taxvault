@@ -6,7 +6,7 @@ It is free, open source, and has no accounts, servers, analytics or network requ
 
 ## Read this first
 
-- **No tax professional has reviewed the 2026 rules.** Automated tests, two independent tax models and nine returns worked line by line from the IRS instructions agree with the results, as described in [docs/validation.md](docs/validation.md). That is not the same as a review. You sign the return, so check it.
+- **No tax professional has reviewed the 2026 rules.** Automated tests and nine returns worked line by line from the IRS instructions agree with the results. Two independent tax models agreed with an earlier version, for the parts that they cover. [docs/validation.md](docs/validation.md) has the details. That is not the same as a review. You sign the return, so check it.
 - **Some IRS forms are still drafts.** On December 28, 2026, 25 of the 30 forms in this build were final. Schedule A, Schedule A (Form 1040-NR), Schedule 3-A, Form 8949 and Form 8995 were not. A return that uses one of them comes out as a review copy until the final form is added.
 - **TaxVault does not send anything to the IRS.** You file the finished return yourself, online or by mail.
 - **This version is not on a website yet.** [The release checklist](docs/release-checklist.md) needs named reviewers first, and the publish workflow stops without them. If you find a TaxVault page online titled "TaxVault Estimate", it is the old 2025 version and does not use this code.
@@ -66,8 +66,8 @@ It leaves out some things that are allowed, so a person can pay more than the la
 
 - Everything runs in the browser tab, in JavaScript and WebAssembly. The page's security policy blocks every connection except loading its own files.
 - Your answers stay in the tab until you close it. Browsers keep that copy in their own files on your disk and can bring it back if you reopen a closed tab, so press Clear when you are done on a shared computer. To keep your answers, save a file. It is encrypted with AES-256-GCM under a key derived from your passphrase (PBKDF2-SHA256, 600,000 rounds).
-- Taxpayer numbers, your address and bank details are typed on the last page only. They are never saved, not even in the encrypted file, and never reach the calculation engine.
-- The finished PDF does contain those numbers. Keep it somewhere safe.
+- What is kept that way includes names, dates of birth, income and the numbers of employers and businesses. Social Security numbers, your home address and bank details are typed on the File page only. They are never saved, not even in the encrypted file, and never reach the calculation engine.
+- Every PDF holds what you typed, review copies and payment vouchers too. Keep them somewhere safe.
 
 To report a security or tax-correctness problem, see [SECURITY.md](SECURITY.md).
 
@@ -78,10 +78,10 @@ To report a security or tax-correctness problem, see [SECURITY.md](SECURITY.md).
 | `crates/taxvault-core` | The facts a person enters, money and dates |
 | `crates/taxvault-engine` | The calculations. Each IRS form is a list of lines with a value, an explanation and its sources |
 | `crates/taxvault-wasm` | The small bridge to the browser: one call in, one answer out |
-| `rules/`, `tax-table/` | Every rate, limit and table, each with its official source |
+| `rules/`, `tax-table/` | The amounts, rates and tables of the calculation, each with its official source |
 | `web/` | The app. Plain JavaScript modules, no build step, and the official IRS PDFs |
 | `scripts/` | Local server, form and table updates, vendored libraries, release gate |
-| `validation/` | Comparisons with two independent open-source tax models, a second list of every figure, nine returns worked line by line outside the program, and ordinary situations that TaxVault once got wrong |
+| `validation/` | Comparisons with two independent open-source tax models, a second list of the figures in `rules/`, nine returns worked line by line outside the program, and ordinary situations that TaxVault once got wrong |
 | `tests/` | Unit, filled-PDF and browser tests |
 
 Check everything with one command, then see [CONTRIBUTING.md](CONTRIBUTING.md):
