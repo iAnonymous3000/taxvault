@@ -397,6 +397,9 @@ impl Person {
 
 choice! {
     pub enum Relationship {
+        Son,
+        Daughter,
+        /// An own child, without saying which. Returns saved earlier have only this answer.
         Child,
         Stepchild,
         FosterChild,
@@ -412,17 +415,25 @@ choice! {
 }
 
 impl Relationship {
+    /// An own child, also an adopted one. No rule depends on which word it is.
+    pub fn son_or_daughter(self) -> bool {
+        matches!(self, Self::Son | Self::Daughter | Self::Child)
+    }
+
     /// The relationships that can make someone a "qualifying child".
     pub fn child_type(self) -> bool {
-        matches!(
-            self,
-            Self::Child | Self::Stepchild | Self::FosterChild | Self::Sibling | Self::StepSibling | Self::Grandchild | Self::NieceNephew
-        )
+        self.son_or_daughter()
+            || matches!(
+                self,
+                Self::Stepchild | Self::FosterChild | Self::Sibling | Self::StepSibling | Self::Grandchild | Self::NieceNephew
+            )
     }
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Unanswered => "",
+            Self::Son => "Son",
+            Self::Daughter => "Daughter",
             Self::Child => "Child",
             Self::Stepchild => "Stepchild",
             Self::FosterChild => "Foster child",

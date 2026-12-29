@@ -42,8 +42,8 @@
     "filing": {"status": "single"},
     "you": {"first_name": "John", "last_name": "Rosen"},
     "dependents": [
-      {"first_name": "George", "last_name": "Rosen", "relationship": "child", "months_lived_with_you": 12, "lived_in_us": "yes"},
-      {"first_name": "Abigail", "last_name": "Rosen", "relationship": "child", "months_lived_with_you": 12, "lived_in_us": "yes"}
+      {"first_name": "George", "last_name": "Rosen", "relationship": "son", "months_lived_with_you": 12, "lived_in_us": "yes"},
+      {"first_name": "Abigail", "last_name": "Rosen", "relationship": "daughter", "months_lived_with_you": 12, "lived_in_us": "yes"}
     ],
     "w2": [
       {
@@ -121,10 +121,10 @@
     "different": {
       "Form 1040": {
         "another tax year": ["01/01 TO 12/31, 26", null], "routing": ["XXXXXXXXX", null], "checking": ["X", null],
-        "account": ["XXXXXXXXXXXXXXXXX", null], "dep.0.relationship": [null, "CHILD"], "dep.1.relationship": [null, "CHILD"], "us_home": [null, "X"],
+        "account": ["XXXXXXXXXXXXXXXXX", null], "dep.0.relationship": [null, "SON"], "dep.1.relationship": [null, "DAUGHTER"], "us_home": [null, "X"],
         "work_you_yes": [null, "X"], "designee_no": [null, "X"]
       },
-      "Schedule EIC": {"4a.0_yes": ["X", null], "4a.1_yes": ["X", null], "5.0": ["SON", "CHILD"], "5.1": ["DAUGHTER", "CHILD"]}
+      "Schedule EIC": {"4a.0_yes": ["X", null], "4a.1_yes": ["X", null]}
     },
     "only_irs": [],
     "only_taxvault": [],
@@ -154,12 +154,6 @@
       "right": "TaxVault",
       "because": "The schedule says to skip lines 4a and 4b for a child born after 2007. The IRS ticks 4a for children born in 2016 and 2017.",
       "source": "Schedule EIC (2026), line 3"
-    },
-    {
-      "boxes": {"Schedule EIC": ["5.0", "5.1"]},
-      "right": "IRS",
-      "because": "The schedule asks for a word such as son or daughter. TaxVault writes Child.",
-      "source": "Schedule EIC (2026), line 5"
     },
     {
       "boxes": {"Form 1040": ["routing", "checking", "account"]},

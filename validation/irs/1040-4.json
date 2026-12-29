@@ -62,11 +62,11 @@
     "you": {"first_name": "Dani", "last_name": "Lozano", "date_of_birth": "1997-02-05", "blind": true, "full_time_student": "yes"},
     "dependents": [
       {
-        "first_name": "Drina", "last_name": "Lozano", "date_of_birth": "2018-07-04", "relationship": "child", "months_lived_with_you": 12,
+        "first_name": "Drina", "last_name": "Lozano", "date_of_birth": "2018-07-04", "relationship": "daughter", "months_lived_with_you": 12,
         "lived_in_us": "yes"
       },
       {
-        "first_name": "Ezekiel", "last_name": "Lozano", "date_of_birth": "2020-01-23", "relationship": "child", "months_lived_with_you": 12,
+        "first_name": "Ezekiel", "last_name": "Lozano", "date_of_birth": "2020-01-23", "relationship": "son", "months_lived_with_you": 12,
         "lived_in_us": "yes"
       }
     ],

@@ -123,7 +123,7 @@ Every year the IRS publishes made-up returns, and makers of tax software send th
 
 The IRS prints results for only 3 of the 12. The others show what goes in and not what should come out, so "Can be prepared" says no more than that.
 
-**Scenario 14 agrees.** All 50 amounts are the same. In 3 of them the IRS writes a zero where TaxVault leaves the box empty. Thirteen more boxes with ticks, words or bank numbers are not the same, and none of them changes an amount. In two of these the IRS follows the form more closely: it writes son and daughter on Schedule EIC, and TaxVault writes child.
+**Scenario 14 agrees.** All 50 amounts are the same. In 3 of them the IRS writes a zero where TaxVault leaves the box empty. Eleven more boxes with ticks, words or bank numbers are not the same, and none of them changes an amount. At first there were thirteen. Schedule EIC asks for a word such as son or daughter. The IRS wrote son and daughter there, and TaxVault wrote child. Now TaxVault writes son and daughter too.
 
 **Scenario 12 was wrong at first.** The IRS comes to a refund of $8,097. TaxVault came to $3,071 to pay, for three reasons:
 

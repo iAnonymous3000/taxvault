@@ -98,7 +98,7 @@ it.each(Object.entries(CASES))("nothing is asked for in secret: %s", (_, start) 
   const first = run(start);
   const lost = new Set();
   for (const [path, def] of onScreen(start, first)) {
-    const choices = { yesno: ["yes", "no"], check: [true, false], pick: values(def), select: values(def).length > 12 ? [] : values(def) }[def.type] ?? [];
+    const choices = { yesno: ["yes", "no"], check: [true, false], pick: values(def), select: values(def).length > 13 ? [] : values(def) }[def.type] ?? [];
     for (const choice of choices.filter((value) => value !== (get(start, path) ?? false))) {
       for (const yes of [false, true]) {
         const [facts, result] = answerAll(put(start, path, choice), yes);

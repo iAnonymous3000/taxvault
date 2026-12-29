@@ -206,7 +206,7 @@ pub fn head_and_still_married(facts: &Return, people: &People) -> bool {
 /// Publication 501, Table 4. Someone still married needs a child of their own.
 fn makes_head_of_household(d: &Dependent, result: &DependentResult, still_married: bool) -> bool {
     if still_married {
-        return matches!(d.relationship, Relationship::Child | Relationship::Stepchild | Relationship::FosterChild)
+        return (d.relationship.son_or_daughter() || matches!(d.relationship, Relationship::Stepchild | Relationship::FosterChild))
             && result.lived_with_you
             && (result.claimable || (result.released && result.qualifying_child));
     }
@@ -219,7 +219,7 @@ fn makes_head_of_household(d: &Dependent, result: &DependentResult, still_marrie
 
 /// A child at home all year, claimed or kept from it only by the child's income or joint return.
 fn makes_surviving_spouse(d: &Dependent, result: &DependentResult) -> bool {
-    matches!(d.relationship, Relationship::Child | Relationship::Stepchild)
+    (d.relationship.son_or_daughter() || d.relationship == Relationship::Stepchild)
         && result.all_year
         && d.citizen_or_resident.yes()
         && !result.released
@@ -723,7 +723,7 @@ fn form_8332(d: &Dependent, joint: bool, at_home: bool, name: &str, code: &str, 
         return OtherClaim::Nobody;
     }
     // On a joint return the parent can be the spouse.
-    let parent = d.relationship == Relationship::Child || (joint && d.relationship == Relationship::Stepchild);
+    let parent = d.relationship.son_or_daughter() || (joint && d.relationship == Relationship::Stepchild);
     if !parent {
         issues.fix(code, "dependents", format!("Form 8332 does not fit {name}"), "Only a child's own parents can pass the claim from one to the other. Change the relationship, or the answer about who else could claim this person.");
         return OtherClaim::Nobody;
@@ -776,7 +776,7 @@ fn other_claims(d: &Dependent, result: &DependentResult, name: &str, code: &str,
         );
         return;
     }
-    let (title, detail) = if d.relationship == Relationship::Child {
+    let (title, detail) = if d.relationship.son_or_daughter() {
         (
             format!("Only you can use {name} on a 2026 return"),
             "The child tax credit, head of household, the earned income credit and the care credit go together. The other person cannot use the child for any of them.",

@@ -59,7 +59,7 @@
     "spouse": {"first_name": "June", "last_name": "Brown", "date_of_birth": "1979-03-19"},
     "dependents": [
       {
-        "first_name": "Jonah", "last_name": "Brown", "date_of_birth": "2010-07-20", "relationship": "child", "lived_in_us": "yes",
+        "first_name": "Jonah", "last_name": "Brown", "date_of_birth": "2010-07-20", "relationship": "son", "lived_in_us": "yes",
         "full_time_student": "yes"
       }
     ],
