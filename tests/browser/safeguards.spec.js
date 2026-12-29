@@ -23,6 +23,23 @@ async function finish(page, facts, numbers) {
   await tick(page, /I have read the whole return/);
 }
 
+/** Saves the return to a file, and opens that file. */
+async function reopen(page) {
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Passphrase", { exact: true }).fill("four plain words here");
+  await dialog.getByLabel("Passphrase again").fill("four plain words here");
+  const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Save the file" }).click()]);
+  const file = await readFile(await download.path());
+  await dialog.getByRole("button", { name: "The file is there" }).click();
+  await goTo(page, "start");
+  await page.getByRole("button", { name: "Open a saved file" }).click();
+  await dialog.locator('input[type="file"]').setInputFiles({ name: "my.taxvault", mimeType: "application/json", buffer: file });
+  await dialog.getByLabel("Passphrase").fill("four plain words here");
+  await dialog.getByRole("button", { name: "Open the file" }).click();
+  await heading(page, "Review");
+}
+
 test("a paper that came and was never entered keeps the return open", async ({ page }) => {
   await open(page, { ...wages, documents: [...wages.documents, { form: "Form W-2", from: "Second job", state: "waiting" }] }, "#/documents");
   const second = page.locator(".documents li").nth(1);
@@ -42,6 +59,50 @@ test("a paper that came and was never entered keeps the return open", async ({ p
   await goTo(page, "documents");
   await expect(second).toContainText("Entered");
   await expect(second).not.toContainText("Not entered yet");
+});
+
+test("a paper that was removed stays away, also in the saved file", async ({ page }) => {
+  const remove = page.getByRole("button", { name: "Remove Form W-2" });
+  const staysAway = async () => {
+    await goTo(page, "documents");
+    await expect(page.getByText("No papers are listed yet.")).toBeVisible();
+    await goTo(page, "review");
+    await expect(page.locator(".result-line")).toBeVisible();
+    await expect(page.locator(".finding.fix")).toHaveCount(0);
+  };
+  await open(page, { ...wages, documents: [] }, "#/documents");
+  await remove.click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".documents li")).toHaveCount(1);
+  await remove.click();
+  await goTo(page, "review");
+  await staysAway();
+  await reopen(page);
+  await staysAway();
+});
+
+test("a mark still lists its paper after a paper was removed", async ({ page }) => {
+  const papers = page.locator(".documents .tag");
+  const job = page.getByRole("checkbox", { name: "Worked at a job" });
+  await open(page, { ...student, situations: { answered: true }, documents: [] }, "#/documents");
+  // This page lists Form 1042-S for every nonresident.
+  await page.getByRole("button", { name: "Remove Form 1042-S" }).click();
+  await goTo(page, "situations");
+  await job.check();
+  await goTo(page, "documents");
+  await expect(papers).toHaveText(["W-2"]);
+  // Then a Form 1042-S comes after all.
+  await goTo(page, "situations");
+  await tick(page, "Got a Form 1042-S");
+  await goTo(page, "documents");
+  await expect(papers).toHaveText(["W-2", "1042-S"]);
+  // A mark that is taken off and set again is a new one.
+  await page.getByRole("button", { name: "Remove Form W-2" }).click();
+  await goTo(page, "situations");
+  await job.uncheck();
+  await job.check();
+  await goTo(page, "documents");
+  await expect(papers).toHaveText(["1042-S", "W-2"]);
 });
 
 test("an amount that cannot be read stays in its box and keeps the return open", async ({ page }) => {
@@ -372,20 +433,7 @@ test("nothing has to be confirmed again in an example, or in a file from this ve
   await heading(page, "Your return, line by line");
   await goTo(page, "review");
   await settled();
-
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Passphrase", { exact: true }).fill("four plain words here");
-  await dialog.getByLabel("Passphrase again").fill("four plain words here");
-  const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Save the file" }).click()]);
-  const file = await readFile(await download.path());
-  await dialog.getByRole("button", { name: "The file is there" }).click();
-  await goTo(page, "start");
-  await page.getByRole("button", { name: "Open a saved file" }).click();
-  await dialog.locator('input[type="file"]').setInputFiles({ name: "my.taxvault", mimeType: "application/json", buffer: file });
-  await dialog.getByLabel("Passphrase").fill("four plain words here");
-  await dialog.getByRole("button", { name: "Open the file" }).click();
-  await heading(page, "Review");
+  await reopen(page);
   await settled();
 });
 

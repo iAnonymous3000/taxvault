@@ -117,15 +117,16 @@ export function DocumentsPage() {
   const list = store.facts.documents ?? [];
   const papers = papersOf(store.facts, isPaperMarked);
   const [other, setOther] = useState("");
-  // Papers that follow from the list of what happened. Added once, then the person decides.
+  // The papers to expect, each with the reason: a mark on the list of what happened, or a nonresident return.
+  const expected = SITUATIONS.filter(([key, , form]) => form && get(`situations.${key}`)).map(([key, , form]) => [`situations.${key}`, form]);
+  if (store.result?.residency?.track === "nonresident") expected.push(["nonresident", "Form 1042-S"]);
+  // They are added when the page opens. One that the person removed stays away until there is a new reason.
   useLayoutEffect(() => {
-    const marked = store.facts.situations ?? {};
-    const expected = SITUATIONS.filter(([key, , form]) => form && marked[key]).map(([, , form]) => form);
-    if (store.result?.residency?.track === "nonresident") expected.push("Form 1042-S");
-    const missing = expected.filter((form) => !list.some((entry) => entry.form === form));
-    if (missing.length) set("documents", [...list, ...missing.map((form) => ({ form, from: "", state: "waiting" }))]);
+    const missing = expected.filter(([reason, form]) => !store.app.removed.includes(reason) && !list.some((entry) => entry.form === form));
+    if (missing.length) set("documents", [...list, ...missing.map(([, form]) => ({ form, from: "", state: "waiting" }))]);
   }, []);
   const change = (index, key, value) => set(`documents.${index}.${key}`, value);
+  const drop = (index, name) => remove("documents", index, name, expected.filter(([, form]) => form === name).map(([reason]) => reason));
   const waiting = list.filter((entry) => entry.state === "waiting").length;
   const entered = papers.filter((paper) => paper.state === "entered").length;
   return html`
@@ -137,7 +138,7 @@ export function DocumentsPage() {
         <label class="document-from"><span class="for-reader">Who sends ${entry.form}</span><input type="text" autocomplete="off" spellcheck=${false} placeholder="From whom?" value=${entry.from} onInput=${(event) => change(index, "from", event.currentTarget.value)} /></label>
         <span class="states" role="radiogroup" aria-label=${`Status of ${entry.form} ${entry.from}`}>${STATES.map(([key, label]) => html`<label class="option"><input type="radio" name=${`document-${index}`} checked=${entry.state === key} onChange=${() => change(index, "state", key)} /><span class="option-text">${label}</span></label>`)}</span>
         <div class="document-state"><${PaperState} paper=${papers[index]} state=${entry.state} /></div>
-        <button type="button" class="link quiet" onClick=${() => remove("documents", index, entry.form)}>Remove<span class="for-reader"> ${entry.form} ${entry.from}</span></button>
+        <button type="button" class="link quiet" onClick=${() => drop(index, entry.form)}>Remove<span class="for-reader"> ${entry.form} ${entry.from}</span></button>
       </li>`)}</ul>`}
       <form class="add-document" onSubmit=${(event) => { event.preventDefault(); if (other.trim()) { add("documents", { form: other.trim(), from: "", state: "waiting" }); setOther(""); } }}>
         <label class="box span-3"><span class="label">Another paper you expect</span><input type="text" autocomplete="off" spellcheck=${false} list="paper-names" value=${other} onInput=${(event) => setOther(event.currentTarget.value)} placeholder="Form W-2 from a second job" /></label>

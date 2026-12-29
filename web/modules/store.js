@@ -9,10 +9,10 @@ const SESSION_KEY = `taxvault-${TAX_YEAR}`;
 
 /**
  * `facts` goes to the engine. `app` holds what only the screens need: what the person marked, the
- * text that no box could read, the pages they have left at least once, and what the lists said when
- * they confirmed them.
+ * text that no box could read, the pages they have left at least once, what the lists said when
+ * they confirmed them, and the reasons behind the papers that they removed from Your documents.
  */
-const blank = () => ({ facts: { tax_year: TAX_YEAR }, app: { checked: {}, reviewed: {}, entered: {}, accepted: "", example: "", unread: {}, seen: {}, lists: {} } });
+const blank = () => ({ facts: { tax_year: TAX_YEAR }, app: { checked: {}, reviewed: {}, entered: {}, accepted: "", example: "", unread: {}, seen: {}, lists: {}, removed: [] } });
 
 export const store = {
   facts: blank().facts,
@@ -151,7 +151,8 @@ function write(at, [key, ...rest], value) {
 
 function put(path, value, unread = store.app.unread) {
   store.facts = write(store.facts, path.split("."), value);
-  if (unread !== store.app.unread) store.app = { ...store.app, unread };
+  // A mark that is taken off and set again is a new reason to expect its paper.
+  store.app = { ...store.app, unread, removed: store.app.removed.filter((reason) => reason !== path) };
   recalculate();
   changed();
 }
@@ -181,14 +182,14 @@ export function add(path, item) {
   return list.length;
 }
 
-/** Removes a list item and offers to put it back. */
-export function remove(path, index, name) {
+/** Removes a list item and offers to put it back. `reasons` are why a paper was expected. They do not list it again. */
+export function remove(path, index, name, reasons = []) {
   const before = { facts: store.facts, app: store.app };
   const numbers = identity;
   const facts = write(store.facts, path.split("."), (get(path) ?? []).filter((_, at) => at !== index));
   ({ facts: store.facts, identity } = afterRemoval(facts, identity, path, index));
   const kept = Object.fromEntries(["checked", "entered", "unread"].map((kind) => [kind, keysAfterRemoval(store.app[kind], path, index)]));
-  store.app = { ...store.app, ...kept };
+  store.app = { ...store.app, ...kept, removed: [...store.app.removed, ...reasons] };
   recalculate();
   changed();
   say(`${name} removed.`, "Undo", () => {
