@@ -1,6 +1,7 @@
 // Three changes that must not change a tax bill: which spouse is named first on a joint return, the
-// order in which someone enters their papers, and whether an own child is a son or a daughter.
+// order in which someone enters their papers, and which of two words fits a relative.
 import { expect, it } from "vitest";
+import { LISTS } from "../../web/modules/sections.js";
 import { CASES, FULL } from "./cases.mjs";
 import { json, run } from "./engine.mjs";
 
@@ -39,22 +40,37 @@ it.each(couples)("the spouses can change places: %s", (_, facts) => {
   expect(outcome(run(swapped(facts)))).toEqual(outcome(run(facts)));
 });
 
+/** The words for the forms, and the answer of someone who does not say which of the two it is. */
+const WORDS = [
+  ["Son", "child"], ["Daughter", "child"], ["Brother", "sibling"], ["Sister", "sibling"],
+  ["Stepbrother", "step_sibling"], ["Stepsister", "step_sibling"], ["Niece", "niece_nephew"], ["Nephew", "niece_nephew"],
+];
 const own = ({ relationship }) => ["son", "daughter", "child"].includes(relationship);
 /** The same family, with someone else who could claim the children and leaves it to this return. */
 const shared = (facts) => ({ ...facts, dependents: facts.dependents.map((person) => ({ ...person, other_claim: "agreed" })) });
 
-/** The whole result when every own child gets this answer. The word on the forms is made the same. */
-function answered(facts, answer, word) {
+/** The whole result when every own child of the family is this relative instead. */
+function related(facts, answer) {
   const copy = structuredClone(facts);
   for (const person of copy.dependents.filter(own)) person.relationship = answer;
-  return JSON.parse(JSON.stringify(run(copy)).replaceAll(`"${word}"`, '"Child"'));
+  return run(copy);
 }
+/** A result with the same word for all of these relatives. */
+const wordless = (result) => JSON.parse(JSON.stringify(result).replace(/"(Child|Sibling|Stepsibling|Niece\/nephew|Son|Daughter|Brother|Sister|Stepbrother|Stepsister|Niece|Nephew)"/g, '"Word"'));
 
-it.each([["son", "Son"], ["daughter", "Daughter"]])("a %s counts like a child without saying which", (answer, word) => {
+it.each(WORDS)("%s is offered, printed, and counts like the answer %s", (word, either) => {
+  const answer = word.toLowerCase();
+  const { options } = LISTS.dependents.blocks[0].fields.find(({ key }) => key === "relationship");
+  expect(options.map(([key]) => key)).toEqual(expect.arrayContaining([answer, either]));
+
+  const { forms } = related(CASES.single_parent_credits, answer).federal;
+  const printed = (form, line) => forms.find(({ id }) => id === form).lines.find(({ id }) => id === line).value;
+  expect([printed("f1040", "dep.0.relationship"), printed("f1040sei", "5.0")]).toEqual([word, word]);
+
   const parents = RETURNS.filter(([, facts]) => facts.dependents?.some(own));
   expect(parents.length).toBeGreaterThan(60);
   for (const [name, facts] of parents.flatMap(([title, family]) => [[title, family], [`${title}, shared`, shared(family)]])) {
-    expect(answered(facts, answer, word), name).toEqual(answered(facts, "child", "Child"));
+    expect(wordless(related(facts, answer)), name).toEqual(wordless(related(facts, either)));
   }
 });
 

@@ -399,13 +399,20 @@ choice! {
     pub enum Relationship {
         Son,
         Daughter,
-        /// An own child, without saying which. Returns saved earlier have only this answer.
+        /// An own child, without saying which. Returns saved earlier have only this answer, and the same goes for
+        /// `Sibling`, `StepSibling` and `NieceNephew`.
         Child,
         Stepchild,
         FosterChild,
+        Brother,
+        Sister,
         Sibling,
+        Stepbrother,
+        Stepsister,
         StepSibling,
         Grandchild,
+        Niece,
+        Nephew,
         NieceNephew,
         Parent,
         Grandparent,
@@ -425,7 +432,18 @@ impl Relationship {
         self.son_or_daughter()
             || matches!(
                 self,
-                Self::Stepchild | Self::FosterChild | Self::Sibling | Self::StepSibling | Self::Grandchild | Self::NieceNephew
+                Self::Stepchild
+                    | Self::FosterChild
+                    | Self::Brother
+                    | Self::Sister
+                    | Self::Sibling
+                    | Self::Stepbrother
+                    | Self::Stepsister
+                    | Self::StepSibling
+                    | Self::Grandchild
+                    | Self::Niece
+                    | Self::Nephew
+                    | Self::NieceNephew
             )
     }
 
@@ -437,9 +455,15 @@ impl Relationship {
             Self::Child => "Child",
             Self::Stepchild => "Stepchild",
             Self::FosterChild => "Foster child",
+            Self::Brother => "Brother",
+            Self::Sister => "Sister",
             Self::Sibling => "Sibling",
+            Self::Stepbrother => "Stepbrother",
+            Self::Stepsister => "Stepsister",
             Self::StepSibling => "Stepsibling",
             Self::Grandchild => "Grandchild",
+            Self::Niece => "Niece",
+            Self::Nephew => "Nephew",
             Self::NieceNephew => "Niece/nephew",
             Self::Parent => "Parent",
             Self::Grandparent => "Grandparent",
