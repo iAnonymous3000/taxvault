@@ -36,7 +36,7 @@ These checks look at the questions, with 66 test returns that together show ever
 | Old answers | An answer that has left the screen, for example after a change of filing status, no longer counts |
 | Order | It does not matter which spouse is named first, or in which order papers are entered |
 | From an empty page | Someone who answers only what is on screen ends up with the same return. The browser tests type every one of the 66 returns into the app |
-| The whole journey, from the first question to the packet | Passes in Chromium at desktop and phone size, Firefox at desktop size and Safari's engine at iPhone size, with no request leaving the computer |
+| The whole journey, from the first question to the packet | Passes with the internet switched off, in Chromium at desktop and phone size, Firefox at desktop size and Safari's engine at iPhone size |
 
 ## What the models did not compare
 

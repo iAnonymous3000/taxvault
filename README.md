@@ -2,7 +2,7 @@
 
 Prepare a 2026 U.S. federal tax return on your own computer. TaxVault asks questions, works out the return on the official IRS forms, shows where every number came from, and fills the PDF you file. Nothing you type leaves your device.
 
-It is free, open source, and has no accounts, servers, analytics or network requests.
+It is free and open source. There is no account, no tracking, and no server that gets your data.
 
 ## Read this first
 
@@ -65,6 +65,7 @@ It leaves out some things that are allowed, so a person can pay more than the la
 ## Privacy
 
 - Everything runs in the browser tab, in JavaScript and WebAssembly. The page's security policy blocks every connection except loading its own files.
+- All of these files are loaded at the start, and they are the same for everyone. So the server of a website cannot tell from them which forms you need, and you can do the whole return with the internet switched off. The page **Privacy** in the app explains how to try that. It also says what TaxVault promises and what it cannot promise, and it holds the privacy policy.
 - Your answers stay in the tab until you close it. Browsers keep that copy in their own files on your disk and can bring it back if you reopen a closed tab, so press Clear when you are done on a shared computer. To keep your answers, save a file. It is encrypted with AES-256-GCM under a key derived from your passphrase (PBKDF2-SHA256, 600,000 rounds).
 - What is kept that way includes names, dates of birth, income and the numbers of employers and businesses. Social Security numbers, your home address and bank details are typed on the File page only. They are never saved, not even in the encrypted file, and never reach the calculation engine.
 - Every PDF holds what you typed, review copies and payment vouchers too. Keep them somewhere safe.

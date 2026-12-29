@@ -64,13 +64,15 @@ Any later change to the table or the record makes the signature invalid. A signa
 3. Read a filled packet for each example on paper, next to the IRS instructions.
 4. Read the list of limits in the app and in the README. Both have to match what the engine stops on.
 5. Decide, with a lawyer if needed, whether offering this to other people brings duties where you live, such as rules for tax return preparers or software providers.
-6. Check that [incident-runbook.md](incident-runbook.md) names someone who will answer.
+6. Check that [incident-runbook.md](incident-runbook.md) names someone who will answer. Switch on private vulnerability reporting in the security settings of the repository, because [SECURITY.md](../SECURITY.md) points to it.
 7. Check the [WebAssembly notices](../web/wasm-notices.txt) against the locked Rust dependencies and the [library and font notices](../web/vendor/licenses/) against the files in `web/vendor/`.
+8. Decide on the web address. It has to belong to TaxVault alone, because pages that share an address can read what TaxVault keeps in a tab. The server has to send the headers in `scripts/serve.py`. Without them, another website can show TaxVault in a frame. GitHub Pages, where the workflow publishes, does not let a project set headers.
+9. Have a lawyer read the page **Privacy** in the app. Add who is responsible for the website and how to reach them. The page also says that no independent expert has checked its promises. Change that sentence in the commit that the privacy reviewer signs, because any later change closes the gate again.
 
 ## After approval
 
 1. Put the approved commit in `[approval]`, sign it, and commit only the records, the table headers and the signatures. Any other change closes the gate again, also when it is a single row of a tax table or the source in its header.
 2. In the repository on GitHub, list who may approve a build: **Settings**, **Environments**, **github-pages**, **Required reviewers**. This is needed once. The workflow stops if nobody is listed.
 3. Start the "Publish to GitHub Pages" workflow by hand. When it waits, the approver compares the commit in the summary with the approved one, downloads the artifact `github-pages` from the same page, tries it, and only then approves. The summary lists the SHA-256 of every file, to compare with the published ones.
-4. Open the published page, load an example, make a review copy, and confirm in the browser's network panel that nothing goes to another host.
+4. Open the published page, load an example, make a review copy, and confirm in the browser's network panel that nothing goes to another host. Then do the test on the page **Privacy**: switch the internet off and make a review copy of another example.
 5. Open **Source code and licenses**. Download the license and the source ZIP. Run `unzip -z taxvault-source.zip` and check that the commit ID matches the commit the workflow built.

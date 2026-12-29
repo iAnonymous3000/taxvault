@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
-import { answer, choose, example, expect, heading, kept, load, open, test, tick, type } from "./helpers.js";
+import { answer, choose, clear, example, expect, goTo, heading, kept, load, open, openPaper, test, tick, type } from "./helpers.js";
 
 const freelancer = await example("freelancer_crypto_california");
 const family = await example("family_two_children");
@@ -166,6 +166,27 @@ test("a number clicked in a document fills the box", async ({ page, isMobile }) 
   expect([facts.w2[0].box1, facts.interest[0].taxable, facts.interest[0].federal_withheld]).toEqual(["61234.50", "61234.50", "12"]);
 });
 
+test("a document leaves the screen when it is closed, and with Clear", async ({ page }) => {
+  await open(page, freelancer.facts, "#/wages");
+  await openPaper(page);
+  const pane = page.locator(".paper-pane");
+  await pane.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.locator(".pdf-page")).toHaveCount(0);
+  await expect(pane.getByText("Open a document")).toBeVisible();
+  // A file that is no PDF does not keep the next one from opening, and that one does not stay behind on a shared computer.
+  await pane.locator('input[type="file"]').setInputFiles({ name: "w2.pdf", mimeType: "application/pdf", buffer: Buffer.from("not a PDF") });
+  await expect(pane.getByText("This file could not be opened")).toBeVisible();
+  await openPaper(page);
+  const sheet = page.getByRole("dialog", { name: "Your return so far" });
+  if (await sheet.isVisible()) await sheet.locator(".over-top").getByRole("button", { name: "Close" }).click();
+  await clear(page);
+  await expect(page.getByRole("link", { name: "Start a return" })).toBeVisible();
+  await expect(page.locator(".pdf-page")).toHaveCount(0);
+  await goTo(page, "wages");
+  await heading(page, "Wages");
+  await expect(page.locator(".pdf-page")).toHaveCount(0);
+});
+
 test("examples open and close without touching anything saved", async ({ page }) => {
   await load(page, "/");
   await page.getByRole("button", { name: "A retired couple" }).click();
@@ -173,7 +194,7 @@ test("examples open and close without touching anything saved", async ({ page })
   await expect(page.getByText("Example: A retired couple")).toBeVisible();
 });
 
-const PAGES = ["start", "residency", "people", "situations", "documents", "wages", "business", "interest", "dividends", "sales", "digital_income", "payments", "choices", "state", "review", "return", "file", "about"];
+const PAGES = ["start", "residency", "people", "situations", "documents", "wages", "business", "interest", "dividends", "sales", "digital_income", "payments", "choices", "state", "review", "return", "file", "privacy", "about"];
 for (const [name, facts, hashes] of [["the freelancer", freelancer.facts, PAGES], ["the family", family.facts, ["people", "hsa", "itemized", "care", "review", "file"]], ["the student", student.facts, ["residency", "nonresident", "file"]]]) {
   test(`every page for ${name} is accessible and fits the screen`, async ({ page }) => {
     await open(page, facts);

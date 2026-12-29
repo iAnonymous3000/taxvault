@@ -42,6 +42,8 @@ If you change how tax is calculated, also run the comparisons in [docs/validatio
 - A new figure: put it in `rules/`, with its source and status. Have someone who has not seen it type it into `validation/figures.json` from the same document. A test compares the two, and another one fails when an amount stands in the calculation code instead.
 - A mistake someone found: add the return to `validation/situations.json` with the right result, worked out from the official documents and not with TaxVault.
 - A new stop: name it in `web/modules/limits.js`, which fills the About page. `tests/unit/limits.test.mjs` compares the two.
+- A new file for the app to load: load it in `web/modules/files.js`, at the start and for everyone. A file that is loaded on demand, or asked for again on its own, tells the server of a website something about the return. It is also missing when the internet is off. `tests/unit/privacy.test.mjs` and `tests/browser/privacy.spec.js` check this.
+- A change in what happens to data: change the text and the date in `web/modules/privacy.js`, [SECURITY.md](SECURITY.md), and the part about privacy in the [README](README.md). People rely on these promises.
 - A box that stays empty: write in `docs/empty-boxes.md` what belongs there and which question reveals it. `tests/unit/boxes.test.mjs` fails otherwise, and it checks that each stop named there really stops the return.
 
 ## Writing

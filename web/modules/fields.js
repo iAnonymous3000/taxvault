@@ -263,7 +263,7 @@ function YearCell({ def, path, index }) {
   const id = useId();
   const list = [...Array(6)].map((_, at) => get(path)?.[at] ?? "");
   return html`<div class="box span-1"><${Label} def=${def} id=${id} />
-    <input id=${id} type="text" autocomplete="off" maxlength="5" value=${list[index]} onInput=${(event) => set(path, list.map((value, at) => (at === index ? event.currentTarget.value.toUpperCase() : value)))} /></div>`;
+    <input id=${id} type="text" autocomplete="off" spellcheck=${false} maxlength="5" value=${list[index]} onInput=${(event) => set(path, list.map((value, at) => (at === index ? event.currentTarget.value.toUpperCase() : value)))} /></div>`;
 }
 
 const KINDS = {

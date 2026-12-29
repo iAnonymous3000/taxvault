@@ -3,6 +3,7 @@
 import { html, useEffect, useRef, useState } from "../vendor/ui.js";
 import { accept, clearIdentity, findings, get, identity, isAccepted, setIdentity, store } from "./store.js";
 import { filingNeed, gate, isReviewed } from "./check.js";
+import { loadForm, loadWriter } from "./files.js";
 import {
   asksSpouseNumber, FORM_8843_ADDRESS, isRoutingNumber, ITIN_ADDRESS, mailingAddress, missing8843, missingNumbers, numbered, pinProblem, providerNumber, sharesNumber, spouseNumberProblem, taxpayerNumberProblem, withoutNumber,
 } from "./filing.js";
@@ -48,7 +49,7 @@ function Identity() {
   const refund = Number(result.federal.summary.refund) > 0;
   const people = numbered({ facts, result });
   return html`<section class="block"><h2>Your numbers and address</h2>
-    <p class="intro">What you type here goes into the PDF and nowhere else. It is never saved, and it is gone when you close or reload this tab.</p>
+    <p class="intro">What you type here goes into the PDF and nowhere else. It is never saved, and it is gone when you close or reload this tab. To be sure, <a href="#/privacy">switch the internet off first</a>.</p>
     <div class="grid form halves">
       <${IdBox} path="ssn" label=${`Taxpayer number of ${facts.you?.first_name || "you"}`} format=${dashes} check=${numberCheck("ssn", facts.you?.number_kind)} mode="numeric" />
       ${asksSpouseNumber(facts, result) && html`<${IdBox} path="spouse_ssn" label=${`Taxpayer number of ${facts.spouse?.first_name || "your spouse"}`} format=${joint ? dashes : dashesOrNra} check=${(text) => spouseNumberProblem(text, facts) || shared("spouse_ssn")} mode=${joint ? "numeric" : "text"} hint=${joint ? "" : "Type NRA if your spouse has no number and does not need one."} />`}
@@ -78,11 +79,6 @@ function Identity() {
 }
 
 const fullFacts = () => ({ you: {}, spouse: {}, filing: {}, dependents: [], businesses: [], ...store.facts });
-const loadForm = async (name) => {
-  const response = await fetch(new URL(`../forms/2026/${name}`, import.meta.url));
-  if (!response.ok) throw new Error(`The file ${name} is missing.`);
-  return response.arrayBuffer();
-};
 const MARK = "REVIEW COPY, DO NOT FILE";
 
 /**
@@ -113,7 +109,7 @@ function usePdf(basis, ready) {
     setMade(null);
     let words = "";
     try {
-      const pdf = await import("../vendor/pdf-lib.js");
+      const pdf = await loadWriter();
       const { bytes, ...about } = await build({ pdf, ...tools });
       if (!now.current) return;
       const result = { basis: start, problems: [], contents: [], ...about };
@@ -202,7 +198,7 @@ function Payment({ due }) {
     <p>If you cannot pay it all, file on time anyway, pay what you can, and ask for a payment plan at irs.gov. The penalty for filing late is much larger than the penalty for paying late.</p>
     <h3>If you pay by check or money order</h3>
     <div class="grid form"><div class=${`box span-4 ${problem ? "has-error" : ""}`}><label class="label" for="paying">How much are you paying with this check or money order?</label>
-      <input id="paying" class="money" type="text" inputmode="decimal" autocomplete="off" value=${text} aria-invalid=${Boolean(problem)} aria-describedby="paying-help"
+      <input id="paying" class="money" type="text" inputmode="decimal" autocomplete="off" spellcheck=${false} value=${text} aria-invalid=${Boolean(problem)} aria-describedby="paying-help"
         onInput=${(event) => { setLeft(false); setText(event.currentTarget.value); }} onBlur=${() => { setLeft(true); if (paying) setText(showMoney(paying)); }} />
       ${problem ? html`<span class="error" id="paying-help" role="alert">${problem}</span>` : html`<span class="hint" id="paying-help">${Number(rest) > 0 ? `That leaves ${dollars(rest)} to pay by ${due}.` : Number(rest) < 0 ? `That is ${dollars(rest.replace("-", ""))} more than you owe.` : "The whole amount you owe."}</span>`}</div></div>
     ${missing.length > 0 && html`<p>The voucher still needs ${inWords(missing)}.</p>`}

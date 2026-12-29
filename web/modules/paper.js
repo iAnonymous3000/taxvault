@@ -3,6 +3,7 @@
 // were in.
 
 import { html, useEffect, useRef, useState } from "../vendor/ui.js";
+import { loadReader, startReader } from "./files.js";
 
 const MAX_PAGES = 40;
 const AMOUNT = /\(?-?\$?\d[\d,]*(?:\.\d{2})?\)?/g;
@@ -24,9 +25,8 @@ export function forgetField(id) {
 }
 
 async function readPdf(bytes) {
-  const pdfjs = await import("../vendor/pdfjs/pdf.min.mjs");
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdfjs/pdf.worker.min.mjs", import.meta.url).href;
-  return pdfjs.getDocument({ data: bytes, isEvalSupported: false, disableAutoFetch: true }).promise;
+  const [{ getDocument }, worker] = await Promise.all([loadReader(), startReader()]);
+  return getDocument({ data: bytes, worker, isEvalSupported: false, disableAutoFetch: true }).promise;
 }
 
 /** The words that say what an amount is: on the same row before it, or else right above it. */
@@ -76,7 +76,8 @@ function PdfPage({ page, width, tell: found }) {
     area.height = Math.floor(viewport.height * sharp);
     const task = page.render({ canvas: area, canvasContext: area.getContext("2d"), viewport, transform: [sharp, 0, 0, sharp, 0, 0] });
     task.promise.catch(() => {});
-    numbersOn(page, viewport).then((list) => { if (!stopped) { setNumbers(list); found(page.pageNumber, list); } });
+    // A document can be closed before all of it was read.
+    numbersOn(page, viewport).then((list) => { if (!stopped) { setNumbers(list); found(page.pageNumber, list); } }, () => {});
     return () => { stopped = true; task.cancel(); };
   }, [page, width]);
   const pc = (part) => `${part * 100}%`;
@@ -132,9 +133,9 @@ export function PaperPane({ paper, setPaper }) {
       const document = await readPdf(new Uint8Array(await file.arrayBuffer()));
       const count = Math.min(document.numPages, MAX_PAGES);
       const pages = await Promise.all(Array.from({ length: count }, (_, index) => document.getPage(index + 1)));
-      setPaper({ name: file.name, pages, cut: document.numPages > MAX_PAGES, close: () => document.destroy() });
+      setPaper({ name: file.name, pages, cut: document.numPages > MAX_PAGES, close: () => document.loadingTask.destroy() });
     } catch (error) {
-      setProblem(error?.name === "PasswordException" ? "This PDF has a password. Open it in another app and save a copy without one." : "This file could not be opened. Use a PDF or a picture.");
+      setProblem(error?.name === "PasswordException" ? "This PDF has a password. Open it in another app and save a copy without one." : error?.name === "NotLoaded" ? error.message : "This file could not be opened. Use a PDF or a picture.");
     }
   };
   return html`<div class="paper-pane" ref=${pane}>
@@ -143,7 +144,7 @@ export function PaperPane({ paper, setPaper }) {
     ${problem && html`<p class="error" role="alert">${problem}</p>`}
     ${paper && html`<p class="paper-name">${paper.name}<button type="button" class="link quiet" onClick=${() => setPaper(null)}>Close</button></p>`}
     ${paper?.pages && html`<p class="hint">${label ? html`Click a number to put it in <b>${label}</b>.` : "Click into an amount box first, then click a number in the document."}</p>`}
-    ${all.length > 0 && html`<${NumberList} key=${paper.name} numbers=${all} label=${label} />`}
+    ${paper && all.length > 0 && html`<${NumberList} key=${paper.name} numbers=${all} label=${label} />`}
     ${paper?.url && html`<img src=${paper.url} alt=${`Your document ${paper.name}`} />`}
     ${width > 0 && paper?.pages?.map((page) => html`<${PdfPage} key=${page.pageNumber} page=${page} width=${width} tell=${found} />`)}
     ${paper?.cut && html`<p class="hint">Only the first ${MAX_PAGES} pages are shown.</p>`}

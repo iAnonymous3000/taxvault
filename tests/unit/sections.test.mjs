@@ -93,7 +93,7 @@ describe("what is shown", () => {
   it("opens only the pages a person needs", () => {
     expect(ids(facts)).toEqual(expect.arrayContaining(["wages", "business", "sales", "digital_income"]));
     expect(ids(facts)).not.toEqual(expect.arrayContaining(["retirement"]));
-    expect(ids({ tax_year: 2026 })).toEqual(["start", "residency", "people", "situations", "documents", "payments", "choices", "state", "review", "return", "file", "about"]);
+    expect(ids({ tax_year: 2026 })).toEqual(["start", "residency", "people", "situations", "documents", "payments", "choices", "state", "review", "return", "file", "privacy", "about"]);
   });
 
   it("never hides a page that holds entries", () => {

@@ -1,7 +1,8 @@
-import { answer, choose, expect, heading, kept, load, next, pdfText, test, tick, type } from "./helpers.js";
+import { answer, choose, expect, goOffline, heading, kept, next, pdfText, test, tick, type } from "./helpers.js";
 
-test("from nothing to a finished return, typed by hand", async ({ page }) => {
-  await load(page, "/");
+test("from nothing to a finished return, typed by hand, with the internet off", async ({ page }) => {
+  const asked = await goOffline(page);
+  await page.getByRole("link", { name: "Back to start" }).click();
   await page.getByRole("link", { name: "Start a return" }).click();
 
   await heading(page, "Which return you file");
@@ -129,4 +130,5 @@ test("from nothing to a finished return, typed by hand", async ({ page }) => {
   await expect(page.getByText("Your return, ready to sign")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Make the return" })).toBeDisabled();
   await expect(page.getByText("1 entry left to compare.")).toBeVisible();
+  expect(asked).toEqual([]);
 });

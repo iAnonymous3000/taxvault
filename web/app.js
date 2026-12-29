@@ -6,8 +6,10 @@ import { clearAll, content, findings, identity, isSeen, load, saved, say, see, s
 import { gate } from "./modules/check.js";
 import { isOpen, LISTS, section, SECTIONS, titleInText } from "./modules/sections.js";
 import { Block, Entries } from "./modules/fields.js";
-import { AboutPage, DocumentsPage, SituationsPage, StartPage } from "./modules/pages.js";
+import { loadAll } from "./modules/files.js";
+import { AboutPage, DocumentsPage, EXAMPLES, SituationsPage, StartPage } from "./modules/pages.js";
 import { FilePage, OtherStates } from "./modules/finish.js";
+import { PrivacyPage } from "./modules/privacy.js";
 import { PageEnd, ReviewPage } from "./modules/review.js";
 import { outcomeText, ReturnPage, StateStrip, Strip, trust } from "./modules/view.js";
 import { PaperPane, usePaper } from "./modules/paper.js";
@@ -19,8 +21,9 @@ import { TAX_YEAR } from "./modules/values.js";
 const route = () => location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
 const wanted = ([page, question = ""]) => (page === "return" ? "" : question);
 
-/** The pages of the interview, in order. The start and the page about TaxVault are not steps. */
-const steps = () => SECTIONS.filter((entry) => !["start", "about"].includes(entry.id) && isOpen(entry, store.facts, store.result));
+/** Pages to read. They are not steps of the interview, and neither is the start. */
+const READING = ["privacy", "about"];
+const steps = () => SECTIONS.filter((entry) => entry.id !== "start" && !READING.includes(entry.id) && isOpen(entry, store.facts, store.result));
 
 /** The steps, and where each one stands. Nothing is said about a page before the person has been on it. */
 function Steps({ current }) {
@@ -117,8 +120,8 @@ function SaveDialog({ close }) {
   const type = show ? "text" : "password";
   return html`<${Dialog} title="Save an encrypted file" close=${close}><form onSubmit=${save}>
     <p>The file is locked with a passphrase before it leaves this page. There is no way to recover a lost passphrase, so write it down.</p>
-    <label class="box"><span class="label">Passphrase</span><input type=${type} autocomplete="new-password" value=${phrase} onInput=${(event) => setPhrase(event.currentTarget.value)} /></label>
-    <label class="box"><span class="label">Passphrase again</span><input type=${type} autocomplete="new-password" value=${again} onInput=${(event) => setAgain(event.currentTarget.value)} /></label>
+    <label class="box"><span class="label">Passphrase</span><input type=${type} autocomplete="new-password" spellcheck=${false} value=${phrase} onInput=${(event) => setPhrase(event.currentTarget.value)} /></label>
+    <label class="box"><span class="label">Passphrase again</span><input type=${type} autocomplete="new-password" spellcheck=${false} value=${again} onInput=${(event) => setAgain(event.currentTarget.value)} /></label>
     <label class="option small"><input type="checkbox" checked=${show} onChange=${(event) => setShow(event.currentTarget.checked)} /><span class="tick" aria-hidden="true"></span><span class="option-text">Show what I type</span></label>
     <p class="hint">What you type on the File page, such as Social Security and bank numbers, is not in the file. You type it again when you come back.</p>
     ${problem && html`<p class="error" role="alert">${problem}</p>`}
@@ -156,7 +159,7 @@ function OpenDialog({ close, save }) {
   return html`<${Dialog} title="Open a saved file" close=${close}><form onSubmit=${open}>
     ${store.unsaved && !store.app.example && html`<p>This replaces the return on screen, which is not in a file yet. <button type="button" class="link inline" onClick=${save}>Save it first</button></p>`}
     <label class="line-button file"><input type="file" accept=".taxvault,application/json" onChange=${pick} />${name || "Choose the file"}</label>
-    <label class="box"><span class="label">Passphrase</span><input type="password" autocomplete="off" value=${phrase} onInput=${(event) => setPhrase(event.currentTarget.value)} /></label>
+    <label class="box"><span class="label">Passphrase</span><input type="password" autocomplete="off" spellcheck=${false} value=${phrase} onInput=${(event) => setPhrase(event.currentTarget.value)} /></label>
     ${problem && html`<p class="error" role="alert">${problem}</p>`}
     <button type="submit" class="button" disabled=${!text || !phrase || busy}>${busy ? "Opening" : "Open the file"}</button>
   </form></${Dialog}>`;
@@ -184,7 +187,7 @@ function Entry({ entry }) {
     <${PageEnd} id=${entry.id} />`;
 }
 
-const PAGES = { situations: SituationsPage, documents: DocumentsPage, review: ReviewPage, file: FilePage, about: AboutPage };
+const PAGES = { situations: SituationsPage, documents: DocumentsPage, review: ReviewPage, file: FilePage, privacy: PrivacyPage, about: AboutPage };
 
 function App() {
   const [, redraw] = useState(0);
@@ -246,7 +249,7 @@ function App() {
   const next = list.find((step) => SECTIONS.indexOf(step) > place);
   const before = list.findLast((step) => SECTIONS.indexOf(step) < place);
   const Page = PAGES[id];
-  const wide = ["return", "about", "file", "start"].includes(id);
+  const wide = ["return", "file", "start", ...READING].includes(id);
   const blank = Object.keys(store.facts).length <= 1;
   const { example } = store.app;
   const typing = !wide && !["review", "documents", "situations", "residency"].includes(id);
@@ -261,7 +264,8 @@ function App() {
     title: "Clear this return?", action: "Clear everything",
     run: () => { clearAll(); setPaper(null); location.hash = "#/start"; say("This tab is clear. Files you saved or opened are still on your device."); },
   });
-  const more = html`<a class="link quiet" href="#/about">About</a>
+  const more = html`<a class="link quiet" href="#/privacy">Privacy</a>
+    <a class="link quiet" href="#/about">About</a>
     ${!blank && html`<button type="button" class="link quiet" onClick=${clear}>${example ? "Close the example" : "Clear"}</button>`}
     <button type="button" class="link quiet" onClick=${() => { setMenu(false); setDialog({ kind: "open" }); }}>Open</button>`;
   const panel = html`
@@ -290,9 +294,9 @@ function App() {
         ${["situations", "documents"].includes(id) && html`<${PageEnd} id=${id} />`}
         ${!Page && id !== "start" && id !== "return" && html`<${Entry} key=${id} entry=${entry} />`}
         ${id !== "start" && html`<nav class="turn" aria-label="Next page">
-          ${id === "about" ? html`<a class="link" href=${blank ? "#/start" : "#/review"}>${blank ? "Back to start" : "Go to review"}</a>` : before ? html`<a class="link" href=${`#/${before.id}`}>Back to ${titleInText(before.id)}</a>` : html`<a class="link" href="#/start">Back to start</a>`}
+          ${READING.includes(id) ? html`<a class="link" href=${blank ? "#/start" : "#/review"}>${blank ? "Back to start" : "Go to review"}</a>` : before ? html`<a class="link" href=${`#/${before.id}`}>Back to ${titleInText(before.id)}</a>` : html`<a class="link" href="#/start">Back to start</a>`}
           ${place < SECTIONS.indexOf(section("review")) && next.id !== "review" && !blank && isSeen("review") && html`<a class="link" href="#/review">Go to review</a>`}
-          ${id !== "about" && next && html`<a class="button" href=${`#/${next.id}`}>Next: ${titleInText(next.id)}</a>`}
+          ${next && html`<a class="button" href=${`#/${next.id}`}>Next: ${titleInText(next.id)}</a>`}
         </nav>`}
       </main>
       ${!wide && html`<aside aria-label="Your return so far">${!sheet && panel}</aside>`}
@@ -310,6 +314,7 @@ const root = document.getElementById("app");
 try {
   store.target = wanted(route());
   await start();
+  loadAll({ forms: Object.keys(store.maps.forms), examples: EXAMPLES.map(([id]) => id) });
   root.textContent = "";
   render(html`<${App} />`, root);
 } catch (error) {

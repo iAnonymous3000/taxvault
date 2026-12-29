@@ -1171,6 +1171,7 @@ export const SECTIONS = [
   { id: "review", title: "Review", group: "Finish", custom: true, intro: "Answer what is left, compare each entry with its paper, then read the return." },
   { id: "return", title: "Your return, line by line", group: "Finish", custom: true, intro: "Open any line to see how it was worked out and where the numbers came from." },
   { id: "file", title: "File", group: "Finish", custom: true, intro: "TaxVault does not send anything to the IRS. You file the finished return yourself." },
+  { id: "privacy", title: "Your privacy", group: "Finish", custom: true, intro: "What stays on your device, how you can check it, and what TaxVault cannot promise." },
   { id: "about", title: "About TaxVault", group: "Finish", custom: true, intro: "What it covers, what it does not, and where the rules come from." },
 ];
 

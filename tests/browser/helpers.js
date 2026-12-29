@@ -40,12 +40,66 @@ export async function open(page, facts, hash = "#/start", app = {}) {
   await expect(page.locator("h1").first()).toBeVisible();
 }
 
+/** The page about privacy says that all files are here. That can take a while on a slow computer. */
+export const filesHere = (page) => expect(page.getByText("You can switch the internet off now")).toBeVisible({ timeout: 30_000 });
+
+/**
+ * What the page about privacy asks for: waits until all files are here, then cuts the internet off.
+ * The app's own address is out of reach too. Gives back a list of everything it still asks for.
+ */
+export async function goOffline(page) {
+  await load(page, "/#/privacy");
+  await filesHere(page);
+  await page.context().setOffline(true);
+  await expect(page.getByText("the internet is off. You can start")).toBeVisible();
+  const asked = [];
+  page.on("request", (request) => { if (!/^(blob|data):/.test(request.url())) asked.push(request.url()); });
+  return asked;
+}
+
+export const goTo = (page, id) => page.evaluate((to) => { location.hash = `#/${to}`; }, id);
+
+/** Types what the last page asks for. `numbers` are for the filer, the spouse and the dependents, in this order. */
+export async function identify(page, numbers = ["123-45-6789"]) {
+  const boxes = page.getByLabel(/^Taxpayer number of/);
+  await expect(boxes.first()).toBeVisible();
+  for (const [index, number] of numbers.entries()) {
+    await boxes.nth(index).fill(number);
+    await boxes.nth(index).blur();
+  }
+  for (const [label, text] of [["Street address", "110 Sample Road"], ["City", "Austin"], ["State", "TX"], ["ZIP code", "78701"], ["Your occupation", "Tester"]]) await type(page, label, text);
+}
+
+/** Presses Clear, which is under Steps on a small screen, and answers the question. */
+export async function clear(page, then = "Clear everything") {
+  if (await page.locator(".menu-button").isVisible()) await page.locator(".menu-button").click();
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await page.getByRole("dialog", { name: "Clear this return?" }).getByRole("button", { name: then }).click();
+}
+
+/** Opens a PDF with one amount beside a form. On a small screen, the place for it is under the bar at the bottom. */
+export async function openPaper(page) {
+  const { PDFDocument, StandardFonts } = await import("../../web/vendor/pdf-lib.js");
+  const paper = await PDFDocument.create();
+  paper.addPage([400, 300]).drawText("61,234.50", { x: 200, y: 200, size: 14, font: await paper.embedFont(StandardFonts.Helvetica) });
+  const tab = page.getByRole("button", { name: "Your document" });
+  if (!(await tab.isVisible())) await page.locator(".outcome-bar").click();
+  await tab.click();
+  await page.locator('.paper-pane input[type="file"]').setInputFiles({ name: "w2.pdf", mimeType: "application/pdf", buffer: Buffer.from(await paper.save()) });
+  await expect(page.getByRole("button", { name: "Use 61,234.50" })).toHaveCount(1);
+}
+
 /** The words on each page of a PDF that was saved. */
 export async function pdfText(path) {
   const document = await getDocument({ data: new Uint8Array(await readFile(path)), verbosity: 0 }).promise;
   const pages = [];
   for (let n = 1; n <= document.numPages; n += 1) pages.push((await (await document.getPage(n)).getTextContent()).items.map((item) => item.str).join(" "));
   return pages;
+}
+
+export async function savedPages(page) {
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Save the PDF" }).click()]);
+  return pdfText(await download.path());
 }
 
 export const kept = (page) => page.evaluate((key) => sessionStorage.getItem(key), KEY);

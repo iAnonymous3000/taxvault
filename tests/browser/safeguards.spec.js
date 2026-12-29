@@ -1,25 +1,13 @@
 // What keeps a wrong or unfinished return from looking finished, and what a person typed from
 // getting lost on the way.
-import { answer, example, expect, heading, kept, open, pdfText, test, tick, type } from "./helpers.js";
+import { answer, clear, example, expect, goTo, heading, identify, kept, open, savedPages, test, tick, type } from "./helpers.js";
 
 const wages = (await example("single_wages")).facts;
 const family = (await example("family_two_children")).facts;
 const mover = (await example("moved_to_california")).facts;
 const student = (await example("student_from_india")).facts;
 const german = (await example("student_with_treaty")).facts;
-const goTo = (page, id) => page.evaluate((to) => { location.hash = `#/${to}`; }, id);
 const make = (page) => page.getByRole("button", { name: "Make the return" });
-
-/** Types what the last page asks for. `numbers` are for the filer, the spouse and the dependents, in this order. */
-async function identify(page, numbers = ["123-45-6789"]) {
-  const boxes = page.getByLabel(/^Taxpayer number of/);
-  await expect(boxes.first()).toBeVisible();
-  for (const [index, number] of numbers.entries()) {
-    await boxes.nth(index).fill(number);
-    await boxes.nth(index).blur();
-  }
-  for (const [label, text] of [["Street address", "110 Sample Road"], ["City", "Austin"], ["State", "TX"], ["ZIP code", "78701"], ["Your occupation", "Tester"]]) await type(page, label, text);
-}
 
 /** Checks, compares, types and accepts, until the return can be made. */
 async function finish(page, facts, numbers) {
@@ -30,11 +18,6 @@ async function finish(page, facts, numbers) {
   await goTo(page, "file");
   await identify(page, numbers);
   await tick(page, /I have read the whole return/);
-}
-
-async function savedPages(page) {
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Save the PDF" }).click()]);
-  return pdfText(await download.path());
 }
 
 test("a paper that came and was never entered keeps the return open", async ({ page }) => {
@@ -80,10 +63,11 @@ test("an amount that cannot be read stays in its box and keeps the return open",
 });
 
 test("an answer changed while the forms are filled takes that PDF away", async ({ page }) => {
-  await finish(page, wages);
+  // The forms are loaded as soon as the app is open, so this one is held back from the start.
   let release;
   const held = new Promise((resolve) => { release = resolve; });
   await page.route("**/forms/2026/f1040.pdf", async (route) => { await held; await route.continue(); });
+  await finish(page, wages);
   await make(page).click();
   await expect(page.getByRole("button", { name: "Filling the forms" })).toBeVisible();
   await type(page, "Street address", "112 Corrected Street");
@@ -191,14 +175,9 @@ test("clearing the tab asks first, and gives back every PDF", async ({ page }) =
   await make(page).click();
   await expect(page.getByText("Your return, ready to sign")).toBeVisible();
   expect(await page.evaluate(() => window.held.size)).toBe(1);
-  const clear = async (then) => {
-    if (await page.locator(".menu-button").isVisible()) await page.locator(".menu-button").click();
-    await page.getByRole("button", { name: "Clear", exact: true }).click();
-    await page.getByRole("dialog", { name: "Clear this return?" }).getByRole("button", { name: then }).click();
-  };
-  await clear("Close");
+  await clear(page, "Close");
   await expect(page.getByText("Your return, ready to sign")).toBeVisible();
-  await clear("Clear everything");
+  await clear(page);
   await expect(page.getByRole("link", { name: "Start a return" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.held.size)).toBe(0);
   expect(await kept(page)).toBeNull();

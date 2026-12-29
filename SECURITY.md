@@ -18,7 +18,7 @@ Include the commit, the steps to reproduce it, and what it affects. Use made-up 
 
 ## What TaxVault protects against
 
-- **Network leaks.** The page's Content Security Policy allows connections to its own files only. Browser tests fail if any request goes elsewhere.
+- **Network leaks.** The page's Content Security Policy allows connections to its own files only. Browser tests fail if any request goes elsewhere. All files are loaded at the start and are the same for everyone, so the server of a website cannot tell from them which forms somebody needs. One browser test types in a whole return, compares it with its paper and makes the PDF with the internet switched off.
 - **Other pages and people on your network.** The local server listens on 127.0.0.1, refuses other host names, and forbids framing.
 - **Data left behind.** Answers are kept in the tab's session storage, which the browser holds in its own files until the tab is closed, and may restore if the tab is reopened. The Clear button removes them. They include names, dates of birth, income and the numbers of employers and businesses. What is typed on the File page, such as Social Security numbers, the home address and bank details, is held in memory only.
 - **A lost or stolen file.** Saved files use AES-256-GCM with a key derived from your passphrase (PBKDF2-SHA256, 600,000 rounds). The strength of the passphrase is what protects the file. There is no recovery.
@@ -27,6 +27,7 @@ Include the commit, the steps to reproduce it, and what it affects. Use made-up 
 ## What it cannot protect against
 
 - malware, browser extensions or other people with access to your computer
+- helpers in the browser that send what is on the page to their maker, such as translation and AI assistants
 - the PDFs you make, including review copies and payment vouchers, which contain your taxpayer numbers and are not encrypted
 - a copy of TaxVault that someone else changed or hosts
 

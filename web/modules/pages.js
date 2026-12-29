@@ -1,8 +1,9 @@
 // The pages that are not plain lists of boxes: start, what happened, documents, about.
 
 import { html, useEffect, useLayoutEffect, useState } from "../vendor/ui.js";
-import { add, isPaperMarked, isSeen, load, remove, set, store, work } from "./store.js";
+import { add, isPaperMarked, isSeen, load, remove, say, set, store, work } from "./store.js";
 import { Block, Check } from "./fields.js";
+import { loadExample } from "./files.js";
 import { LEFT_OUT, STATES_COVERED, STOPS } from "./limits.js";
 import { papersOf } from "./questions.js";
 import { PaperTick } from "./review.js";
@@ -20,12 +21,14 @@ export const EXAMPLES = [
   ["moved_to_california", "Someone who moved to California in July"],
 ];
 
-const fetchExample = async (id) => (await fetch(new URL(`../examples/${id}.json`, import.meta.url))).json();
-
 async function openExample(id) {
-  const example = await fetchExample(id);
-  load({ facts: example.facts, app: { example: example.name } });
-  location.hash = "#/return";
+  try {
+    const example = await loadExample(id);
+    load({ facts: example.facts, app: { example: example.name } });
+    location.hash = "#/return";
+  } catch (error) {
+    say(error.message);
+  }
 }
 
 const lockedTables = () => (store.sources?.tables ?? []).filter((table) => table.status !== "human_verified");
@@ -35,11 +38,11 @@ export function StartPage({ heading, openFile, leave }) {
   const started = Object.keys(store.facts).length > 1;
   const final = forms().filter((form) => form.status === "final").length;
   const [shown, setShown] = useState(null);
-  useEffect(() => { fetchExample(EXAMPLES[0][0]).then((example) => setShown(work(example.facts)), () => {}); }, []);
+  useEffect(() => { loadExample(EXAMPLES[0][0]).then((example) => setShown(work(example.facts)), () => {}); }, []);
   return html`<div class="start">
     <div class="hero"><div>
     <h1 ref=${heading} tabindex="-1">Prepare your 2026 federal tax return on your own computer</h1>
-    <p class="lead">TaxVault asks questions, works out the return on the official IRS forms, and shows where every number came from. Nothing you type leaves this device.</p>
+    <p class="lead">TaxVault asks questions, works out the return on the official IRS forms, and shows where every number came from. Nothing you type leaves this device, and <a href="#/privacy">you can check that yourself</a>.</p>
     <p class="actions">
       <a class="button" href="#/residency">${started ? "Continue your return" : "Start a return"}</a>
       <button type="button" class="line-button" onClick=${openFile}>Open a saved file</button>
@@ -118,13 +121,13 @@ export function DocumentsPage() {
       ${list.length > 0 && html`<p class="tally">${entered} of ${plural(list.length, "paper")} entered${waiting ? `, ${waiting} still to come` : ""}</p>
       <ul class="documents">${list.map((entry, index) => html`<li key=${index}>
         <span class="tag">${entry.form.replace(/^Form /, "")}</span>
-        <label class="document-from"><span class="for-reader">Who sends ${entry.form}</span><input type="text" autocomplete="off" placeholder="From whom?" value=${entry.from} onInput=${(event) => change(index, "from", event.currentTarget.value)} /></label>
+        <label class="document-from"><span class="for-reader">Who sends ${entry.form}</span><input type="text" autocomplete="off" spellcheck=${false} placeholder="From whom?" value=${entry.from} onInput=${(event) => change(index, "from", event.currentTarget.value)} /></label>
         <span class="states" role="radiogroup" aria-label=${`Status of ${entry.form} ${entry.from}`}>${STATES.map(([key, label]) => html`<label class="option"><input type="radio" name=${`document-${index}`} checked=${entry.state === key} onChange=${() => change(index, "state", key)} /><span class="option-text">${label}</span></label>`)}</span>
         <div class="document-state"><${PaperState} paper=${papers[index]} state=${entry.state} /></div>
         <button type="button" class="link quiet" onClick=${() => remove("documents", index, entry.form)}>Remove<span class="for-reader"> ${entry.form} ${entry.from}</span></button>
       </li>`)}</ul>`}
       <form class="add-document" onSubmit=${(event) => { event.preventDefault(); if (other.trim()) { add("documents", { form: other.trim(), from: "", state: "waiting" }); setOther(""); } }}>
-        <label class="box span-3"><span class="label">Another paper you expect</span><input type="text" autocomplete="off" list="paper-names" value=${other} onInput=${(event) => setOther(event.currentTarget.value)} placeholder="Form W-2 from a second job" /></label>
+        <label class="box span-3"><span class="label">Another paper you expect</span><input type="text" autocomplete="off" spellcheck=${false} list="paper-names" value=${other} onInput=${(event) => setOther(event.currentTarget.value)} placeholder="Form W-2 from a second job" /></label>
         <datalist id="paper-names">${Object.keys(DUE).map((form) => html`<option value=${form} />`)}</datalist>
         <button type="submit" class="line-button">Add it</button>
       </form>
@@ -169,17 +172,13 @@ export function AboutPage() {
       <details><summary>Tax tables (${tables.length})</summary><div class="scroll"><table><thead><tr><th>Table</th><th>Rows</th><th>Source</th><th>Reviewed by</th></tr></thead><tbody>${tables.map((entry) => html`<tr><td>${entry.name}</td><td>${entry.rows}</td><td>${entry.source}</td><td>${entry.reviewed_by || "Automated check only"}</td></tr>`)}</tbody></table></div></details>
       <details><summary>IRS forms in this build (${forms().length})</summary><div class="scroll"><table><thead><tr><th>Form</th><th>Status</th><th>IRS date</th></tr></thead><tbody>${forms().map((form) => html`<tr><td>${form.title}</td><td>${form.status === "final" ? "Final" : "Draft, not for filing"}</td><td>${form.created}</td></tr>`)}</tbody></table></div></details>
     </section>
-    <section class="block"><h2>Your privacy</h2><ul>
-      <li>Everything runs in this browser tab. There is no account, no server and no tracking, and the page is not allowed to connect anywhere else.</li>
-      <li>Your answers, with names, dates of birth, income and the numbers of employers and businesses, stay in this tab until you close it, so a reload does not lose them. Browsers keep that copy in their own files on your disk, and can bring it back if you reopen a closed tab. On a shared computer, press Clear when you are done.</li>
-      <li>To keep your answers, save a file. It is encrypted with your passphrase, and nobody can open it without that passphrase, including you.</li>
-      <li>What you type on the File page, such as Social Security numbers, your home address and bank details, is never saved, not even in your encrypted file. You type it again if you come back.</li>
-      <li>Every PDF you make holds what you typed, review copies and payment vouchers too. Store them somewhere safe and do not email them.</li>
-    </ul></section>
+    <section class="block"><h2>Your privacy</h2>
+      <p>Everything runs in this browser tab, and what you type stays on your device. <a href="#/privacy">Read what TaxVault promises, and check it yourself</a></p>
+    </section>
     <section class="block"><h2>Report a problem</h2>
       <p>This makes a short text with codes and counts. It has no names, dates or amounts. Read it before you share it.</p>
       <p><button type="button" class="line-button" onClick=${makeReport}>Make a problem report</button></p>
-      ${report && html`<label class="box span-6"><span class="label">Copy this text</span><textarea readonly rows="10" onFocus=${(event) => event.currentTarget.select()}>${report}</textarea></label>`}
+      ${report && html`<label class="box span-6"><span class="label">Copy this text</span><textarea readonly spellcheck=${false} rows="10" onFocus=${(event) => event.currentTarget.select()}>${report}</textarea></label>`}
     </section>
     <section class="block"><h2>Independent project</h2>
       <p>TaxVault is open source and is not connected to the IRS, the Franchise Tax Board or any tax company. It gives general information and is not tax advice. ${lockedTables().length ? `${plural(lockedTables().length, "table")} still ${lockedTables().length === 1 ? "needs" : "need"} a named human reviewer before a public release.` : ""}</p>
