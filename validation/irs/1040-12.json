@@ -152,6 +152,10 @@
       "tries": [{"businesses.0.receipts.0.form": "1099-NEC"}, {"businesses.0.receipts.0.form": "none"}]
     },
     {
+      "what": "Whether the business started in 2026. Box H is empty, but start-up costs of $10,000 are spread from January 1, 2026 on. After a start in 2026, TaxVault stops for Form 4562-B",
+      "tries": [{"businesses.0.started_this_year": "no"}, {"businesses.0.started_this_year": "yes", "businesses.0.startup_costs": 10000}]
+    },
+    {
       "what": "The return for 2025: its tax, and whether it was a joint one. TaxVault comes to more tax than the IRS, so it asks about a penalty. After a joint return with less tax, it stops for Form 2210",
       "tries": [
         {"payments.prior_year_tax": 0, "payments.joint_last_year": "no"},
@@ -162,8 +166,8 @@
   ],
   "result": {
     "outcome": "differs",
-    "versions": {"differs": 384, "stops": 192},
-    "stops": ["payments.form_2210"],
+    "versions": {"differs": 384, "stops": 768},
+    "stops": ["payments.form_2210", "business.0.startup_costs"],
     "same": 22,
     "zeros": {},
     "different": {
@@ -184,7 +188,7 @@
     },
     "only_irs": ["Schedule 3", "Form 3800", "Schedule A (Form 3800)", "Form 4562-B", "Form 7205", "Form 7207", "Form 7220"],
     "only_taxvault": ["Form 8995"],
-    "words": "The IRS comes to a refund of $8,097, and TaxVault to $3,071 to pay. TaxVault leaves out the credit and the building deduction, where the IRS is right. The IRS leaves out the deduction for business income, where TaxVault is right."
+    "words": "The IRS comes to a refund of $8,097, and TaxVault to $3,071 to pay. TaxVault leaves out the credit and the building deduction, where the IRS is right. The IRS leaves out the deduction for business income, where TaxVault is right. If the business started in 2026, which the IRS leaves open, TaxVault stops instead."
   },
   "reasons": [
     {
@@ -215,7 +219,7 @@
       "boxes": {},
       "forms": ["Form 4562-B"],
       "right": "IRS",
-      "because": "Start-up costs that are spread over 180 months go on Form 4562-B. TaxVault takes the $667 as a typed cost and does not say that the form is missing.",
+      "because": "Start-up costs that are spread over 180 months go on Form 4562-B. TaxVault does not have it, and stops when the business started in 2026. With box H empty, as the IRS prints it, TaxVault takes the $667 as a typed cost.",
       "source": "Instructions for Schedule C (2026), Business startup costs"
     },
     {

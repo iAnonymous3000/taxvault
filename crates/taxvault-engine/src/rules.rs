@@ -207,6 +207,7 @@ group!(BusinessRules {
     home_office_max_sqft: Decimal,
     meals_rate: Decimal,
     information_return_threshold: Decimal,
+    startup_costs_max: Decimal,
 });
 group!(Sep { self_employed_rate: Decimal, maximum: Decimal });
 group!(SaversCredit { contribution_cap: Decimal, half: ByStatus, fifth: ByStatus, tenth: ByStatus, rates: [Decimal; 3] });

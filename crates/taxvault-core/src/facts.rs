@@ -2,7 +2,7 @@
 
 use crate::{Amt, DateYmd};
 use rust_decimal::Decimal;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 macro_rules! model {
     ($(#[$meta:meta])* pub struct $name:ident { $($(#[$fm:meta])* pub $field:ident : $ty:ty,)* }) => {
@@ -37,6 +37,26 @@ impl YesNo {
     pub fn unanswered(self) -> bool {
         self == YesNo::Unanswered
     }
+}
+
+choice! {
+    /// Whether a business opened in 2026. `No` is one that was open before, and `NotYet` one that was not open by the end of the year.
+    pub enum StartedThisYear { Yes, No, NotYet, }
+}
+
+/// Reads an answer that was a box to tick in returns saved earlier. The tick is dropped, so the question comes up.
+fn once_a_tick<'de, D: Deserializer<'de>>(deserializer: D) -> Result<StartedThisYear, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Saved {
+        Answer(StartedThisYear),
+        #[allow(dead_code)]
+        Tick(bool),
+    }
+    Ok(match Saved::deserialize(deserializer)? {
+        Saved::Answer(answer) => answer,
+        Saved::Tick(_) => StartedThisYear::Unanswered,
+    })
 }
 
 choice! {
@@ -723,7 +743,11 @@ model! {
         pub city: String,
         pub state: String,
         pub zip: String,
-        pub started_this_year: bool,
+        /// Started, taken over or opened again in 2026.
+        #[serde(deserialize_with = "once_a_tick")]
+        pub started_this_year: StartedThisYear,
+        /// Spent before it opened, in earlier years too. Counts only when it opened in 2026.
+        pub startup_costs: Amt,
         /// Counts income when paid and expenses when paid.
         pub cash_method: YesNo,
         pub materially_participated: YesNo,

@@ -100,7 +100,7 @@ def household(rng: random.Random, index: int):
         "digital_asset_answer": "no",
         "wash_sales": "no",
         "businesses": [{"owner": "you", "activity": "Consulting", "code": "541600", "materially_participated": "yes", "cash_method": "yes",
-                        "made_1099_payments": "no", "has_inventory": "no", "buys_equipment": "no",
+                        "made_1099_payments": "no", "has_inventory": "no", "buys_equipment": "no", "started_this_year": "no",
                         "receipts": [{"payer": "Client", "form": "none", "amount": business}]}] if business else [],
         "government_payments": [{"payer": "EDD", "unemployment": unemployment, "from_california": "yes"}] if unemployment else [],
         "social_security": [{"net_benefits": benefits, "federal_withheld": 0}] if benefits else [],

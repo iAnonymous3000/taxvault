@@ -70,7 +70,7 @@ def visitor(rng: random.Random):
         "w2": [{"owner": "you", "employer": "University", "ein": "12-3456789", "box1": wages, "box2": int(wages * 0.1), "box3": 0, "box4": 0, "box5": 0, "box6": 0,
                 "student_job": True, "box12": codes, "states": [{"state": "NY", "wages": wages, "withheld": state_tax}]}] if wages else [],
         "businesses": [{"owner": "you", "activity": "Translation", "code": "541930", "materially_participated": "yes", "cash_method": "yes", "made_1099_payments": "no",
-                        "has_inventory": "no", "buys_equipment": "no", "receipts": [{"payer": "Client", "form": "1099-NEC", "amount": business}]}] if business else [],
+                        "has_inventory": "no", "buys_equipment": "no", "started_this_year": "no", "receipts": [{"payer": "Client", "form": "1099-NEC", "amount": business}]}] if business else [],
         "interest": [{"payer": "Bank", "taxable": 100, "nonresident_kind": "deposit"}]
         + ([{"payer": "A friend", "taxable": lent, "nonresident_kind": "other"}] if lent else []),
         "dividends": [{"payer": "Fund", "ordinary": dividends, "qualified": 0, "capital_gain": distributions, "exempt_nonresident": 0}] if dividends or distributions else [],

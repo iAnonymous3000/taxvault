@@ -200,6 +200,7 @@
   "business.home_office_max_sqft": {"value": "300", "document": "Instructions for Schedule C (2026), line 30, Simplified method", "words": "You are limited to a maximum of 300 square feet"},
   "business.meals_rate": {"value": "0.50", "document": "Instructions for Schedule C (2026), line 24b, Amount of Deduction", "words": "you can deduct only 50% of your business meal expenses"},
   "business.information_return_threshold": {"value": "2000", "document": "Instructions for Schedule C (2026), line 11; also Rev. Proc. 2025-32, section 2.15", "words": "contract labor payments of $2,000 or more during the year"},
+  "business.startup_costs_max": {"value": "5000", "document": "Instructions for Schedule C (2026), line 48, Business startup costs", "words": "elect to deduct up to $5,000 of certain business startup costs"},
   "business_loss.limit": {"value": "256000", "document": "Rev. Proc. 2025-32, section 4.31", "words": "$256,000 ($512,000 for joint returns)"},
   "business_loss.limit_joint": {"value": "512000", "document": "Rev. Proc. 2025-32, section 4.31", "words": "$256,000 ($512,000 for joint returns)"},
   "sep.self_employed_rate": {"value": "0.20", "document": "Publication 560 (2026, draft of Nov. 13, 2026), chapter 5, Rate Table for Self-Employed", "words": "25* . . . 0.200000*"},

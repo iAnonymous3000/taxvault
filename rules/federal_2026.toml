@@ -232,6 +232,7 @@ home_office_per_sqft = 5
 home_office_max_sqft = 300
 meals_rate = "0.50"
 information_return_threshold = 2000
+startup_costs_max = 5000
 
 [business_loss]
 source = "Rev. Proc. 2025-32, section 4.31"

@@ -22,6 +22,11 @@ describe("the test returns of the IRS", () => {
     const said = Object.fromEntries(Object.entries(IRS_RETURNS).map(([outcome, text]) => [outcome, parseInt(text, 10)]));
     expect(said).toEqual(count(RETURNS.map((id) => load(id).result.outcome)));
   });
+  it.each(Object.entries(IRS_RETURNS))("are described with amounts that stand on them: %s", (outcome, text) => {
+    const amounts = RETURNS.map(load).filter(({ result }) => result.outcome === outcome).flatMap(({ printed, result }) => leaves({ printed, result }).map(([, value]) => value));
+    const named = (text.match(/\$[\d,]*\d/g) ?? []).map((amount) => Number(amount.replace(/\D/g, "")));
+    expect(named.filter((amount) => !amounts.includes(amount))).toEqual([]);
+  });
 });
 
 describe.each(RETURNS.map((id) => [id, load(id)]))("%s", (_, entry) => {

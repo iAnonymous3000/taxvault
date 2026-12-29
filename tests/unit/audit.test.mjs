@@ -250,7 +250,7 @@ describe("income, sales and deductions", () => {
   });
 
   it("M03: only a business that the owner works in counts toward the $400 deduction", () => {
-    const shop = { owner: "you", cash_method: "yes", made_1099_payments: "no", has_inventory: "no", buys_equipment: "no" };
+    const shop = { owner: "you", cash_method: "yes", made_1099_payments: "no", has_inventory: "no", buys_equipment: "no", started_this_year: "no" };
     const design = { ...shop, activity: "Graphic design", code: "541400", materially_participated: "yes", receipts: [{ payer: "Client", form: "none", amount: 450 }] };
     const cleaning = { ...shop, activity: "Carpet cleaning", code: "561740", materially_participated: "no", receipts: [{ payer: "Shop", form: "none", amount: 2800 }], contract_labor: 1350 };
     const both = (change) => from("single_wages", { situations: { business: true }, businesses: [design, { ...cleaning, ...change }] });
@@ -563,7 +563,7 @@ describe("couples and nonresidents", () => {
 
   it("H08: a business loss does not hide the duty to file", () => {
     const web = {
-      owner: "you", activity: "Web design", code: "541510", materially_participated: "yes", cash_method: "yes", made_1099_payments: "no", has_inventory: "no", buys_equipment: "no",
+      owner: "you", activity: "Web design", code: "541510", materially_participated: "yes", cash_method: "yes", made_1099_payments: "no", has_inventory: "no", buys_equipment: "no", started_this_year: "no",
       receipts: [{ payer: "Client LLC", form: "none", amount: 500 }], supplies: 1250, all_at_risk: "yes",
     };
     const freelancer = student({
@@ -617,7 +617,7 @@ describe("the California estimate", () => {
   const designer = (california) => from("single_wages", {
     situations: { business: true }, payments: { joint_last_year: "no" }, w2: [{ ...job, states: [{ state: "NV", wages: 0, withheld: 0 }] }], california: { other_state: "NV", bought_without_tax: "no", ...california },
     businesses: [{
-      owner: "you", activity: "Web design", code: "541510", materially_participated: "yes", cash_method: "yes", made_1099_payments: "no", has_inventory: "no", buys_equipment: "no",
+      owner: "you", activity: "Web design", code: "541510", materially_participated: "yes", cash_method: "yes", made_1099_payments: "no", has_inventory: "no", buys_equipment: "no", started_this_year: "no",
       receipts: [{ payer: "Client LLC", form: "1099-NEC", amount: 50000 }], other: [], vehicle: {},
     }],
   });

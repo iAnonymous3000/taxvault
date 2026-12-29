@@ -47,12 +47,14 @@ export function onScreen(facts, result, { unfold = false, hidden = false } = {})
   return out;
 }
 
+/** Whether a question offers this answer. Text and amounts can be anything. */
+const offers = (def, answer) => !def.options || def.options.some(([key]) => key === answer);
 const blank = (value) => value === undefined || value === null || value === "" || value === false;
 const pick = (from, keys) => Object.fromEntries(keys.filter((key) => from?.[key] !== undefined).map((key) => [key, from[key]]));
 
 /**
  * The same return, typed in from an empty page by someone who answers only what is on screen.
- * An answer that no question asks for never gets in.
+ * An answer that no question asks for never gets in, and neither does one that its question does not offer.
  */
 export function typed(facts) {
   let now = {
@@ -71,8 +73,9 @@ export function typed(facts) {
         if (facts[path]?.length && !now[path]?.length) now = put(now, path, facts[path].map(item));
       }
     }
-    for (const [path] of onScreen(now, result, { unfold: true })) {
-      if (!blank(get(facts, path))) now = put(now, path, get(facts, path));
+    for (const [path, def] of onScreen(now, result, { unfold: true })) {
+      const answer = get(facts, path);
+      if (!blank(answer) && offers(def, answer)) now = put(now, path, answer);
     }
     // Rows start empty and are filled in the next round.
     now = withRows(now, facts, result);

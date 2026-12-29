@@ -16,6 +16,8 @@ export const STOPS = [
   ]],
   ["Businesses", [
     "Goods for sale, income counted before it is paid, and depreciation or equipment over $2,500 (Form 4562)",
+    "More than $5,000 spent on a business before it opened in 2026 (Form 4562-B)",
+    "The price of a business, a customer list or a franchise (Forms 4562-B and 8594)",
     "The business income deduction above $201,750 of taxable income ($403,500 on a joint return)",
     "Losses from a business you did not take part in, losses of money you did not have at risk, and very large losses",
     "Several businesses with one health plan, or a business owner who deducts the premiums of a Marketplace plan with a premium credit or advance payments",
@@ -54,7 +56,7 @@ export const STOPS = [
 export const LEFT_OUT = [
   "Actual home office or car costs. TaxVault uses the simplified home office method and the standard mileage rate.",
   "Contributions of a business owner to a solo 401(k) or a SIMPLE plan, and the higher share of meal costs for truck drivers",
-  "A business that both spouses run together. You can split it yourself and enter one part for each.",
+  "A business that both spouses run together. You can split it yourself and enter one part for each. For costs from before it opened, $5,000 is the limit for both parts together.",
   "The new deductions for tips and overtime when they are on a Form 1099",
   "Rare business deductions, such as depletion and the costs of energy-efficient buildings",
   "Exemptions from self-employment tax for the fees of a notary public, for some religious groups and under agreements with other countries, and the optional methods on Schedule SE",
@@ -82,7 +84,7 @@ export const LEFT_OUT = [
 /** The made-up returns that the IRS publishes for testing tax software. docs/validation.md has all of them. */
 export const IRS_RETURNS = {
   agrees: "1 agrees in every amount: a job and two children, with the earned income credit.",
-  differs: "1 differs: a job and a design business. The IRS comes to a refund of $8,097, and TaxVault to $3,071 to pay. TaxVault leaves out a credit for businesses and the deduction for energy-efficient buildings, and the IRS leaves out the deduction for business income.",
+  differs: "1 differs: a job and a design business. The IRS comes to a refund of $8,097, and TaxVault to $3,071 to pay. TaxVault leaves out a credit for businesses and the deduction for energy-efficient buildings, and the IRS leaves out the deduction for business income. If that business started in 2026, which the IRS leaves open, TaxVault stops instead.",
   prepared: "1 can be prepared, but the IRS prints no results to compare: a job, and a refund split between two accounts.",
   stops: "9 stop, because TaxVault does not cover something on them: a household employee, a statutory employee, a farm, rent, a Schedule K-1, a loss from a disaster, a credit that was denied before, or a year with two residency statuses.",
 };

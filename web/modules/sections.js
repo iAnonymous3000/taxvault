@@ -306,14 +306,19 @@ export const LISTS = {
       },
       {
         fields: [
+          pick("started_this_year", "When did you open or take over this business?", [
+            ["no", "Before 2026"],
+            ["yes", "In 2026", "Also if you opened it again after a break and sent no Schedule C for 2025"],
+            ["not_yet", "Not by the end of 2026", "If nobody paid you yet, take it out of this return. Most costs count from the year in which it opens"],
+          ], { hint: "It opens on the day you first offer your work or goods to customers, even if nobody buys yet." }),
+          money("startup_costs", "48", "What you spent on it before it opened, or before you took it over", { span: 6, when: (item) => item.started_this_year === "yes", hint: (item, facts) => `In earlier years too. Count rent for business space, permits and licenses, advertising, travel, advice, pay and training of staff, half of meals, and business miles at the IRS rate for that year. Leave out equipment, interest, property tax, deposits you get back, the price of a business with the fees for buying it, and anything you already deducted. Enter these costs only here, and 0 if there were none.${isJoint(facts) ? " If you two share this business and each enter a part, $5,000 is the limit for both parts together." : ""}` }),
           yesNo("cash_method", "Do you count income when you are paid, and costs when you pay them?", { hint: "This is the cash method, which most people use." }),
           yesNo("materially_participated", "Did you work in this business regularly during 2026?", { hint: "If you did nearly all the work yourself, the answer is yes." }),
           yesNo("made_1099_payments", "Did you pay $2,000 or more in 2026 to a contractor, landlord, lawyer or another person for this business?", { hint: "Leave out payments by card or app, which the card company reports, and most payments to corporations. The limit was $600 before 2026." }),
           yesNo("filed_1099s", "Did you send the Forms 1099 for these payments, or will you by the due date?", { when: (item) => item.made_1099_payments === "yes", hint: "Form 1099-NEC, for work, is due February 1, 2027. Rent goes on Form 1099-MISC." }),
           yesNo("has_inventory", "Do you sell goods or keep stock on hand?"),
-          yesNo("buys_equipment", "Did you buy equipment over $2,500 per item, sell equipment or a car you used in the business, or depreciate anything last year?", { hint: "Items up to $2,500 have a box under Costs." }),
+          yesNo("buys_equipment", "Did you buy equipment over $2,500 per item, a business, a customer list or a franchise in 2026, sell equipment or a car you used in the business, or depreciate anything last year?", { hint: "Items up to $2,500 have a box under Costs. If you spread start-up costs or a customer list from an earlier year over 15 years, enter the part for 2026 with Add another cost." }),
           yesNo("all_at_risk", "This business lost money. Is every dollar you put in your own, or a loan you must repay yourself?", { when: (item, facts, result) => result?.issues?.some((issue) => issue.code === `business.${facts.businesses.indexOf(item)}.loss`), hint: "Schedule C, line 32. Money you could not lose, such as a loan only the business owes, is not at risk." }),
-          check("started_this_year", "I started this business in 2026"),
           check("away", "The business address is not my home address", { virtual: true }),
           text("street", "Street", { span: 4, when: elsewhere }),
           text("apartment", "Suite", { span: 2, when: elsewhere }),
@@ -338,7 +343,7 @@ export const LISTS = {
       },
       {
         title: "Costs",
-        intro: "Only ordinary costs of the business. Leave out anything personal, and the costs of your home and car, which have their own parts below.",
+        intro: "Only ordinary costs that you paid in 2026, after you opened or took over the business. Leave out anything personal, and the costs of your home and car, which have their own parts below.",
         form: true,
         fields: [
           money("advertising", "8", "Advertising"), money("commissions", "10", "Commissions and fees"), money("contract_labor", "11", "Contract labor"),
@@ -346,13 +351,13 @@ export const LISTS = {
           money("office", "18", "Office expense"), money("rent_equipment", "20a", "Rent, equipment"), money("rent_property", "20b", "Rent for business space", { hint: "Not for your home" }),
           money("repairs", "21", "Repairs"), money("supplies", "22", "Supplies"), money("taxes", "23", "Business taxes and licenses", { hint: "Not income tax, self-employment tax or estimated payments" }),
           money("travel", "24a", "Travel"), money("meals", "24b", "Meals, full cost", { hint: "Half is deducted for you" }), money("utilities", "25", "Utilities of business space", { hint: "Not for your home. Business calls and your own business line count" }),
-          money("wages", "26", "Wages you paid", { hint: "Not to yourself" }), money("small_equipment", "48", "Equipment up to $2,500 an item", { span: 4, hint: "Computers, phones, furniture and tools. TaxVault adds the page that lets you deduct them at once" }),
+          money("wages", "26", "Wages you paid", { hint: "Not to yourself" }), money("small_equipment", "48", "Equipment up to $2,500 an item", { span: 4, hint: "Computers, phones, furniture and tools you bought in 2026, also before the business opened. TaxVault adds the page that lets you deduct them at once. Older ones need Form 4562, which it does not have" }),
         ],
       },
       { fields: [rows("other", "Add another cost", [text("description", "Other cost", { span: 4 }), money("amount", "48", "Amount", { span: 2 })])] },
       {
         title: "Car", opens: "Add car miles", folded: (item) => !Object.keys(item.vehicle ?? {}).length && !item.vehicle_interest,
-        intro: "TaxVault uses the standard mileage rate, 72.5 cents a mile through June and 76 cents from July. The rate already covers gas, oil, repairs, tires, insurance, registration and lease payments, so do not enter those under Costs. You need a mileage log. The rate is only open to you if you used it in the first year you drove the car for business, and for a leased car in every year of the lease. If you used two cars, enter the miles of both together and the details of the one you drove more. The IRS wants a page of your own with the same details of the other.",
+        intro: "TaxVault uses the standard mileage rate, 72.5 cents a mile through June and 76 cents from July. Count only miles after the business opened. The rate already covers gas, oil, repairs, tires, insurance, registration and lease payments, so do not enter those under Costs. You need a mileage log. The rate is only open to you if you used it in the first year you drove the car for business, and for a leased car in every year of the lease. If you used two cars, enter the miles of both together and the details of the one you drove more. The IRS wants a page of your own with the same details of the other.",
         form: true,
         fields: [
           money("vehicle.business_miles_first_half", "", "Business miles, January to June", { plain: true, span: 3 }), money("vehicle.business_miles_second_half", "", "Business miles, July to December", { plain: true, span: 3 }),
@@ -374,7 +379,7 @@ export const LISTS = {
           yesNo("home_office.regular_and_exclusive", "Is the space used regularly, and only, for this business?"),
           yesNo("home_office.principal_place", "Is it your main place of work for this business, the only place where you do its paperwork, or where you meet clients?"),
           money("home_office.office_sqft", "", "Square feet of the office", { plain: true }), money("home_office.home_sqft", "", "Square feet of the whole home", { plain: true }),
-          count("home_office.months", "Months used in 2026", 12, { hint: "Count months with 15 or more days" }),
+          count("home_office.months", "Months used in 2026", 12, { hint: "Count months with 15 or more days after the business opened" }),
         ],
       },
       {

@@ -2,7 +2,7 @@
 //! qualified business income deduction.
 
 use rust_decimal::Decimal;
-use taxvault_core::{dollars, money, pos, round_dollar, Business, FilingStatus, Owner, Return};
+use taxvault_core::{dollars, money, pos, round_dollar, Business, FilingStatus, Owner, Return, StartedThisYear};
 
 use crate::form::{Form, Statement};
 use crate::issues::Issues;
@@ -150,7 +150,7 @@ fn one_schedule(b: &Business, index: usize, rules: &Rules, joint: bool, issues: 
     }
     f.check("G_yes", "Materially participated", b.materially_participated.yes());
     f.check("G_no", "Did not materially participate", b.materially_participated.no());
-    f.check("H", "Started in 2026", b.started_this_year);
+    f.check("H", "Started in 2026", b.started_this_year == StartedThisYear::Yes);
     f.check("I_yes", "Made payments that need Form 1099", b.made_1099_payments.yes());
     f.check("I_no", "No payments that need Form 1099", b.made_1099_payments.no());
     if b.made_1099_payments.yes() {
@@ -243,8 +243,56 @@ fn one_schedule(b: &Business, index: usize, rules: &Rules, joint: bool, issues: 
         issues.unsupported(
             &key("depreciation"),
             SECTION,
-            format!("{name} has equipment to depreciate"),
-            "Items over $2,500 each, and anything you depreciated last year, need Form 4562.",
+            format!("{name} has costs to spread over several years"),
+            "Items over $2,500 each, and anything you depreciated last year, need Form 4562. A customer list or a franchise needs Form 4562-B, and a whole business needs several forms.",
+            "Use a preparer or full tax software.",
+        );
+    }
+    // Section 195. Costs from before the opening count from the year of the opening on, and up to a limit at once.
+    match b.started_this_year {
+        StartedThisYear::Unanswered => issues.fix(
+            &key("started_this_year"),
+            SECTION,
+            format!("Say when you opened or took over {name}"),
+            "Schedule C, line H, asks whether it was in 2026. What you spent before that day has a rule of its own.",
+        ),
+        // Money counts in the year it comes in, so a business that took some in must not disappear from the return.
+        StartedThisYear::NotYet if b.receipts.iter().any(|r| r.amount.v() > Decimal::ZERO) => issues.fix(
+            &key("started_this_year"),
+            SECTION,
+            format!("Check when {name} opened"),
+            "You entered money from customers. A business that works for customers is open. If they only paid in advance, use a preparer, because that money counts in 2026.",
+        ),
+        StartedThisYear::NotYet => issues.fix(
+            &key("started_this_year"),
+            SECTION,
+            format!("Take {name} out of this return"),
+            "Most costs of a business count from the year in which it opens, and not before. Keep the receipts.",
+        ),
+        StartedThisYear::Yes | StartedThisYear::No => {}
+    }
+    let opened_in_2026 = b.started_this_year == StartedThisYear::Yes;
+    if opened_in_2026 && b.startup_costs.is_blank() {
+        issues.fix(
+            &key("startup_costs"),
+            SECTION,
+            format!("Enter what you spent on {name} before it opened"),
+            format!(
+                "Up to {} of it can be deducted at once. Move here what you already entered under Costs, or enter 0 if there was nothing.",
+                money(r.startup_costs_max)
+            ),
+        );
+    }
+    let startup = if opened_in_2026 { b.startup_costs.v() } else { Decimal::ZERO };
+    if startup > r.startup_costs_max {
+        issues.unsupported(
+            &key("startup_costs"),
+            SECTION,
+            format!("{name} has start-up costs to spread over 15 years"),
+            format!(
+                "At most {} of what you spent before it opened can be deducted at once. The rest is spread over 180 months with Form 4562-B, which TaxVault does not have.",
+                money(r.startup_costs_max)
+            ),
             "Use a preparer or full tax software.",
         );
     }
@@ -324,6 +372,11 @@ fn one_schedule(b: &Business, index: usize, rules: &Rules, joint: bool, issues: 
         );
     }
     let mut rows = b.other.len();
+    if startup > Decimal::ZERO {
+        f.text(&format!("48.{rows}.name"), "Other expense", "Business startup costs");
+        f.set(&format!("48.{rows}.amount"), "Other expense amount", startup, typed);
+        rows += 1;
+    }
     let small = b.small_equipment.v();
     if small > Decimal::ZERO {
         f.text(&format!("48.{rows}.name"), "Other expense", "Small equipment, de minimis safe harbor");
@@ -339,8 +392,8 @@ fn one_schedule(b: &Business, index: usize, rules: &Rules, joint: bool, issues: 
             "Schedule C, Part V, has room for 9. Combine similar items.",
         );
     }
-    f.set("48", "Total other expenses", other + small, "Part V total");
-    f.set("27b", "Other expenses", other + small, "Line 48");
+    f.set("48", "Total other expenses", other + startup + small, "Part V total");
+    f.set("27b", "Other expenses", other + startup + small, "Line 48");
     f.sum(
         "28",
         "Total expenses before home office",
@@ -649,7 +702,7 @@ mod tests {
     use super::*;
     use crate::issues::Level;
     use crate::rules::rules;
-    use taxvault_core::{Amt, Receipt, YesNo};
+    use taxvault_core::{Amt, NamedAmount, Receipt, YesNo};
 
     fn consulting() -> Business {
         Business {
@@ -659,6 +712,7 @@ mod tests {
             made_1099_payments: YesNo::No,
             has_inventory: YesNo::No,
             buys_equipment: YesNo::No,
+            started_this_year: StartedThisYear::No,
             receipts: vec![Receipt { payer: "Client".into(), form: "1099-NEC".into(), amount: Amt::from(20_000), ..Receipt::default() }],
             ..Business::default()
         }
@@ -703,6 +757,56 @@ mod tests {
         let mut b = consulting();
         b.has_inventory = YesNo::Yes;
         assert!(run(b).1.has(Level::Unsupported));
+    }
+
+    #[test]
+    fn costs_from_before_the_opening_count_up_to_a_limit() {
+        use StartedThisYear::{No, NotYet, Unanswered, Yes};
+        let found = |started_this_year, startup_costs| {
+            let (f, issues) = run(Business { started_this_year, startup_costs, ..consulting() });
+            let start = issues.0.into_iter().filter(|issue| issue.code.contains("start"));
+            (f.get("27b"), start.map(|issue| (issue.code.replace("business.0.", ""), issue.level)).collect::<Vec<_>>())
+        };
+        let one = |code: &str, level| vec![(code.to_string(), level)];
+        assert_eq!(found(Yes, Amt::from(5_000)), (dollars(5_000), vec![]));
+        assert_eq!(found(Yes, Amt::from(0)), (Decimal::ZERO, vec![]));
+        assert_eq!(found(Yes, Amt::from(5_001)).1, one("startup_costs", Level::Unsupported));
+        assert_eq!(found(Yes, Amt::default()), (Decimal::ZERO, one("startup_costs", Level::Fix)));
+        // An amount from before a correction does not count, and a business that is not open yet has to come out.
+        assert_eq!(found(No, Amt::from(9_000)), (Decimal::ZERO, vec![]));
+        assert_eq!(found(Unanswered, Amt::from(9_000)), (Decimal::ZERO, one("started_this_year", Level::Fix)));
+        assert_eq!(found(NotYet, Amt::from(9_000)), (Decimal::ZERO, one("started_this_year", Level::Fix)));
+    }
+
+    #[test]
+    fn every_other_cost_has_its_own_row_and_the_rows_add_up() {
+        let other = vec![NamedAmount { description: "Software".into(), amount: Amt::from(100) }];
+        let (startup_costs, small_equipment) = (Amt::from(1_200), Amt::from(2_600));
+        let (f, _) = run(Business { started_this_year: StartedThisYear::Yes, startup_costs, small_equipment, other, ..consulting() });
+        assert_eq!([0, 1, 2].map(|row| f.get(&format!("48.{row}.amount"))), [dollars(100), dollars(1_200), dollars(2_600)]);
+        assert_eq!([f.get("48"), f.get("27b")], [dollars(3_900); 2]);
+    }
+
+    #[test]
+    fn a_business_that_took_in_money_is_never_sent_out_of_the_return() {
+        let advice = |receipts: Vec<Receipt>| {
+            let (_, issues) = run(Business { started_this_year: StartedThisYear::NotYet, receipts, ..consulting() });
+            issues.0.into_iter().find(|issue| issue.code == "business.0.started_this_year").unwrap().title
+        };
+        assert!(advice(consulting().receipts).starts_with("Check when"));
+        assert!(advice(vec![Receipt { amount: Amt::from(0), ..Receipt::default() }]).starts_with("Take"));
+        assert!(advice(vec![]).starts_with("Take"));
+    }
+
+    #[test]
+    fn a_tick_from_an_earlier_version_is_asked_again() {
+        let read =
+            |answer: &str| serde_json::from_str::<Business>(&format!(r#"{{"started_this_year":{answer}}}"#)).map(|b| b.started_this_year);
+        assert_eq!(read("true").unwrap(), StartedThisYear::Unanswered);
+        assert_eq!(read("false").unwrap(), StartedThisYear::Unanswered);
+        assert_eq!(read(r#""yes""#).unwrap(), StartedThisYear::Yes);
+        assert_eq!(read(r#""not_yet""#).unwrap(), StartedThisYear::NotYet);
+        assert!(read("1").is_err());
     }
 
     #[test]

@@ -16,7 +16,7 @@ const parent = {
   lived_in_us: "no", self_supporting: "no", files_joint_return: "no", other_claim: "nobody", income_over_limit: "no", you_supported: "yes",
 };
 const business = {
-  owner: "you", activity: "Design", code: "541400", materially_participated: "yes", cash_method: "yes", made_1099_payments: "yes", filed_1099s: "yes", has_inventory: "no", buys_equipment: "no",
+  owner: "you", activity: "Design", code: "541400", materially_participated: "yes", cash_method: "yes", made_1099_payments: "yes", filed_1099s: "yes", has_inventory: "no", buys_equipment: "no", started_this_year: "no",
   receipts: [{ payer: "Client", form: "1099-NEC", amount: 30000 }], other: [{ description: "Software", amount: 300 }],
 };
 
@@ -269,7 +269,7 @@ export const CASES = {
   moved_a_plan_to_a_roth_ira: from("single_wages", {
     situations: { retirement: true }, retirement: [{ owner: "you", payer: "Old plan", gross: 5000, taxable: 5000, codes: "7", is_ira: "no", rolled_over: 5000, to_roth: "no", federal_withheld: 0 }],
   }),
-  new_laptop: from("single_wages", { situations: { business: true }, businesses: [{ ...business, small_equipment: 2600 }], payments: { joint_last_year: "no" }, california: { customers_there: "yes" } }),
+  new_laptop: from("single_wages", { situations: { business: true }, businesses: [{ ...business, started_this_year: "yes", startup_costs: 1200, small_equipment: 2600 }], payments: { joint_last_year: "no" }, california: { customers_there: "yes" } }),
   nonresident_of_california: from("single_wages", {
     w2: [{ ...example("single_wages").facts.w2[0], states: [{ state: "CA", wages: 9000, withheld: 200 }, { state: "NV", wages: 0, withheld: 0 }] }], california: { status: "nonresident", other_state: "NV", bought_without_tax: "no", part_wages: 9000 },
   }),
@@ -330,9 +330,9 @@ export const FULL = {
   every_cost: from("single_wages", {
     you: { date_of_birth: "1958-04-12" }, situations: { business: true }, payments: { estimated: [{ date: "2026-04-15", amount: 9000 }] }, california: { customers_there: "no" },
     businesses: times(5, (i) => ({
-      ...business, activity: `Work ${i}`, name: `Studio ${i}`, ein: "11-1111111", street: "9 Office Plaza", apartment: "200", city: "Fresno", state: "CA", zip: "93721", started_this_year: true, materially_participated: i ? "no" : "yes", filed_1099s: "no",
+      ...business, activity: `Work ${i}`, name: `Studio ${i}`, ein: "11-1111111", street: "9 Office Plaza", apartment: "200", city: "Fresno", state: "CA", zip: "93721", started_this_year: "yes", startup_costs: 117, materially_participated: i ? "no" : "yes", filed_1099s: "no",
       receipts: [{ payer: "Client", form: "1099-NEC", amount: 90000 }], returns: 100, advertising: 101, commissions: 102, contract_labor: 103, insurance: 104, mortgage_interest: 90, vehicle_interest: 80, interest: 105, legal: 106, office: 107, rent_equipment: 108, rent_property: 109,
-      repairs: 110, supplies: 111, taxes: 112, travel: 113, meals: 114, utilities: 115, wages: 116, other: times(9, (n) => ({ description: `Cost ${n}`, amount: 10 + n })), qbi_loss_carryover: i ? "" : 300,
+      repairs: 110, supplies: 111, taxes: 112, travel: 113, meals: 114, utilities: 115, wages: 116, other: times(8, (n) => ({ description: `Cost ${n}`, amount: 10 + n })), qbi_loss_carryover: i ? "" : 300,
       vehicle: { in_service: "2024-01-01", business_miles_first_half: 100, business_miles_second_half: 200, commuting_miles: 10, other_miles: 5000, available_off_duty: "no", another_vehicle: "no", evidence: "no", written_evidence: "no" },
     })),
     w2: [w2(150000, 30000)],

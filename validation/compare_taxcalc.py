@@ -87,7 +87,7 @@ def household(rng: random.Random, kind: str) -> tuple[dict, dict]:
 
     def company(owner, amount):
         return {"owner": owner, "activity": "Consulting", "code": "541600", "materially_participated": "yes", "cash_method": "yes",
-                "made_1099_payments": "no", "has_inventory": "no", "buys_equipment": "no",
+                "made_1099_payments": "no", "has_inventory": "no", "buys_equipment": "no", "started_this_year": "no",
                 "receipts": [{"payer": "Client", "form": "1099-NEC", "amount": amount}]}
 
     def sale(amount, term):

@@ -24,6 +24,7 @@ const LISTED = {
   accrual: "income counted before it is paid",
   goods: "Goods for sale",
   depreciation: "equipment over $2,500",
+  startup_costs: "spent on a business before it opened",
   at_risk_no: "money you did not have at risk",
   passive: "a business you did not take part in",
   "qbi.threshold": "The business income deduction above",

@@ -53,7 +53,7 @@ A question without an answer is never read as a "no", and the main boxes of each
 TaxVault says so and stops when one of these comes up. The app has the full list under About.
 
 - Rental property, partnerships, S corporations, trusts, farms and home sales
-- Goods for sale, depreciation, and equipment over $2,500
+- Goods for sale, depreciation, equipment over $2,500, and more than $5,000 spent before a business opened
 - After-tax IRA money and Roth conversions (Form 8606), stock options, foreign earned income and foreign funds
 - The business income deduction above $201,750 of taxable income ($403,500 on a joint return)
 - Dual-status years, treaty claims for investment gains, a child two people both want to claim, and community income that has to be split with a spouse or former spouse

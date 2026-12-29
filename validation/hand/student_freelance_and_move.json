@@ -155,6 +155,7 @@
     "made_1099_payments": "no",
     "has_inventory": "no",
     "buys_equipment": "no",
+    "started_this_year": "no",
     "receipts": [
      {
       "payer": "Client",

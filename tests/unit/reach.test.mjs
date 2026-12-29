@@ -15,6 +15,7 @@ const SETTLED_ON_SCREEN = {
   "adjustments.student_loan": "Change the answer or take the interest out.",
   "business.#.home_exclusive": "Change the answer or take the home office out.",
   "business.#.owner": "Change whose it is, remove it or file together.",
+  "business.#.started_this_year": "Take the business out or change the answer.",
   "california.foreign_income_low": "Correct the amount.",
   "california.part_adjustments_high": "Lower the amount.",
   "california.part_business_high": "Lower the amount.",
