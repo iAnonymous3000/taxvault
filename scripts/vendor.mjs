@@ -21,9 +21,9 @@ const version = async (name) => JSON.parse(await readFile(join(modules, name, "p
 const ui = await build({
   stdin: {
     contents: `
-      import { h, render, Fragment } from "preact";
+      import { h, render, Fragment, options } from "preact";
       import htm from "htm";
-      export { render, Fragment, h };
+      export { render, Fragment, h, options };
       export { useState, useEffect, useId, useMemo, useRef, useCallback, useLayoutEffect } from "preact/hooks";
       export const html = htm.bind(h);
     `,

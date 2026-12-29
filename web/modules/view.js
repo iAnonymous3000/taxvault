@@ -194,7 +194,7 @@ export function ReturnPage({ route }) {
       <header class="sheet-head">${!isWorksheet(form) && html`<span class="numeral">${form.name.replace(/^(California )?Form | \(worksheet\)$/g, "")}</span>`}<div><h2>${form.title}</h2>${form.id.startsWith("ca") && html`<p>A worksheet for California, not a form to file</p>`}${form.copy && html`<p>${form.copy}</p>`}${form.why && html`<p class="hint">Why it is here: ${form.why}.</p>`}</div></header>
       ${form.id.startsWith("ca") && stateLeft().length > 0 && html`<p class="page-state">This worksheet is not complete, so it shows no refund and no amount you owe. <a href="#/state">Go to State taxes</a></p>`}
       ${lines.length ? html`<ol class="lines">${lines.map((line) => html`<${Line} key=${line.id} form=${form} line=${line} open=${open === line.id} onToggle=${() => setOpen(open === line.id ? "" : line.id)} />`)}</ol>` : html`<p class="empty-state">Every line on this form is empty.</p>`}
-      <label class="option small"><input type="checkbox" checked=${all} onChange=${(event) => setAll(event.currentTarget.checked)} /><span class="tick" aria-hidden="true"></span><span class="option-text">Show empty lines too</span></label>
+      <label class="option small"><input type="checkbox" data-view checked=${all} onChange=${(event) => setAll(event.currentTarget.checked)} /><span class="tick" aria-hidden="true"></span><span class="option-text">Show empty lines too</span></label>
     </section>
   </div>`;
 }

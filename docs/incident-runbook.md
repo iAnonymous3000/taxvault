@@ -1,6 +1,6 @@
 # If something is wrong with a published build
 
-Use this when a build that other people can reach may give a wrong tax result, misses a situation it should stop on, or exposes data.
+Use this when a build that other people can reach may give a wrong tax result, misses a situation it should stop on, or exposes data. The demo counts too, also when somebody can enter something in it or gets a PDF without its mark.
 
 ## First hour
 

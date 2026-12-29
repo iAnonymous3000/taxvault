@@ -1,6 +1,8 @@
 // The return being prepared, the engine's answer to it, and the numbers that are never saved.
 
 import startEngine, { evaluate, rule_sources } from "../pkg/taxvault_wasm.js";
+import { demo } from "./demo.js";
+import { loadExample } from "./files.js";
 import { allItems, entryOf, listsNow, questions, questionsOf } from "./questions.js";
 import { screenFor } from "./sections.js";
 import { afterRemoval, fingerprint, keysAfterRemoval, TAX_YEAR } from "./values.js";
@@ -56,7 +58,8 @@ export async function start() {
   await startEngine();
   store.sources = JSON.parse(rule_sources());
   try {
-    const kept = JSON.parse(sessionStorage.getItem(SESSION_KEY));
+    // Other pages can share the address of the demo, so it does not even look.
+    const kept = demo ? null : JSON.parse(sessionStorage.getItem(SESSION_KEY));
     if (kept?.facts?.tax_year === TAX_YEAR) adopt(kept, { unsaved: true });
   } catch {
     // Nothing usable was kept. Start blank.
@@ -129,6 +132,7 @@ function changed() {
 }
 
 function keepInTab() {
+  if (demo) return;
   try {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(content()));
     store.tabCopy = true;
@@ -149,7 +153,12 @@ function write(at, [key, ...rest], value) {
   return copy;
 }
 
+/**
+ * In the demo, no answer, mark or number changes, whoever asks. Everything here that changes one starts
+ * with this check, and openExample() is the only way to another return.
+ */
 function put(path, value, unread = store.app.unread) {
+  if (demo) return;
   store.facts = write(store.facts, path.split("."), value);
   // A mark that is taken off and set again is a new reason to expect its paper.
   store.app = { ...store.app, unread, removed: store.app.removed.filter((reason) => reason !== path) };
@@ -184,6 +193,7 @@ export function add(path, item) {
 
 /** Removes a list item and offers to put it back. `reasons` are why a paper was expected. They do not list it again. */
 export function remove(path, index, name, reasons = []) {
+  if (demo) return;
   const before = { facts: store.facts, app: store.app };
   const numbers = identity;
   const facts = write(store.facts, path.split("."), (get(path) ?? []).filter((_, at) => at !== index));
@@ -209,6 +219,7 @@ export function say(text, action, run) {
 }
 
 function setApp(change) {
+  if (demo) return;
   store.app = { ...store.app, ...change };
   sort();
   changed();
@@ -265,17 +276,30 @@ export function acceptance() {
 export const isAccepted = () => acceptance() === "yes";
 
 export function setIdentity(path, value) {
+  if (demo) return;
   endUndo();
   identity = write(identity, path.split("."), value);
   announce();
 }
 
 export function clearIdentity() {
+  if (demo) return;
   identity = emptyIdentity();
   announce();
 }
 
-export function load(content, { unsaved = false } = {}) {
+export function load(content, options) {
+  if (demo) throw new Error("The demo opens its own examples only.");
+  replace(content, options);
+}
+
+/** Opens one of the examples that come with this version, so their lists are up to date. */
+export async function openExample(id) {
+  const example = await loadExample(id);
+  replace({ facts: example.facts, app: { example: example.name, lists: listsNow() } });
+}
+
+function replace(content, { unsaved = false } = {}) {
   if (!content?.facts) throw new Error("This file does not hold a return.");
   adopt(content, { unsaved });
   const kept = store.unsaved;
@@ -286,6 +310,7 @@ export function load(content, { unsaved = false } = {}) {
 }
 
 export function clearAll() {
+  if (demo) return;
   Object.assign(store, blank(), { unsaved: false, notice: null });
   identity = emptyIdentity();
   sessionStorage.removeItem(SESSION_KEY);

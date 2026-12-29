@@ -2,6 +2,7 @@
 // your entry below in blue.
 
 import { html, useEffect, useId, useLayoutEffect, useRef, useState } from "../vendor/ui.js";
+import { demo } from "./demo.js";
 import { add, get, isSeen, remove, set, setUnread, store, unread } from "./store.js";
 import { dollars, MONTHS, readCount, readDate, readMoney, showDate, showMoney } from "./values.js";
 import { isBlank } from "./questions.js";
@@ -179,7 +180,7 @@ function Check({ def, path, value, onChange }) {
   return html`<div class=${`check ${width(def)}`} data-path=${path} ref=${useSeek(path)}>
     ${asked && html`<${Asked} id=${asked} path=${path} text=${def.asked} />`}
     <label class="option">
-      <input id=${id} type="checkbox" aria-describedby=${asked} checked=${Boolean(value ?? get(path))} onChange=${(event) => (onChange ?? ((on) => set(path, on)))(event.currentTarget.checked)} />
+      <input id=${id} type="checkbox" data-view=${def.virtual} aria-describedby=${asked} checked=${Boolean(value ?? get(path))} onChange=${(event) => (onChange ?? ((on) => set(path, on)))(event.currentTarget.checked)} />
       <span class="tick" aria-hidden="true"></span>
       <span class="option-text">${def.box && html`<b class="box-number">${def.box}</b> `}${def.label}${def.hint && html`<small>${def.hint}</small>`}</span>
     </label>
@@ -229,9 +230,9 @@ function Rows({ def, path }) {
     ${def.label && html`<p class="rows-label">${def.label}</p>`}
     ${list.map((item, index) => html`<div class="row" key=${keys[index]} ref=${index === list.length - 1 ? last : undefined} role="group" aria-label=${`Entry ${index + 1}`}>
       <${Fields} fields=${def.columns} base=${`${path}.${index}`} item=${item} form=${true} />
-      <button type="button" class="link quiet" onClick=${() => { adder.current.focus(); remove(path, index, "Entry"); }}>Remove<span class="for-reader"> entry ${index + 1}</span></button>
+      <button type="button" class="link quiet" disabled=${demo} onClick=${() => { adder.current.focus(); remove(path, index, "Entry"); }}>Remove<span class="for-reader"> entry ${index + 1}</span></button>
     </div>`)}
-    <button type="button" class="link" ref=${adder} onClick=${() => { added(); add(path, {}); }}>${def.add}</button>
+    <button type="button" class="link" ref=${adder} disabled=${demo} onClick=${() => { added(); add(path, {}); }}>${def.add}</button>
   </div>`;
 }
 
@@ -250,7 +251,7 @@ function Months({ def, path }) {
       ${MONTHS.map((month, index) => html`<span class="months-name">${month}</span>
         ${def.columns.map(([key, , label]) => html`<${MonthCell} path=${`${join(path, key)}.${index}`} label=${`${label}, ${month}`} />`)}`)}
     </div>
-    <button type="button" class="link" onClick=${same}>Copy January to every month</button>
+    <button type="button" class="link" disabled=${demo} onClick=${same}>Copy January to every month</button>
   </div>`;
 }
 
@@ -364,11 +365,11 @@ export function Entries({ list }) {
           ${list.blocks.map((block) => html`<${Block} key=${block.title ?? "main"} block=${block} base=${`${list.path}.${index}`} item=${item} />`)}
           <footer class="paper-foot">
             <button type="button" class="line-button" onClick=${(event) => { event.currentTarget.closest(".paper").querySelector(".paper-head").focus(); setOpen(-1); }}>Done</button>
-            <button type="button" class="link quiet" onClick=${() => { adder.current.focus(); setOpen(-1); remove(list.path, index, title); }}>Remove</button>
+            <button type="button" class="link quiet" disabled=${demo} onClick=${() => { adder.current.focus(); setOpen(-1); remove(list.path, index, title); }}>Remove</button>
           </footer>
         </div>`}
       </article>`;
     })}
-    <button type="button" class=${items.length ? "line-button" : "button"} ref=${adder} onClick=${create}>${items.length ? list.add.replace(/^Add an? /, "Add another ") : list.add}</button>
+    <button type="button" class=${items.length ? "line-button" : "button"} ref=${adder} disabled=${demo} onClick=${create}>${items.length ? list.add.replace(/^Add an? /, "Add another ") : list.add}</button>
   </div>`;
 }

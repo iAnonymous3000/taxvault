@@ -1,8 +1,9 @@
 // The frame around every page: steps on the left, the page in the middle, the live return on the
 // right. On small screens the steps and the return open over the page.
 
-import { html, render, useEffect, useRef, useState } from "./vendor/ui.js";
-import { clearAll, content, findings, identity, isSeen, load, saved, say, see, start, store, subscribe } from "./modules/store.js";
+import { html, options, render, useEffect, useRef, useState } from "./vendor/ui.js";
+import { closeBox, demo } from "./modules/demo.js";
+import { clearAll, content, findings, identity, isSeen, load, openExample, saved, say, see, start, store, subscribe } from "./modules/store.js";
 import { gate } from "./modules/check.js";
 import { isOpen, LISTS, section, SECTIONS, titleInText } from "./modules/sections.js";
 import { Block, Entries } from "./modules/fields.js";
@@ -20,6 +21,9 @@ import { TAX_YEAR } from "./modules/values.js";
 /** "#/wages/w2.0.box1" is a page and a question on it. On the return it is a form and a line. */
 const route = () => location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
 const wanted = ([page, question = ""]) => (page === "return" ? "" : question);
+
+const NAME = demo ? "TaxVault 2026 demo" : "TaxVault 2026";
+if (demo) options.vnode = closeBox;
 
 /** Pages to read. They are not steps of the interview, and neither is the start. */
 const READING = ["privacy", "about"];
@@ -180,7 +184,7 @@ function Entry({ entry }) {
   const [importing, setImporting] = useState(false);
   return html`
     ${entry.list && html`<section class="block">${importing ? html`<${ImportSales} done=${() => setImporting(false)} />` : html`<${Entries} key=${entry.id} list=${LISTS[entry.list]} />
-      ${entry.id === "sales" && html`<p><button type="button" class="link" onClick=${() => setImporting(true)}>Import many sales from a file</button></p>`}`}</section>`}
+      ${entry.id === "sales" && html`<p><button type="button" class="link" disabled=${demo} onClick=${() => setImporting(true)}>Import many sales from a file</button></p>`}`}</section>`}
     ${(entry.blocks ?? []).map((block, index) => html`<${Block} key=${`${entry.id}-${index}`} block=${block} />`)}
     ${entry.id === "residency" && html`<${Verdict} />`}
     ${entry.id === "state" && html`<${OtherStates} />`}
@@ -232,7 +236,7 @@ function App() {
   const id = section(path[0] || "start").id;
   const entry = section(id);
   useEffect(() => {
-    document.title = id === "start" ? "TaxVault 2026" : `${entry.title}, TaxVault 2026`;
+    document.title = id === "start" ? NAME : `${entry.title}, ${NAME}`;
     const opening = first.current;
     first.current = false;
     // A question that was asked for has the cursor by now, and is in view.
@@ -252,8 +256,9 @@ function App() {
   const wide = ["return", "file", "start", ...READING].includes(id);
   const blank = Object.keys(store.facts).length <= 1;
   const { example } = store.app;
-  const typing = !wide && !["review", "documents", "situations", "residency"].includes(id);
-  const status = example ? `Example: ${example}` : !store.tabCopy ? "Not kept if you reload. Save a file" : blank ? "" : store.unsaved ? "Kept in this tab only" : "Saved to your file";
+  // In the demo there is no document of one's own to put beside the boxes.
+  const typing = !demo && !wide && !["review", "documents", "situations", "residency"].includes(id);
+  const status = example ? `${demo ? "Demo" : "Example"}: ${example}` : !store.tabCopy ? "Not kept if you reload. Save a file" : blank ? "" : store.unsaved ? "Kept in this tab only" : "Saved to your file";
 
   const leave = (dialog) => {
     setMenu(false);
@@ -266,8 +271,8 @@ function App() {
   });
   const more = html`<a class="link quiet" href="#/privacy">Privacy</a>
     <a class="link quiet" href="#/about">About</a>
-    ${!blank && html`<button type="button" class="link quiet" onClick=${clear}>${example ? "Close the example" : "Clear"}</button>`}
-    <button type="button" class="link quiet" onClick=${() => { setMenu(false); setDialog({ kind: "open" }); }}>Open</button>`;
+    ${!blank && !demo && html`<button type="button" class="link quiet" onClick=${clear}>${example ? "Close the example" : "Clear"}</button>`}
+    ${!demo && html`<button type="button" class="link quiet" onClick=${() => { setMenu(false); setDialog({ kind: "open" }); }}>Open</button>`}`;
   const panel = html`
     ${typing && html`<div class="side-tabs" role="group" aria-label="What to show here"><button type="button" aria-pressed=${side === "return"} onClick=${() => setSide("return")}>Your return</button><button type="button" aria-pressed=${side === "paper"} onClick=${() => setSide("paper")}>Your document</button></div>`}
     ${typing && side === "paper" ? html`<${PaperPane} paper=${paper} setPaper=${setPaper} />` : id === "state" && store.result?.california ? html`<${StateStrip} />` : html`<${Strip} />`}`;
@@ -280,13 +285,14 @@ function App() {
       <span class="save-status">${status}</span>
       <span class="top-actions">
         <span class="wide-only">${more}</span>
-        <button type="button" class="line-button" disabled=${blank} onClick=${opens(save)}>Save</button>
+        ${!demo && html`<button type="button" class="line-button" disabled=${blank} onClick=${opens(save)}>Save</button>`}
         ${id !== "start" && html`<button type="button" class="line-button menu-button" aria-haspopup="dialog" onClick=${opens(() => setMenu(true))}>Steps</button>`}
       </span>
     </header>
     <div class=${`frame ${id === "start" ? "bare" : wide ? "wide" : ""}`}>
       ${id !== "start" && html`<nav class="steps" aria-label="Steps"><${Steps} current=${id} /></nav>`}
       <main id="main">
+        ${demo && id !== "start" && html`<p class="demo-note">This is a demo with made-up people. You cannot enter or file anything here. ${!READING.includes(id) && "This page speaks to the person in the example, not to you. "}<a href="#/start">Open another example</a></p>`}
         ${id !== "start" && html`<header class="page-head"><h1 ref=${heading} tabindex="-1">${entry.title}</h1>${entry.intro && html`<p class="lead">${entry.intro}</p>`}</header>`}
         ${id === "start" && html`<${StartPage} heading=${heading} openFile=${() => setDialog({ kind: "open" })} leave=${leave} />`}
         ${id === "return" && html`<${ReturnPage} route=${path} />`}
@@ -315,6 +321,8 @@ try {
   store.target = wanted(route());
   await start();
   loadAll({ forms: Object.keys(store.maps.forms), examples: EXAMPLES.map(([id]) => id) });
+  // Somebody's return is always open in the demo, also when a link leads to a page in the middle of it.
+  if (demo) await openExample(EXAMPLES[0][0]);
   root.textContent = "";
   render(html`<${App} />`, root);
 } catch (error) {

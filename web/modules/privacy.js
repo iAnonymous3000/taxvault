@@ -2,6 +2,7 @@
 // and the privacy policy. When what TaxVault does with data changes, change this text and its date.
 
 import { html, useEffect, useState } from "../vendor/ui.js";
+import { demo } from "./demo.js";
 import { files, loadMissing, watchFiles } from "./files.js";
 import { plural } from "./values.js";
 
@@ -14,7 +15,15 @@ const isOwn = ({ hostname }) => ["127.0.0.1", "localhost"].includes(hostname);
 /** Who can see that somebody uses this copy. */
 export const visitors = (place) => (isOwn(place)
   ? "This copy comes from your own computer, so no website sees your visit."
-  : `This copy comes from the server at ${place.host}. Whoever runs it sees what the server of every website sees: the IP address of your connection, the time, and the kind of browser you use. They do not see what you type or which forms you need.`);
+  : `This copy comes from the server at ${place.host}. Whoever runs it sees what the server of every website sees: the IP address of your connection, the time, and the kind of browser you use.${place.hostname.endsWith(".github.io") ? " This server belongs to GitHub, which says that it keeps the IP address for security." : ""} They do not see ${demo ? "which example you open" : "what you type or which forms you need"}.`);
+
+/** What is true of the demo only. TaxVault Estimate was at the same address before, and could keep a draft. */
+const demoOnly = () => [
+  ["You cannot enter anything.", "", "So there is nothing about your taxes in this demo that anyone could see, keep or lose. All the people in it are made up."],
+  ["It stores nothing in your browser.", "", "When you load the page again, it starts with the first example. Only the history of your browser lists the pages you opened."],
+  ["Who sees your visit", "", visitors(location)],
+  ["Did you use TaxVault Estimate here before?", "", `That older version could keep a draft with your numbers in this browser. The demo neither reads nor removes it. To remove it, delete the data of ${location.host} in the settings of your browser. This also deletes what other pages at this address keep.`],
+];
 
 /** What is said first, the rest of it, and how to check it. */
 const PROMISES = [
@@ -88,26 +97,27 @@ function Ready() {
 
 export function PrivacyPage() {
   return html`
+    ${demo && html`<section class="block"><h2>This demo</h2>${pairs(demoOnly())}</section>`}
     <section class="block"><h2>Check it yourself</h2>
-      <p>You do not have to take TaxVault’s word for anything on this page. While the internet is off, nothing can be sent. So do your return with the internet off:</p>
+      <p>You do not have to take TaxVault’s word for ${demo ? "what this demo does" : "anything on this page"}. While the internet is off, nothing can be sent. ${demo ? "The demo works without it too. Try it:" : "So do your return with the internet off:"}</p>
       <div class="test">
         <ol>
           <li>Wait until all files are here.</li>
           <li>Switch the internet off. On a computer, turn off Wi-Fi and unplug the network cable. On a phone, turn on airplane mode and check that Wi-Fi is off. To be sure, try another website in a new tab. It must not load.${!isOwn(location) && " Do not reload this page while the internet is off."}</li>
-          <li>Do your return, make the PDF and save your file. Or try it first with <a href="#/start">an example</a>.</li>
-          <li>Press Clear, which is under Steps on a small screen, and close this tab. Only then switch the internet on again.</li>
+          ${demo ? html`<li>Open <a href="#/start">an example</a>, read the return and make a review copy on the File page. Then switch the internet on again.</li>` : html`<li>Do your return, make the PDF and save your file. Or try it first with <a href="#/start">an example</a>.</li>
+          <li>Press Clear, which is under Steps on a small screen, and close this tab. Only then switch the internet on again.</li>`}
         </ol>
         <${Ready} />
       </div>
-      <p>This shows that TaxVault can do the whole return without sending anything. The last step counts, because the tab keeps your answers until then. A private window is safest: when you close all private windows, the browser deletes everything that a page has stored. The test does not show what other programs on your device do.</p>
+      <p>This shows that ${demo ? "the demo works" : "TaxVault can do the whole return"} without sending anything. ${!demo && "The last step counts, because the tab keeps your answers until then. A private window is safest: when you close all private windows, the browser deletes everything that a page has stored. "}The test does not show what other programs on your device do.</p>
       <details><summary>If you know the developer tools of your browser</summary><ul>
         <li>Open the network list and reload this page. TaxVault loads its own files and nothing else. After the last one, only lines that begin with “data:” or “blob:” can follow. They come from this tab and not from the internet.</li>
-        <li>Open the list of what this site has stored. There is at most one entry, in the session storage. It holds your answers, without anything that you typed on the File page. Clear removes it.</li>
+        <li>Open the list of what this site has stored. ${demo ? "The demo adds nothing to it. An entry that begins with “taxvault:” is from TaxVault Estimate, and another page at this address may have left others." : "There is at most one entry, in the session storage. It holds your answers, without anything that you typed on the File page. Clear removes it."}</li>
         <li>The first lines of the page hold a rule for the browser, the Content-Security-Policy. It makes the browser refuse every background request to another site.</li>
         <li>The source code is open, at ${SOURCE}. Its tests do a whole return with the internet off, in the engines of Chrome, Firefox and Safari, each time the code changes.</li>
       </ul></details>
     </section>
-    <section class="block"><h2>What TaxVault promises</h2><p class="intro">Each promise comes with a way to check it.</p>${pairs(PROMISES)}</section>
+    <section class="block"><h2>What ${demo ? "the full version" : "TaxVault"} promises</h2><p class="intro">${demo && "From here on, this page is about the full version, in which people do their own return. It is not on a website yet. The privacy policy at the end is for this demo too. "}Each promise comes with a way to check it.</p>${pairs(PROMISES)}</section>
     <section class="block"><h2>What it cannot promise</h2><p class="intro">Each limit comes with what you can do about it.</p>${pairs(LIMITS)}</section>
     <section class="block"><h2>Where your data is</h2>${pairs(PLACES)}</section>
     <section class="block"><h2>Privacy policy</h2>${pairs(policy())}</section>`;

@@ -201,6 +201,14 @@ main { min-width: 0; }
 .question .hint { max-width: 42rem; margin-bottom: 0.5rem; }
 .yes-no .options { display: flex; gap: 2rem; }
 
+/* The demo: every box is closed, stays as easy to read as an open one, and does not ask for a click */
+.box select:disabled { opacity: 1; cursor: default; }
+input[readonly], .option:has(input:disabled), .option input:disabled { cursor: default; }
+input[readonly] { caret-color: transparent; }
+.option:hover input:disabled:not(:checked) + .tick, .states .option:hover input:disabled:not(:checked) + .option-text { background: var(--paper); }
+.demo-note { margin-bottom: 1.5rem; padding: 0.625rem 1rem; background: var(--check-wash); color: var(--check); }
+.demo-note a { color: inherit; font-weight: 600; }
+
 /* Repeating rows and papers */
 .rows-label { font-size: 0.875rem; color: var(--soft); margin-bottom: 0.5rem; }
 .row { margin-bottom: 0.75rem; }

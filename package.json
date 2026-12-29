@@ -9,6 +9,7 @@
   "scripts": {
     "build": "wasm-pack build crates/taxvault-wasm --target web --release --out-dir ../../web/pkg --no-typescript",
     "start": "python3 scripts/serve.py",
+    "demo": "python3 scripts/serve.py --demo --port 4174",
     "vendor": "node scripts/vendor.mjs --write",
     "check:vendor": "node scripts/vendor.mjs",
     "lint": "eslint web/app.js web/modules tests scripts validation playwright.config.js vitest.config.mjs",

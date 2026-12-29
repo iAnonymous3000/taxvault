@@ -1,11 +1,12 @@
 // The pages that are not plain lists of boxes: start, what happened, documents, about.
 
 import { html, useEffect, useLayoutEffect, useState } from "../vendor/ui.js";
-import { add, confirmList, get, isPaperMarked, isSeen, load, remove, say, set, store, work } from "./store.js";
+import { demo } from "./demo.js";
+import { add, confirmList, get, isPaperMarked, isSeen, openExample, remove, say, set, store, work } from "./store.js";
 import { Block, Check } from "./fields.js";
 import { loadExample } from "./files.js";
 import { IRS_RETURNS, LEFT_OUT, STATES_COVERED, STOPS } from "./limits.js";
-import { CONFIRMED, listsNow, papersOf } from "./questions.js";
+import { CONFIRMED, papersOf } from "./questions.js";
 import { PaperTick } from "./review.js";
 import { SCREENING, SCREENING_GROUPS, section, SITUATION_GROUPS, SITUATIONS } from "./sections.js";
 import { plural } from "./values.js";
@@ -21,11 +22,9 @@ export const EXAMPLES = [
   ["moved_to_california", "Someone who moved to California in July"],
 ];
 
-async function openExample(id) {
+async function show(id) {
   try {
-    const example = await loadExample(id);
-    // The examples come with this version, so their lists are up to date.
-    load({ facts: example.facts, app: { example: example.name, lists: listsNow() } });
+    await openExample(id);
     location.hash = "#/return";
   } catch (error) {
     say(error.message);
@@ -35,6 +34,29 @@ async function openExample(id) {
 const lockedTables = () => (store.sources?.tables ?? []).filter((table) => table.status !== "human_verified");
 const forms = () => Object.values(store.maps?.forms ?? {});
 
+/** What people have to know before they look around in the demo. */
+const DemoLead = ({ heading }) => html`
+  <h1 ref=${heading} tabindex="-1">See how TaxVault prepares a 2026 federal tax return</h1>
+  <p class="lead">This is a demo with made-up people. TaxVault asks questions, works out the return on the official IRS forms, and shows where every number came from.</p>
+  <p><b>You cannot do your own return here.</b> No tax professional has reviewed TaxVault yet. So you cannot enter anything, and nothing from this demo can be filed. It also stores nothing in your browser, and <a href="#/privacy">you can check that yourself</a>.</p>`;
+
+/** What has to happen before people can use TaxVault for themselves. The numbers come from this build. */
+function StillMissing() {
+  const { federal = {}, california = {}, tables = [] } = store.sources ?? {};
+  const rules = [...Object.values(federal), ...Object.values(california)].filter((rule) => rule?.source);
+  const early = rules.filter((rule) => (rule.status ?? "final") !== "final").length;
+  const drafts = forms().filter((form) => form.status !== "final").length;
+  const unchecked = lockedTables().length;
+  return html`<section class="block"><h2>What is still missing</h2><ul>
+      <li>A tax professional and a privacy expert have to review TaxVault. Neither has done so yet.</li>
+      ${drafts > 0 && html`<li>${drafts} of ${forms().length} IRS forms in it are still drafts.</li>`}
+      ${early > 0 && html`<li>${early} of ${rules.length} groups of rules rest on drafts, or on texts for an earlier year.</li>`}
+      ${unchecked > 0 && html`<li>${unchecked} of ${tables.length} tax tables were checked by automated tests only. A person has to compare them with the official publications.</li>`}
+    </ul>
+    <p>Anyone can read the source code <a href="https://github.com/iAnonymous3000/taxvault" target="_blank" rel="noopener noreferrer">on GitHub</a>.</p>
+  </section>`;
+}
+
 export function StartPage({ heading, openFile, leave }) {
   const started = Object.keys(store.facts).length > 1;
   const final = forms().filter((form) => form.status === "final").length;
@@ -42,32 +64,33 @@ export function StartPage({ heading, openFile, leave }) {
   useEffect(() => { loadExample(EXAMPLES[0][0]).then((example) => setShown(work(example.facts)), () => {}); }, []);
   return html`<div class="start">
     <div class="hero"><div>
-    <h1 ref=${heading} tabindex="-1">Prepare your 2026 federal tax return on your own computer</h1>
+    ${demo ? html`<${DemoLead} heading=${heading} />` : html`<h1 ref=${heading} tabindex="-1">Prepare your 2026 federal tax return on your own computer</h1>
     <p class="lead">TaxVault asks questions, works out the return on the official IRS forms, and shows where every number came from. Nothing you type leaves this device, and <a href="#/privacy">you can check that yourself</a>.</p>
     <p class="actions">
       <a class="button" href="#/residency">${started ? "Continue your return" : "Start a return"}</a>
       <button type="button" class="line-button" onClick=${openFile}>Open a saved file</button>
-    </p>
-    <section class="examples"><h2>Look at an example first</h2>
-      <p>Made-up people with complete returns. Opening one replaces what is on screen.</p>
-      <ul>${EXAMPLES.map(([id, name]) => html`<li><button type="button" class="link" onClick=${() => leave({ title: "Replace the return on screen?", action: "Open the example", run: () => openExample(id) })}>${name}</button></li>`)}</ul>
+    </p>`}
+    <section class="examples"><h2>${demo ? "Open an example" : "Look at an example first"}</h2>
+      <p>${demo ? "Each one is a complete return. Read it line by line, and go through every page behind it." : "Made-up people with complete returns. Opening one replaces what is on screen."}</p>
+      <ul>${EXAMPLES.map(([id, name]) => html`<li><button type="button" class="link" onClick=${() => leave({ title: "Replace the return on screen?", action: "Open the example", run: () => show(id) })}>${name}</button></li>`)}</ul>
     </section>
     </div>
     ${shown && html`<${Strip} example=${shown} start="16" />`}</div>
+    ${demo && html`<${StillMissing} />`}
     <div class="columns">
-      <section><h2>What it prepares</h2><ul>
+      <section><h2>What ${demo ? "the full version" : "it"} prepares</h2><ul>
         <li>Form 1040 for citizens and residents, and Form 1040-NR for nonresidents, including students and scholars</li>
         <li>Wages, freelance work, interest, dividends, sales of stocks and digital assets, retirement, Social Security and unemployment</li>
         <li>Standard or itemized deductions, child, education and earned income credits, HSAs, IRAs and Marketplace insurance</li>
         <li>A California estimate, and a sheet of numbers for any other state</li>
       </ul></section>
-      <section><h2>What it does not do</h2><ul>
+      <section><h2>What ${demo ? "the full version" : "it"} does not do</h2><ul>
         <li>Rentals, Schedule K-1, farms, home sales, foreign earned income and other complex returns. It stops and says so when one comes up.</li>
         <li>Send anything to the IRS. You mail the finished forms, or type them into a filing service.</li>
         <li>Replace a tax professional. None has reviewed its 2026 rules, so check important results yourself.</li>
       </ul><p><a href="#/about">See the full list</a></p></section>
     </div>
-    <p class="status">${final} of ${forms().length} IRS forms in this build are final, and the rest are IRS drafts. ${lockedTables().length ? "The tax tables were checked by automated tests against IRS publications. No named person has signed off on them yet." : ""} The return is due April 15, 2027.</p>
+    ${!demo && html`<p class="status">${final} of ${forms().length} IRS forms in this build are final, and the rest are IRS drafts. ${lockedTables().length ? "The tax tables were checked by automated tests against IRS publications. No named person has signed off on them yet." : ""} The return is due April 15, 2027.</p>`}
     <p class="status"><a href="licenses.html" target="_blank" rel="noopener noreferrer">Source code and licenses</a></p>
   </div>`;
 }
@@ -138,12 +161,12 @@ export function DocumentsPage() {
         <label class="document-from"><span class="for-reader">Who sends ${entry.form}</span><input type="text" autocomplete="off" spellcheck=${false} placeholder="From whom?" value=${entry.from} onInput=${(event) => change(index, "from", event.currentTarget.value)} /></label>
         <span class="states" role="radiogroup" aria-label=${`Status of ${entry.form} ${entry.from}`}>${STATES.map(([key, label]) => html`<label class="option"><input type="radio" name=${`document-${index}`} checked=${entry.state === key} onChange=${() => change(index, "state", key)} /><span class="option-text">${label}</span></label>`)}</span>
         <div class="document-state"><${PaperState} paper=${papers[index]} state=${entry.state} /></div>
-        <button type="button" class="link quiet" onClick=${() => drop(index, entry.form)}>Remove<span class="for-reader"> ${entry.form} ${entry.from}</span></button>
+        <button type="button" class="link quiet" disabled=${demo} onClick=${() => drop(index, entry.form)}>Remove<span class="for-reader"> ${entry.form} ${entry.from}</span></button>
       </li>`)}</ul>`}
       <form class="add-document" onSubmit=${(event) => { event.preventDefault(); if (other.trim()) { add("documents", { form: other.trim(), from: "", state: "waiting" }); setOther(""); } }}>
         <label class="box span-3"><span class="label">Another paper you expect</span><input type="text" autocomplete="off" spellcheck=${false} list="paper-names" value=${other} onInput=${(event) => setOther(event.currentTarget.value)} placeholder="Form W-2 from a second job" /></label>
         <datalist id="paper-names">${Object.keys(DUE).map((form) => html`<option value=${form} />`)}</datalist>
-        <button type="submit" class="line-button">Add it</button>
+        <button type="submit" class="line-button" disabled=${demo}>Add it</button>
       </form>
     </section>
     <section class="block"><h2>If something is late</h2>
@@ -170,7 +193,7 @@ export function AboutPage() {
   };
   return html`
     <section class="block"><h2>What stops the return</h2>
-      <p class="intro">When one of these comes up, TaxVault says so and will not make a packet to file. Use a preparer or full tax software.</p>
+      <p class="intro">${demo && "This page is about the full version, in which people do their own return. "}When one of these comes up, TaxVault says so and will not make a packet to file. Use a preparer or full tax software.</p>
       ${[["What you mark on the page “What happened in 2026”", SCREENING.map(([, label, hint]) => (hint ? `${label}. ${hint}.` : label))], ...STOPS].map(([title, items]) => html`<div class="limits"><h3>${title}</h3>${bullets(items)}</div>`)}
     </section>
     <section class="block"><h2>What TaxVault leaves out</h2>
@@ -199,7 +222,7 @@ export function AboutPage() {
       ${report && html`<label class="box span-6"><span class="label">Copy this text</span><textarea readonly spellcheck=${false} rows="10" onFocus=${(event) => event.currentTarget.select()}>${report}</textarea></label>`}
     </section>
     <section class="block"><h2>Independent project</h2>
-      <p>TaxVault is open source and is not connected to the IRS, the Franchise Tax Board or any tax company. It gives general information and is not tax advice. ${lockedTables().length ? `${plural(lockedTables().length, "table")} still ${lockedTables().length === 1 ? "needs" : "need"} a named human reviewer before a public release.` : ""}</p>
+      <p>TaxVault is open source and is not connected to the IRS, the Franchise Tax Board or any tax company. It gives general information and is not tax advice. ${lockedTables().length ? `${plural(lockedTables().length, "table")} still ${lockedTables().length === 1 ? "needs" : "need"} a named human reviewer before ${demo ? "people can do their own return with it" : "a public release"}.` : ""}</p>
       <p><a href="licenses.html" target="_blank" rel="noopener noreferrer">Source code and licenses</a></p>
     </section>`;
 }

@@ -2,7 +2,7 @@
 
 Anyone can build TaxVault and use it for their own return. Publishing it for other people is a different step, because they will trust results they did not check. It needs people to review it and put their names to it.
 
-`scripts/release_gate.py` enforces this. The publish workflow runs it first and stops if it fails. The workflow only starts by hand.
+`scripts/release_gate.py` enforces this. The workflow "Publish to GitHub Pages" runs it first and stops if it fails. It only starts by hand. The gate does not apply to [the demo](#the-demo), in which nobody can enter anything.
 
 ```sh
 python3 scripts/release_gate.py
@@ -10,7 +10,7 @@ python3 scripts/release_gate.py
 
 ## Current status
 
-**Do not publish.** On December 28, 2026:
+**Do not publish the app.** On December 28, 2026:
 
 - no named person has checked the tax tables (they are `machine_checked`)
 - no tax professional has reviewed the rules
@@ -76,3 +76,26 @@ Any later change to the table or the record makes the signature invalid. A signa
 3. Start the "Publish to GitHub Pages" workflow by hand. When it waits, the approver compares the commit in the summary with the approved one, downloads the artifact `github-pages` from the same page, tries it, and only then approves. The summary lists the SHA-256 of every file, to compare with the published ones.
 4. Open the published page, load an example, make a review copy, and confirm in the browser's network panel that nothing goes to another host. Then do the test on the page **Privacy**: switch the internet off and make a review copy of another example.
 5. Open **Source code and licenses**. Download the license and the source ZIP. Run `unzip -z taxvault-source.zip` and check that the commit ID matches the commit the workflow built.
+
+## The demo
+
+The demo is the whole app with its made-up examples. Nobody can enter anything or open a file in it. It is not a release, and the gate for the app stays as it is. The demo may be public before the reviews:
+
+- The reviews protect people who trust a result for their own return. The demo gives nobody a result of their own. Its first page says that no tax professional has reviewed TaxVault, and what is still missing.
+- It takes nothing and stores nothing. So the two points about GitHub Pages in step 8 of "Before asking for approval" matter much less. Another page at the same address finds nothing of the visitor in the demo, and neither does a website that shows it in a frame.
+- Each page of a PDF from it has the mark "REVIEW COPY, DO NOT FILE".
+
+To publish it:
+
+1. Run `npm run build` and `npm run demo`, open `http://127.0.0.1:4174`, and go through it. Check that the first page and the page **Privacy** are still true.
+2. On GitHub, open **Actions** and **Publish the demo**, and choose **Run workflow** with the branch `main`. It runs the same tests as the workflow for the app. Then it makes the copy with `scripts/demo.py`, tests that copy too, and stops if it is not locked.
+3. If the environment `github-pages` has required reviewers, one of them has to approve the demo as well. If it has none, the demo is online as soon as the tests pass.
+4. Open the published page. It has to say that it is a demo with made-up people. Open an example, try to type into a box, and make a review copy. If you see the old page, or a broken one, wait ten minutes and load it again. GitHub Pages lets a browser keep old files that long.
+
+The demo replaces what was at the address before, such as the old page "TaxVault Estimate". When the app is published later, it replaces the demo.
+
+To take it down:
+
+1. In the repository on GitHub, open **Settings** and **Pages**. Next to the address of the site, open the menu with the three dots and choose **Unpublish site**.
+2. A new run would bring it back. To prevent that, open **Actions** and **Publish the demo**, and choose **Disable workflow** in the menu with the three dots.
+3. If something was wrong with it, go on with [incident-runbook.md](incident-runbook.md).

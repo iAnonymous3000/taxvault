@@ -36,4 +36,7 @@ it("says who sees a visit, on a website and on one's own computer", () => {
   for (const hostname of ["127.0.0.1", "localhost"]) expect(visitors({ hostname, host: `${hostname}:4173` })).toContain("no website sees your visit");
   const online = visitors({ hostname: "tax.example", host: "tax.example" });
   for (const words of ["tax.example", "IP address", "do not see what you type"]) expect(online).toContain(words);
+  expect(online).not.toContain("GitHub");
+  // The demo is on GitHub Pages, whose owner says that it keeps the address of every visitor.
+  expect(visitors({ hostname: "someone.github.io", host: "someone.github.io" })).toContain("GitHub, which says that it keeps the IP address");
 });

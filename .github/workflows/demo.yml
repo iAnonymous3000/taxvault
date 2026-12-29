@@ -1,0 +1,81 @@
+# Puts the demo on the website: the whole app with made-up people, in which nobody can enter anything.
+# It starts by hand. It skips the release gate, because the gate is about results that people rely on
+# for their own return. docs/release-checklist.md says why, and how to take the demo down again.
+# The app itself is published by pages.yml, and only after the gate.
+name: Publish the demo
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+# The same group as in pages.yml, because both publish to the same address.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run check:vendor
+      # The same tests as in pages.yml.
+      - name: Build and test
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          cargo test --workspace --locked
+          cargo install wasm-pack --locked
+          npm run build
+          npm run test:unit
+          npx playwright install --with-deps chromium firefox webkit
+          CI=1 npm run test:browser
+      - name: Make the demo
+        run: |
+          cmp LICENSE web/pkg/LICENSE
+          test -s web/wasm-notices.txt
+          python3 scripts/demo.py "$RUNNER_TEMP/site/taxvault"
+      # Nobody has checked the results in a review, so a copy that takes numbers must not get out.
+      # A test that fails only sometimes stops this too.
+      - name: Test the finished demo, at an address like the one on GitHub Pages
+        run: CI=1 DEMO_SITE="$RUNNER_TEMP/site" npx playwright test tests/browser/demo.spec.js --fail-on-flaky-tests
+      - name: Say exactly what would be published
+        run: |
+          (cd "$RUNNER_TEMP/site/taxvault" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$RUNNER_TEMP/files.txt"
+          {
+            echo "The demo from commit \`$GITHUB_SHA\`, $(wc -l < "$RUNNER_TEMP/files.txt") files. SHA-256 of the list below: \`$(sha256sum < "$RUNNER_TEMP/files.txt" | cut -d ' ' -f 1)\`"
+            echo '```'
+            cat "$RUNNER_TEMP/files.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Stop if the copy is not locked
+        run: grep -Fxq 'export const demo = true;' "$RUNNER_TEMP/site/taxvault/modules/demo.js"
+      # pages.yml has the step configure-pages here. It only looks up the address of the site, and nothing here uses it.
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/site/taxvault
+          # The list above counts them too.
+          include-hidden-files: true
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

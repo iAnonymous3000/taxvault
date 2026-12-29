@@ -7,11 +7,12 @@ import { loadForm, loadWriter } from "./files.js";
 import {
   asksSpouseNumber, FORM_8843_ADDRESS, isRoutingNumber, ITIN_ADDRESS, mailingAddress, missing8843, missingNumbers, numbered, pinProblem, providerNumber, sharesNumber, spouseNumberProblem, taxpayerNumberProblem, withoutNumber,
 } from "./filing.js";
-import { buildPacket, buildVoucher, packetForms, unprintable } from "./packet.js";
+import { buildPacket, buildVoucher, MARK, packetForms, unprintable } from "./packet.js";
 import { To } from "./review.js";
 import { formTitle } from "./view.js";
 import { titleInText } from "./sections.js";
 import { addMoney, dollars, inWords, plural, readMoney, showMoney } from "./values.js";
+import { demo } from "./demo.js";
 
 const boxId = (path) => `number-${path}`;
 function goToBox(path) {
@@ -49,7 +50,7 @@ function Identity() {
   const refund = Number(result.federal.summary.refund) > 0;
   const people = numbered({ facts, result });
   return html`<section class="block"><h2>Your numbers and address</h2>
-    <p class="intro">What you type here goes into the PDF and nowhere else. It is never saved, and it is gone when you close or reload this tab. To be sure, <a href="#/privacy">switch the internet off first</a>.</p>
+    <p class="intro">${demo ? "In the full version, what" : "What"} you type here goes into the PDF and nowhere else. It is never saved, and it is gone when you close or reload this tab. To be sure, <a href="#/privacy">switch the internet off first</a>.</p>
     <div class="grid form halves">
       <${IdBox} path="ssn" label=${`Taxpayer number of ${facts.you?.first_name || "you"}`} format=${dashes} check=${numberCheck("ssn", facts.you?.number_kind)} mode="numeric" />
       ${asksSpouseNumber(facts, result) && html`<${IdBox} path="spouse_ssn" label=${`Taxpayer number of ${facts.spouse?.first_name || "your spouse"}`} format=${joint ? dashes : dashesOrNra} check=${(text) => spouseNumberProblem(text, facts) || shared("spouse_ssn")} mode=${joint ? "numeric" : "text"} hint=${joint ? "" : "Type NRA if your spouse has no number and does not need one."} />`}
@@ -74,12 +75,11 @@ function Identity() {
         <div class="box span-3"><label class="label" for="account-type">Account type</label><select id="account-type" value=${identity.account_type} onChange=${(event) => setIdentity("account_type", event.currentTarget.value)}><option value="checking">Checking</option><option value="savings">Savings</option></select></div>
         <${IdBox} path="account" label="Account number" max=${17} /><${IdBox} path="account_again" label="Account number again" max=${17} check=${(text) => (text === identity.account ? "" : "The two account numbers are different")} />
       </div>`}
-    <p><button type="button" class="link quiet" onClick=${clearIdentity}>Clear these numbers now</button></p>
+    <p><button type="button" class="link quiet" disabled=${demo} onClick=${clearIdentity}>Clear these numbers now</button></p>
   </section>`;
 }
 
 const fullFacts = () => ({ you: {}, spouse: {}, filing: {}, dependents: [], businesses: [], ...store.facts });
-const MARK = "REVIEW COPY, DO NOT FILE";
 
 /**
  * One finished PDF. It belongs to the answers in `basis`, so any change takes it away, also while the
@@ -267,7 +267,7 @@ export function FilePage() {
       <label class="option"><input type="checkbox" checked=${isAccepted()} onChange=${(event) => accept(event.currentTarget.checked)} /><span class="tick" aria-hidden="true"></span><span class="option-text">I have read the whole return and believe it is true, correct and complete<small>You sign under penalties of perjury, not TaxVault. No tax professional has reviewed TaxVault's 2026 rules, so get a second look if anything is unusual for you.</small></span></label>
     </section>
     <section class="block"><h2>Make the PDF</h2>
-      <p>${ready ? "Every step on the list is done. The official forms can be filled in." : "Until every step on the list is done, the PDF is a review copy with a mark across each page."}</p>
+      <p>${ready ? "Every step on the list is done. The official forms can be filled in." : demo ? "In this demo, every PDF is a review copy with a mark across each page." : "Until every step on the list is done, the PDF is a review copy with a mark across each page."}</p>
       <p class="actions">
         <button type="button" class="button" disabled=${!ready || Boolean(pdf.busy)} onClick=${() => packet(true)}>${pdf.busy === "final" ? "Filling the forms" : "Make the return"}</button>
         <button type="button" class="line-button" disabled=${Boolean(pdf.busy)} onClick=${() => packet(false)}>${pdf.busy === "review" ? "Filling the forms" : "Make a review copy"}</button>
@@ -300,7 +300,7 @@ export function FilePage() {
       </ol>
       ${applying.length > 0
         ? html`<p>${inWords(applying)} ${applying.length === 1 && applying[0] !== "you" ? "has" : "have"} no taxpayer number yet. Someone who can get a Social Security number needs it before filing. Everyone else applies for an ITIN together with this return: put Form W-7 and the identity documents on top, leave the number empty, and mail it all to this address, not to the usual one.</p><pre class="address">${ITIN_ADDRESS}</pre>`
-        : !mailTo(false) ? html`<p class="hint">Enter your state above to see the address.</p>`
+        : !mailTo(false) ? html`<p class="hint">${demo ? "The full version shows the address for your state here." : "Enter your state above to see the address."}</p>`
         : paying ? html`<p>If you pay online:</p><pre class="address">${mailTo(false)}</pre><p>With a check in the envelope:</p><pre class="address">${mailTo(true)}</pre>`
         : html`<pre class="address">${mailTo(false)}</pre>`}
       <p class="hint">Addresses can change. Check "${nonresident ? "Where To File" : "Where Do You File?"}" in the current Form ${nonresident ? "1040-NR" : "1040"} instructions at irs.gov before you mail.</p>`}
@@ -325,7 +325,7 @@ export function FilePage() {
 function Gate({ steps }) {
   const done = steps.filter((step) => step.done).length;
   return html`<h2>Before you can file</h2><p class="intro">${done} of ${steps.length} done.</p>
-    <ol class="gate">${steps.map((step) => html`<li key=${step.id} class=${step.done ? "done" : ""}><span class="mark" aria-hidden="true"></span><div><p><b>${step.title}</b><span class="for-reader">${step.done ? ", done" : ", not done"}</span></p>${step.detail && html`<p>${step.detail}${step.go && html` <a href=${`#/${step.go}`}>Go to ${titleInText(step.go)}</a>`}${step.box && html` <button type="button" class="link inline" onClick=${() => goToBox(step.box)}>Go to the first one</button>`}</p>`}</div></li>`)}</ol>`;
+    <ol class="gate">${steps.map((step) => html`<li key=${step.id} class=${step.done ? "done" : ""}><span class="mark" aria-hidden="true"></span><div><p><b>${step.title}</b><span class="for-reader">${step.done ? ", done" : ", not done"}</span></p>${step.detail && html`<p>${step.detail}${step.go && html` <a href=${`#/${step.go}`}>Go to ${titleInText(step.go)}</a>`}${step.box && !demo && html` <button type="button" class="link inline" onClick=${() => goToBox(step.box)}>Go to the first one</button>`}</p>`}</div></li>`)}</ol>`;
 }
 
 /** States on the person's papers, other than California. */

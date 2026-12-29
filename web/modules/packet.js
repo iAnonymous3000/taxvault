@@ -2,7 +2,11 @@
 // Social Security and bank numbers arrive in `identity`, straight from the last screen, and
 // are never stored.
 
+import { demo } from "./demo.js";
 import { providerNumber, shownAddress } from "./filing.js";
+
+/** Across every page of a copy that is not for filing. The demo makes no other copies. */
+export const MARK = "REVIEW COPY, DO NOT FILE";
 
 /** Lines where the form asks for a written zero, or the two amounts above cancel out. Others stay blank. */
 const SHOW_ZERO = {
@@ -618,7 +622,8 @@ function pageOf(document, field) {
  * @param {string} [input.mark] text printed across every page of a review copy
  * @param {string} [input.only] build one form by itself, such as Form 8843
  */
-export async function buildPacket({ pdf, maps, load, evaluation, facts, identity: typed, mark, only }) {
+export async function buildPacket({ pdf, maps, load, evaluation, facts, identity: typed, mark: asked, only }) {
+  const mark = demo ? MARK : asked;
   const identity = shownAddress(typed);
   const packet = await pdf.PDFDocument.create();
   const cache = new Map();
@@ -697,6 +702,7 @@ export function voucher(federal, facts, identity, paying = federal.summary.owed)
 export async function buildVoucher({ pdf, maps, load, evaluation, facts, identity, paying }) {
   const values = voucher(evaluation.federal, facts, shownAddress(identity), paying);
   const document = await fill(pdf, await load("f1040v.pdf"), maps.forms.f1040v, { values, checks: [] }, () => {});
+  if (demo) await stamp(pdf, document, MARK);
   document.setTitle("2026 Form 1040-V");
   return document.save();
 }

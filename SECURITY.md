@@ -12,7 +12,8 @@ Please report these privately:
 - weaknesses in the encrypted file
 - a wrong tax result, or a situation that should stop the return and does not
 - a way to get a finished packet without the review steps
-- problems in a dependency, the build or the publish workflow
+- a way to enter something or to open a file in the demo, or to get a PDF from it without the mark "REVIEW COPY, DO NOT FILE"
+- problems in a dependency, the build or the publish workflows
 
 Include the commit, the steps to reproduce it, and what it affects. Use made-up data. Never send a real return, taxpayer number or document. The app can make a problem report with codes and counts only, under About.
 
@@ -20,7 +21,7 @@ Include the commit, the steps to reproduce it, and what it affects. Use made-up 
 
 - **Network leaks.** The page's Content Security Policy allows connections to its own files only. Browser tests fail if any request goes elsewhere. All files are loaded at the start and are the same for everyone, so the server of a website cannot tell from them which forms somebody needs. One browser test types in a whole return, compares it with its paper and makes the PDF with the internet switched off.
 - **Other pages and people on your network.** The local server listens on 127.0.0.1, refuses other host names, and forbids framing.
-- **Data left behind.** Answers are kept in the tab's session storage, which the browser holds in its own files until the tab is closed, and may restore if the tab is reopened. The Clear button removes them. They include names, dates of birth, income and the numbers of employers and businesses. What is typed on the File page, such as Social Security numbers, the home address and bank details, is held in memory only.
+- **Data left behind.** Answers are kept in the tab's session storage, which the browser holds in its own files until the tab is closed, and may restore if the tab is reopened. The Clear button removes them. They include names, dates of birth, income and the numbers of employers and businesses. What is typed on the File page, such as Social Security numbers, the home address and bank details, is held in memory only. The demo stores nothing.
 - **A lost or stolen file.** Saved files use AES-256-GCM with a key derived from your passphrase (PBKDF2-SHA256, 600,000 rounds). The strength of the passphrase is what protects the file. There is no recovery.
 - **Tampered libraries.** Third-party code is copied into the repository from locked versions and checked against checksums in continuous integration.
 

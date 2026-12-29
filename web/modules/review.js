@@ -2,6 +2,7 @@
 // the points only the person can check, and each entry next to its paper.
 
 import { html, useLayoutEffect, useRef, useState } from "../vendor/ui.js";
+import { demo } from "./demo.js";
 import { findings, get, isMarked, isPaperMarked, isSeen, mark, markPaper, see, seek, store, unread } from "./store.js";
 import { filingNeed, isReviewed, papers, review } from "./check.js";
 import { Check } from "./fields.js";
@@ -106,7 +107,7 @@ function Compare({ paper, open, choose, done, set }) {
   return html`<li class=${`compare ${open ? "open" : ""} ${done ? "checked" : ""}`} ref=${item}>
     <button type="button" class="paper-head" aria-expanded=${open} onClick=${choose}>${paper.tag && html`<span class="tag">${paper.tag}</span>`}<span class="paper-title">${paper.title}</span>${!open && !done && html`<span class="paper-state">Not<span class="for-reader"> compared</span> yet</span>`}</button>
     ${open && html`<div class="compare-body">${paper.groups.map((group) => html`${group.title && paper.groups.length > 1 && html`<p class="entered-title">${group.title}</p>`}<dl class="entered">${group.rows.map(([box, label, value]) => html`<div><dt>${box && html`<b class="box-number">${box}</b> `}${label}</dt><dd>${value}</dd></div>`)}</dl>`)}
-      <p><a href=${`#/${paper.go}${paper.paper ? `/${paper.key}` : ""}`} onClick=${() => paper.paper && seek(paper.key)}>Change it</a></p></div>`}
+      <p><a href=${`#/${paper.go}${paper.paper ? `/${paper.key}` : ""}`} onClick=${() => paper.paper && seek(paper.key)}>${demo ? "See where it was entered" : "Change it"}</a></p></div>`}
     ${(open || done) && html`<${Tick} on=${done} set=${set}>${paper.paper ? "Matches my paper" : "This is right"}</${Tick}>`}
   </li>`;
 }

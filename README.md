@@ -9,7 +9,7 @@ It is free and open source. There is no account, no tracking, and no server that
 - **No tax professional has reviewed the 2026 rules.** Automated tests and nine returns worked line by line from the IRS instructions agree with the results. Two independent tax models agreed with an earlier version, for the parts that they cover. [docs/validation.md](docs/validation.md) has the details. That is not the same as a review. You sign the return, so check it.
 - **Some IRS forms are still drafts.** On December 28, 2026, 25 of the 30 forms in this build were final. Schedule A, Schedule A (Form 1040-NR), Schedule 3-A, Form 8949 and Form 8995 were not. A return that uses one of them comes out as a review copy until the final form is added.
 - **TaxVault does not send anything to the IRS.** You file the finished return yourself, online or by mail.
-- **This version is not on a website yet.** [The release checklist](docs/release-checklist.md) needs named reviewers first, and the publish workflow stops without them. If you find a TaxVault page online titled "TaxVault Estimate", it is the old 2025 version and does not use this code.
+- **You cannot do your own return on a website yet.** [The release checklist](docs/release-checklist.md) needs named reviewers first, and the workflow that publishes the app stops without them. What you may find online is a demo of this version, titled "TaxVault 2026 demo". It shows made-up people, and nobody can enter anything in it. If you find a TaxVault page online titled "TaxVault Estimate", it is the old 2025 version and does not use this code.
 
 ## Run it
 
@@ -22,6 +22,8 @@ npm start
 ```
 
 Then open the address it prints, `http://127.0.0.1:4173`. The local server answers only to your own computer. After the first build, `npm start` is all you need, and it works without an internet connection. If Safari shows an empty page at first, reload it once ([a WebKit bug](https://bugs.webkit.org/show_bug.cgi?id=327297)).
+
+`npm run demo` shows the demo instead, at `http://127.0.0.1:4174`.
 
 ## From papers to a filed return
 
@@ -82,7 +84,7 @@ To report a security or tax-correctness problem, see [SECURITY.md](SECURITY.md).
 | `crates/taxvault-wasm` | The small bridge to the browser: one call in, one answer out |
 | `rules/`, `tax-table/` | The amounts, rates and tables of the calculation, each with its official source |
 | `web/` | The app. Plain JavaScript modules, no build step, and the official IRS PDFs |
-| `scripts/` | Local server, form and table updates, vendored libraries, release gate |
+| `scripts/` | Local server, the demo, form and table updates, vendored libraries, release gate |
 | `validation/` | Comparisons with two independent open-source tax models, a second list of the figures in `rules/`, nine returns worked line by line outside the program, the test returns of the IRS, and ordinary situations that TaxVault once got wrong |
 | `tests/` | Unit, filled-PDF and browser tests |
 
