@@ -156,7 +156,7 @@ function Result() {
       ${fact("Total tax", dollars(summary.total_tax))}${fact("Already paid and refundable credits", dollars(summary.total_payments))}
       ${fact("Tax as a share of income", percent(summary.effective_rate))}${ordinaryIncome(store.result.federal) > 0 && fact("Top bracket on ordinary taxable income", percent(summary.marginal_rate))}
     </dl>
-    <p>${need.required ? "You have to file." : "You may not have to file, but filing is how you get back tax that was withheld and how you claim refundable credits."} ${need.reasons.join(" ")}</p>
+    <p>${need.required ? "You have to file." : need.unsure ? "TaxVault cannot tell whether you have to file, because something on this return is not covered." : "You may not have to file, but filing is how you get back tax that was withheld and how you claim refundable credits."} ${need.reasons.join(" ")}</p>
     <p><a class="line-button" href="#/return">Read every form, line by line</a></p>
   </section>`;
 }

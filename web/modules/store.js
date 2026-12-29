@@ -237,9 +237,31 @@ export function confirmList(name, on) {
   set(`${name}.answered`, on);
 }
 
-/** "I have read the whole return" is about this return. Any change to an answer undoes it. */
-export const accept = (on) => setApp({ accepted: on ? fingerprint(store.facts) : "" });
-export const isAccepted = () => store.app.accepted === fingerprint(store.facts);
+/**
+ * What the federal return comes to: the filed forms and the attached pages, with their amounts, marks and
+ * numbers. `copy` counts, because it tells whose form it is. Names, explanations and the order are left
+ * out, so another version can say the same in other words, or list it in another order.
+ */
+function outcome({ forms, statements }) {
+  const numbers = (text) => text.replace(/\D+/g, " ").trim();
+  const filled = (lines) => lines.map(({ id, kind, value }) => [id, kind === "text" ? numbers(value) : Number(value)]).filter(([, value]) => value).sort();
+  return [...forms.filter((form) => form.attach).map(({ id, copy, spouse, lines }) => [id, copy, spouse, filled(lines)]), ...statements.map(({ text }) => numbers(text))].sort();
+}
+
+/**
+ * "I have read the whole return" is about the answers and about what came out of them. It holds a
+ * fingerprint of each, so a change to an answer undoes it, and so does another version of TaxVault that
+ * comes to something else. Earlier versions kept only the first one.
+ */
+export const accept = (on) => setApp({ accepted: on ? `${fingerprint(store.facts)}.${fingerprint(outcome(store.result.federal))}` : "" });
+/** "yes" while that holds. With the same answers, "other" means that the result is another one now, and "unknown" that the return does not tell. */
+export function acceptance() {
+  const [answers, result] = store.app.accepted.split(".");
+  if (answers !== fingerprint(store.facts)) return "";
+  if (!result) return "unknown";
+  return result === fingerprint(outcome(store.result.federal)) ? "yes" : "other";
+}
+export const isAccepted = () => acceptance() === "yes";
 
 export function setIdentity(path, value) {
   endUndo();

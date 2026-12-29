@@ -95,6 +95,33 @@ test("a copy to sign goes away when the person takes back their word", async ({ 
   await expect(make(page)).toBeDisabled();
 });
 
+test("a return that comes out differently in another version has to be read again", async ({ page }) => {
+  const read = page.getByRole("checkbox", { name: /I have read the whole return/ });
+  const gate = page.locator(".gate");
+  await finish(page, wages);
+  await page.reload();
+  await expect(read).toBeChecked();
+  await expect(gate).not.toContainText("not the one you read");
+
+  // The next load gets an engine that works out another tax from the same answers.
+  await page.route("**/pkg/taxvault_wasm.js", async (route) => {
+    const response = await route.fetch();
+    const code = (await response.text()).replace("export function evaluate(", "function before(");
+    await route.fulfill({ response, body: `${code}\nexport const evaluate = (facts) => before(facts).replaceAll('"7676"', '"7698"');` });
+  });
+  await page.reload();
+  await expect(gate).toContainText("The result is not the one you read");
+  await expect(read).not.toBeChecked();
+  await identify(page);
+  await expect(make(page)).toBeDisabled();
+  await gate.getByRole("link", { name: "Go to your return, line by line" }).click();
+  await expect(page.locator('.line[data-line="16"]').first()).toContainText("7,698");
+  await goTo(page, "file");
+  await read.check();
+  await expect(gate).not.toContainText("not the one you read");
+  await expect(make(page)).toBeEnabled();
+});
+
 test("one number for two people is refused", async ({ page }) => {
   await open(page, family, "#/file");
   await identify(page, ["123-45-6789", "234-56-7891", "345-67-8912", "345-67-8912"]);
@@ -147,6 +174,24 @@ test("Form 8843 by itself waits for a list that is open again", async ({ page })
   await goTo(page, "file");
   await expect(form).toBeVisible();
   await expect(item).toHaveCount(0);
+});
+
+test("Form 8843 by itself is not offered while something stops the return", async ({ page }) => {
+  await open(page, { ...quiet, screening: { ...quiet.screening, rental: true } }, "#/file");
+  const offer = page.getByRole("heading", { name: "You may only need Form 8843" });
+  const result = page.locator(".result");
+  await expect(page.locator(".gate")).toContainText("Use a preparer or full tax software for this return.");
+  await expect(offer).toHaveCount(0);
+  await goTo(page, "review");
+  await expect(result).toContainText("TaxVault cannot tell whether you have to file");
+  await expect(result).not.toContainText("only send Form 8843");
+
+  await goTo(page, "situations");
+  await page.getByRole("checkbox", { name: "Rent from a home, land, equipment" }).uncheck();
+  await goTo(page, "review");
+  await expect(result).toContainText("only send Form 8843");
+  await goTo(page, "file");
+  await expect(offer).toBeVisible();
 });
 
 test("the voucher is for the amount on the check", async ({ page }) => {

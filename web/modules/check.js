@@ -1,6 +1,6 @@
 // What stands between a return and a packet that can be filed.
 
-import { findings, get, isAccepted, isMarked, mark, store } from "./store.js";
+import { acceptance, findings, get, isMarked, mark, store } from "./store.js";
 import { entryName, isOpen, LISTS, SECTIONS } from "./sections.js";
 import { missingNumbers } from "./filing.js";
 import { packetForms, unprintable } from "./packet.js";
@@ -87,6 +87,7 @@ export const federal = (levels) => findings(levels).filter((issue) => issue.sect
  * Whether the return has to be filed, and why. `alone` is for a nonresident who sends only Form 8843.
  * Someone whom a choice with a spouse makes a resident adds that form to Form 1040.
  * With tax to pay, or with any other form in the packet, that form cannot go without the return.
+ * What stops a return can be income, or ask for another form. Nobody can tell then: `unsure`.
  */
 export function filingNeed() {
   const { residency, federal: made } = store.result;
@@ -94,11 +95,19 @@ export function filingNeed() {
   if (need.required || !residency.needs_8843 || residency.track !== "nonresident") return { ...need, alone: false };
   if (Number(made.summary.total_tax) > 0) return { required: true, reasons: ["There is tax on this return."], alone: false };
   const more = packetForms(made).find((form) => !["f1040nr", "f1040nro", "f8843"].includes(form.id));
-  return more ? { required: true, reasons: [`${more.name} has to go with a return.`], alone: false } : { ...need, alone: true };
+  if (more) return { required: true, reasons: [`${more.name} has to go with a return.`], alone: false };
+  if (federal(["unsupported"]).length) return { required: false, unsure: true, reasons: ["Form 8843 by itself may not be enough."], alone: false };
+  return { ...need, alone: true };
 }
 
 /** Forms in the packet that the IRS has published only as drafts. */
 const draftForms = () => packetForms(store.result.federal).filter((form) => store.maps.forms[form.id]?.status !== "final").map((form) => form.name).filter((name, index, all) => all.indexOf(name) === index);
+
+/** Why the return has to be read again although no answer has changed. */
+const READ_AGAIN = {
+  other: "The result is not the one you read, although your answers are the same. This version of TaxVault works it out differently. Read the return again.",
+  unknown: "You read this return in an earlier version of TaxVault, which did not keep the result. It may be different now, so read it again.",
+};
 
 /** The steps before a clean packet. Every one has to be done. */
 export function gate(identity) {
@@ -110,6 +119,7 @@ export function gate(identity) {
   const drafts = draftForms();
   const letters = unprintable([store.facts, identity]);
   const missing = missingNumbers({ facts: store.facts, result: store.result, identity });
+  const accepted = acceptance();
   return [
     { id: "unsupported", done: !stops.length, title: "TaxVault covers everything on this return", detail: stops.length ? `${stops[0].title}${stops.length > 1 ? `, and ${stops.length - 1} more` : ""}. Use a preparer or full tax software for this return.` : "", go: "review" },
     { id: "answers", done: !open.length, title: "Every question answered", detail: open.length ? `${plural(open.length, "question")} left.` : "", go: "review" },
@@ -118,6 +128,6 @@ export function gate(identity) {
     { id: "forms", done: !drafts.length, title: "All IRS forms are final", detail: drafts.length ? `The IRS has published only a draft of ${inWords(drafts)}. A return on a draft form cannot be filed. Get a newer version of TaxVault after the final forms come out.` : "" },
     { id: "numbers", done: !missing.length, title: "Your numbers and address filled in", detail: missing.length ? `Still needed: ${inWords(missing.length > 4 ? [...missing.slice(0, 3).map(([, words]) => words), `${missing.length - 3} more`] : missing.map(([, words]) => words))}.` : "", box: missing[0]?.[0] },
     ...(letters.length ? [{ id: "letters", done: false, title: "Only letters the forms can print", detail: `Write ${inWords(letters.map((text) => `"${text}"`))} with the letters A to Z, as on your Social Security card or passport.` }] : []),
-    { id: "accepted", done: isAccepted(), title: "You take responsibility for the return", detail: "" },
+    { id: "accepted", done: accepted === "yes", title: "You take responsibility for the return", detail: READ_AGAIN[accepted] ?? "", go: "return" },
   ];
 }
