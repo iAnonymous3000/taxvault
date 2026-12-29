@@ -1,0 +1,136 @@
+{
+  "title": "Form 1040, scenario 2",
+  "person": "James and June Brown",
+  "about": "Two jobs, one of them as a statutory employee with a landscaping business, itemized deductions and a son of 16",
+  "source": {
+    "url": "https://www.irs.gov/pub/irs-efile/1040-mef-ats-%20scenario-2-09222026.pdf",
+    "sha256": "b2d58c490b489294cb80137c5755e28f2bba806aa9329248311b81e58d932915", "pages": 13, "dated": "09/22/2026"
+  },
+  "prints_results": false,
+  "given": {
+    "First page": [
+      "The Taxpayer and Spouse are U.S. citizens.", "Primary Taxpayer's Date of Birth is August 2, 1978.",
+      "Secondary Taxpayer's Date of Birth is March 19, 1979.", "Dependent's Date of Birth is July 20, 2010.",
+      "The Dependent is a full time high school student.", "Spouse Identity Protection PIN is 876543.",
+      "Assume all mileage occurred before July 1, 2026 on Schedule C, Part IV, Line 44a.",
+      "Taxpayer paid an estimated tax payment of $300.00 in 2026 (applied from 2025 return).",
+      "The Taxpayers are patrons in a specified agricultural cooperative; therefore, they do not qualify for the Qualified Business Income Deduction"
+    ],
+    "Form W-2, Coca-Cola Beverages Northeast": {
+      "a": "400-00-1038", "b": "00-1111111", "1": 29623, "2": 923, "3": 29623, "4": 1837, "5": 29623, "6": 430, "13 statutory employee": "X",
+      "15": "CT", "16": 29623, "17": 930
+    },
+    "Form W-2, Extra Space Storage": {
+      "a": "400-00-1071", "b": "00-0000013", "1": 8645, "2": 170, "3": 8645, "4": 536, "5": 8645, "6": 125, "15": "CT", "16": 8645, "17": 115
+    }
+  },
+  "printed": {
+    "Form 1040": {
+      "first_name": "James", "last_name": "Brown", "ssn": "400001038", "spouse_first_name": "June", "spouse_last_name": "Brown",
+      "spouse_ssn": "400001071", "street": "21 Linden Street", "city": "East Hartford", "state": "CT", "zip": "06108", "presidential_you": "X",
+      "fs_joint": "X", "digital_no": "X", "dep.0.first": "Jonah", "dep.0.last": "Brown", "dep.0.ssn": "400001070", "dep.0.relationship": "Son",
+      "dep.0.lived": "X", "dep.0.us": "X", "dep.0.student": "X", "spouse_ip_pin": "876543", "27c": "X"
+    },
+    "Schedule 1": {"name": "James and June Brown", "ssn": "400-00-1038", "26": 0},
+    "Schedule A": {
+      "name": "James and June Brown", "ssn": "400-00-1038", "5a": 1045, "5b": 8955, "8a": 11150, "8c": 260, "8d": 2316, "11": 250, "18_no": "X",
+      "19": "X"
+    },
+    "Schedule C": {
+      "name": "James Brown", "ssn": "400-00-1038", "A": "Landscaper", "B": "541320", "E_street": "21 Linden Street", "E_city": "East Hartford",
+      "E_state": "CT", "E_zip": "06108", "F1": "X", "G_yes": "X", "I_no": "X", "statutory employee on line 1": "X", "8": 865, "9": 470, "19": 560,
+      "22": 600, "23": 60, "30": 0, "43_month": "8", "43_day": "23", "43_year": "2025", "44a": "648", "44b": "710", "44c": "15,150", "45_yes": "X",
+      "46_yes": "X", "47a_yes": "X", "47b_yes": "X"
+    },
+    "Form 8283": {
+      "name": "James and June Brown", "ssn": "400-00-1038", "1A(a)": "Goodwill, 2709 Main Street, Glastonbury, CT 06033", "1A(c)": "Clothes and toys",
+      "1A(d)": "11/15/2026", "1A(e)": "Various", "1A(f)": "Purchase", "1A(g)": 3490, "1A(h)": 730, "1A(i)": "Thrift Store Value"
+    }
+  },
+  "facts": {
+    "tax_year": 2026,
+    "screening": {"answered": true},
+    "choices": {"income_complete": true, "skip_eic": true, "deduction": "itemize"},
+    "digital_asset_answer": "no",
+    "situations": {"answered": true, "job": true, "business": true, "itemized": true, "payments": true},
+    "residency": {"group": "citizen"},
+    "filing": {"status": "married_joint", "presidential_fund_you": true},
+    "you": {"first_name": "James", "last_name": "Brown", "date_of_birth": "1978-08-02"},
+    "spouse": {"first_name": "June", "last_name": "Brown", "date_of_birth": "1979-03-19"},
+    "dependents": [
+      {
+        "first_name": "Jonah", "last_name": "Brown", "date_of_birth": "2010-07-20", "relationship": "child", "lived_in_us": "yes",
+        "full_time_student": "yes"
+      }
+    ],
+    "w2": [
+      {
+        "owner": "you",
+        "employer": "Coca-Cola Beverages Northeast",
+        "ein": "00-1111111",
+        "box1": 29623,
+        "box2": 923,
+        "box3": 29623,
+        "box4": 1837,
+        "box5": 29623,
+        "box6": 430,
+        "statutory": true,
+        "states": [{"state": "CT", "wages": 29623, "withheld": 930}]
+      },
+      {
+        "owner": "spouse",
+        "employer": "Extra Space Storage",
+        "ein": "00-0000013",
+        "box1": 8645,
+        "box2": 170,
+        "box3": 8645,
+        "box4": 536,
+        "box5": 8645,
+        "box6": 125,
+        "states": [{"state": "CT", "wages": 8645, "withheld": 115}]
+      }
+    ],
+    "businesses": [
+      {
+        "owner": "you",
+        "activity": "Landscaper",
+        "code": "541320",
+        "cash_method": "yes",
+        "materially_participated": "yes",
+        "made_1099_payments": "no",
+        "advertising": 865,
+        "supplies": 600,
+        "taxes": 60,
+        "vehicle": {
+          "business_miles_first_half": 648, "commuting_miles": 710, "other_miles": 15150, "in_service": "2025-08-23", "available_off_duty": "yes",
+          "another_vehicle": "yes", "evidence": "yes", "written_evidence": "yes"
+        }
+      }
+    ],
+    "itemized": {
+      "real_estate_tax": 8955, "mortgage_interest": 11150, "points_not_on_1098": 260, "mortgage_insurance": 2316, "cash_gifts": 250,
+      "noncash_gifts": 730
+    },
+    "payments": {"prior_overpayment": 300}
+  },
+  "implied": [
+    {
+      "facts": {"residency.all_year": "yes"},
+      "because": "The first page says citizen. A year with two statuses would need a second form as a statement, and the list of forms has none."
+    }
+  ],
+  "open": [
+    {"what": "The receipts of the business. Line 1 of Schedule C is empty"},
+    {"what": "For how many months the son lived with them. The box says more than half of the year"},
+    {"what": "Whether anyone else can claim the son. No box for a credit is ticked"}
+  ],
+  "result": {
+    "outcome": "stops",
+    "versions": {"stops": 1},
+    "stops": ["w2.0.statutory", "itemized.form_8283"],
+    "words": "It has no way to enter the business of a statutory employee, and no Form 8283 for things given to charity."
+  },
+  "notes": [
+    "The first page says that members of a farm cooperative get no deduction for business income. The instructions for Form 1040, line 13b, send them to Form 8995-A instead."
+  ]
+}

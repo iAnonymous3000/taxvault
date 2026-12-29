@@ -11,7 +11,7 @@
     "start": "python3 scripts/serve.py",
     "vendor": "node scripts/vendor.mjs --write",
     "check:vendor": "node scripts/vendor.mjs",
-    "lint": "eslint web/app.js web/modules tests scripts playwright.config.js vitest.config.mjs",
+    "lint": "eslint web/app.js web/modules tests scripts validation playwright.config.js vitest.config.mjs",
     "test:unit": "vitest run",
     "test:browser": "playwright test",
     "audit": "npm audit --audit-level=high",

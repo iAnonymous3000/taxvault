@@ -79,6 +79,14 @@ export const LEFT_OUT = [
   "A treaty exemption for pay on a Form W-2 when the first person on the return is a citizen or holds a green card. If your spouse is on a visa and may have one, enter your spouse first.",
 ];
 
+/** The made-up returns that the IRS publishes for testing tax software. docs/validation.md has all of them. */
+export const IRS_RETURNS = {
+  agrees: "1 agrees in every amount: a job and two children, with the earned income credit.",
+  differs: "1 differs: a job and a design business. The IRS comes to a refund of $8,097, and TaxVault to $3,071 to pay. TaxVault leaves out a credit for businesses and the deduction for energy-efficient buildings, and the IRS leaves out the deduction for business income.",
+  prepared: "1 can be prepared, but the IRS prints no results to compare: a job, and a refund split between two accounts.",
+  stops: "9 stop, because TaxVault does not cover something on them: a household employee, a statutory employee, a farm, rent, a Schedule K-1, a loss from a disaster, a credit that was denied before, or a year with two residency statuses.",
+};
+
 export const STATES_COVERED = [
   "California: a worksheet only, on the lines of the 2025 forms. The state's main forms for 2026 are not final yet. It leaves out the California earned income, young child, child care and other-state tax credits, the credits for joint custody, a dependent parent and seniors who were head of household, moving costs, the exclusion for military retirement pay, and the state minimum tax. It leaves out the split of a business between states (Schedule R). It stops for a couple who did not both live in California on the same dates, for months without qualifying health coverage, for a mortgage over the state's limit, and when that minimum tax may apply.",
   "Every other state: no calculation. You get a sheet of numbers to carry over.",

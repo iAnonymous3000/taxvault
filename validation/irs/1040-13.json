@@ -1,0 +1,104 @@
+{
+  "title": "Form 1040, scenario 13",
+  "person": "William and Nancy Birch",
+  "about": "A job, a farm, a partnership that sold farmland, overtime pay and a car loan",
+  "source": {
+    "url": "https://www.irs.gov/pub/irs-efile/ty26-1040-ats-scenario-13.pdf",
+    "sha256": "4274f336f4b41cf5cafad810da10e857c1d9532134b5453a044d1775ed9461df", "pages": 32, "dated": "11/13/2026"
+  },
+  "prints_results": true,
+  "given": {
+    "Form W-2, Oak Supply Co": {
+      "a": "400-00-1313", "b": "00-0000014", "1": 125000, "2": 20000, "3": 125000, "4": 7738, "5": 125000, "6": 1810, "12a": "TT 5,000"
+    }
+  },
+  "printed": {
+    "Form 1040": {
+      "another tax year": "01/01 to 12/31, 26", "first_name": "WILLIAM", "last_name": "BIRCH", "ssn": "400001313", "spouse_first_name": "NANCY",
+      "spouse_last_name": "BIRCH", "spouse_ssn": "400001234", "street": "13 ELM STREET", "city": "ANYTOWN", "state": "TX", "zip": "77013",
+      "fs_joint": "X", "digital_no": "X", "routing": "XXXXXXXXX", "checking": "X", "account": "XXXXXXXXXXXXXXXXX", "1a": 125000, "1z": 125000,
+      "3b": 1000, "7a": 56516, "8": 10000, "9": 192516, "10": 707, "11a": 191809, "11b": 191809, "12d_spouse_65": "X", "12e": 33850, "13a": 13491,
+      "14": 47341, "15": 144468, "16": 16896, "18": 16896, "22": 16896, "23": 1413, "24a": 18309, "24b": 3405, "24c": 21714, "25a": 20000,
+      "25d": 20000, "31": 14628, "32a": 14628, "32c": 14628, "33": 34628, "34": 12914, "35a": 12914
+    },
+    "Schedule 1": {"name": "WILLIAM BIRCH", "ssn": "400-00-1313", "6": 10000, "10": 10000, "15": 707, "26": 707},
+    "Schedule 1-A": {
+      "name": "WILLIAM BIRCH", "ssn": "400-00-1313", "1": 191809, "3": 191809, "8": 0, "15": 0, "16.0.name": "OAK SUPPLY CO", "16.0.ein": "00-0000014",
+      "16.0.amount": 5000, "17": 5000, "20": 5000, "21": 5000, "22": 191809, "23": 300000, "27": 5000, "28.0.vin": "5FNYF6H59TB000001",
+      "28.0.new": "X", "28.0.us": "X", "28.0.amount": 5000, "29": 5000, "30": 5000, "31": 191809, "32": 200000, "36": 5000, "37": 191809, "38": 150000,
+      "39": 41809, "40": 2509, "41": 3491, "42b": 3491, "43": 3491, "44": 13491
+    },
+    "Schedule 2": {"name": "WILLIAM BIRCH", "ssn": "400-00-1313", "4": 1413, "15": 1413, "21": 1413},
+    "Schedule 3": {"name": "WILLIAM BIRCH", "ssn": "400-00-1313", "12": 1007, "13e": 13621, "14": 13621, "15": 14628},
+    "Schedule D": {"name": "WILLIAM BIRCH", "ssn": "400-00-1313", "qof_no": "X", "12": 56516, "15": 56516, "16": 56516, "17_yes": "X", "20_yes": "X"},
+    "Schedule F": {
+      "name": "WILLIAM BIRCH", "ssn": "400-00-1313", "A": "FARMING", "B": "111100", "C": "Cash", "E": "Yes", "F": "No", "2": 450000, "4a": 30000,
+      "4b": 30000, "6a": 25000, "6b": 25000, "8": 75000, "9": 580000, "11": 25000, "17": 100000, "18": 25000, "19": 5000, "20": 50000, "21a": 30000,
+      "24a": 50000, "24b": 130000, "25": 10000, "26": 50000, "27": 20000, "28": 5000, "29": 30000, "30": 5000, "32a, words": "FEES", "32a": 15000,
+      "32b, words": "EXPENSES", "32b": 20000, "33": 570000, "34": 10000
+    },
+    "Schedule SE": {
+      "name": "WILLIAM BIRCH", "ssn": "400-00-1313", "1a": 10000, "3": 10000, "4a": 9235, "4c": 9235, "6": 9235, "8a": 125000, "8d": 125000,
+      "9": 59500, "10": 1145, "11": 268, "12": 1413, "13": 707
+    },
+    "Form 4136": {
+      "name": "WILLIAM BIRCH", "ssn": "400-00-1313", "A": "Yes", "B": 2, "C, business": "BUSINESS A", "C, code": "114110",
+      "C, vehicle": "CAT TRUCKA1 TRUCK", "1a, gallons": 3000, "1b, gallons": 2500, "1c, cost": 40000, "1c, credit": 1007, "17": 1007
+    },
+    "Schedule A (Form 4136), A": {
+      "business": "Business A", "code": "114110", "vehicle": "CAT TRUCKA1 Truck", "1a, gallons": 3000, "1c, cost": 15000, "1c, credit": 549, "17": 549
+    },
+    "Schedule A (Form 4136), B": {
+      "business": "Business B", "vehicle": "CAT DIGB1 DIGGER", "1b, gallons": 2500, "1c, cost": 25000, "1c, credit": 458, "17": 458
+    },
+    "Form 1062": {
+      "name": "WILLIAM BIRCH", "ssn": "400-00-1313", "number of Schedules A": 1, "1": 16896, "2": 1413, "3": 18309, "5": 18309, "6": 144468,
+      "7": 56516, "8": 87952, "9": 3275, "10": 1413, "11": 4688, "13": 4688, "14": 13621, "15": 3405
+    },
+    "Schedule A (Form 1062)": {
+      "name": "WILLIAM BIRCH", "ssn": "400-00-1313", "B": "Form 1065, 12-3456789 FARMLAND PARTNERSHIP", "1": "QUALIFIED FARMLAND PROPERTY DESCRIPTION",
+      "2c": "Sale", "3": "10/01/2026", "4": "Yes", "5": "Yes", "6": "Yes", "7": "Yes", "8": "Yes", "13": 56516
+    }
+  },
+  "facts": {
+    "tax_year": 2026,
+    "screening": {"answered": true, "farm": true, "k1": true},
+    "choices": {"income_complete": true},
+    "digital_asset_answer": "no",
+    "situations": {"answered": true, "job": true, "dividends": true, "car_loan": true},
+    "filing": {"status": "married_joint"},
+    "you": {"first_name": "William", "last_name": "Birch"},
+    "spouse": {"first_name": "Nancy", "last_name": "Birch"},
+    "w2": [
+      {
+        "owner": "you",
+        "employer": "Oak Supply Co",
+        "ein": "00-0000014",
+        "box1": 125000,
+        "box2": 20000,
+        "box3": 125000,
+        "box4": 7738,
+        "box5": 125000,
+        "box6": 1810,
+        "box12": [{"code": "TT", "amount": 5000}]
+      }
+    ],
+    "dividends": [{"ordinary": 1000}],
+    "car_loans": [{"vin": "5FNYF6H59TB000001", "interest": 5000, "new_vehicle": "yes", "us_assembled": "yes"}]
+  },
+  "implied": [],
+  "open": [
+    {"what": "Both dates of birth. One box says that Nancy was born before January 2, 1962"},
+    {"what": "Whether they are citizens or may work in the United States"},
+    {"what": "Who paid the dividends"}
+  ],
+  "result": {
+    "outcome": "stops",
+    "versions": {"stops": 1},
+    "stops": ["screening.k1", "screening.farm"],
+    "words": "It has no Schedule F for the farm and does not take a Schedule K-1 from a partnership."
+  },
+  "notes": [
+    "Line 9 of Form 1062 has 3,275. It asks for the tax on line 8, which is 87,952, and that is 10,061. 3,275 is the tax on 31,436, as if the gain came off twice. Lines 14 and 15 and line 24b of Form 1040 follow from it."
+  ]
+}

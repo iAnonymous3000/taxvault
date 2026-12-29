@@ -4,7 +4,7 @@ import { html, useEffect, useLayoutEffect, useState } from "../vendor/ui.js";
 import { add, isPaperMarked, isSeen, load, remove, say, set, store, work } from "./store.js";
 import { Block, Check } from "./fields.js";
 import { loadExample } from "./files.js";
-import { LEFT_OUT, STATES_COVERED, STOPS } from "./limits.js";
+import { IRS_RETURNS, LEFT_OUT, STATES_COVERED, STOPS } from "./limits.js";
 import { papersOf } from "./questions.js";
 import { PaperTick } from "./review.js";
 import { SCREENING, SCREENING_GROUPS, section, SITUATION_GROUPS, SITUATIONS } from "./sections.js";
@@ -171,6 +171,10 @@ export function AboutPage() {
       ${table(`California rules (${rules(california).length})`, rules(california))}
       <details><summary>Tax tables (${tables.length})</summary><div class="scroll"><table><thead><tr><th>Table</th><th>Rows</th><th>Source</th><th>Reviewed by</th></tr></thead><tbody>${tables.map((entry) => html`<tr><td>${entry.name}</td><td>${entry.rows}</td><td>${entry.source}</td><td>${entry.reviewed_by || "Automated check only"}</td></tr>`)}</tbody></table></div></details>
       <details><summary>IRS forms in this build (${forms().length})</summary><div class="scroll"><table><thead><tr><th>Form</th><th>Status</th><th>IRS date</th></tr></thead><tbody>${forms().map((form) => html`<tr><td>${form.title}</td><td>${form.status === "final" ? "Final" : "Draft, not for filing"}</td><td>${form.created}</td></tr>`)}</tbody></table></div></details>
+    </section>
+    <section class="block"><h2>Test returns from the IRS</h2>
+      <p>The IRS publishes made-up returns for testing tax software. TaxVault was compared with all 12 for Form 1040 and Form 1040-NR for 2026. This is not an approval by the IRS. The whole list is in docs/validation.md in the source code.</p>
+      ${bullets(Object.values(IRS_RETURNS))}
     </section>
     <section class="block"><h2>Your privacy</h2>
       <p>Everything runs in this browser tab, and what you type stays on your device. <a href="#/privacy">Read what TaxVault promises, and check it yourself</a></p>

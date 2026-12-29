@@ -1,0 +1,109 @@
+{
+  "title": "Form 1040-NR, scenario 1",
+  "person": "Pamela Ellis",
+  "about": "A visitor from the United Kingdom with a job, a consulting business and money from an IRA",
+  "source": {
+    "url": "https://www.irs.gov/pub/irs-efile/1040NR-mef-ats-scenario-1-09222026.pdf",
+    "sha256": "7a853d8dc4bcecc4369c16dbfe3eee23435a7038298247d55b23c05998fc6761", "pages": 17, "dated": "09/22/2026"
+  },
+  "prints_results": false,
+  "given": {
+    "First page": [
+      "Nonresident alien using the simplified refund method.",
+      "Taxpayer is not a U.S. citizen, U.S. national, or an alien lawfully authorized to work in the U.S.",
+      "Taxpayer signed the return using a self-select signature pin method.", "Taxpayer's date of birth is October 2, 1955.",
+      "Taxpayer had a traditional IRA account with a minimum distribution amount of $12,500.", "Taxpayer had distribution amount of $5,300.",
+      "The amount on line 4a of Form 1040-NR is not taxable."
+    ],
+    "Form W-2, Synergy Holdings": {"a": "123-00-1111", "b": "00-0000055", "1": 130490, "2": 10444, "3": 130490, "4": 8090, "5": 130490, "6": 1892}
+  },
+  "printed": {
+    "Form 1040-NR": {
+      "first_name": "Pamela", "last_name": "Ellis", "ssn": "123001111", "street": "42 Oxford Street", "city": "London",
+      "foreign_country": "United Kingdom", "foreign_postal": "W1D 1BE", "fs_separate": "X", "digital_no": "X", "4a": 7000
+    },
+    "Schedule OI": {
+      "name": "Pamela Ellis", "ssn": "123-00-1111", "A": "UK", "B": "UK", "C_yes": "X", "D1_no": "X", "D2_no": "X", "E": "Visa Waiver", "F_no": "X",
+      "G.0.in": "04/08/2026", "G.0.out": "06/15/2026", "G.1.in": "06/30/2026", "G.1.out": "11/28/2026", "H_2024": "120", "H_2025": "120",
+      "H_2026": "185", "I_no": "X", "J_no": "X", "K_no": "X"
+    },
+    "Schedule 1": {"name": "Pamela Ellis", "ssn": "123-00-1111"},
+    "Schedule 2": {"name": "Pamela Ellis", "ssn": "123-00-1111"},
+    "Schedule C": {
+      "name": "Pamela Ellis", "ssn": "123-00-1111", "A": "Consulting", "B": "541600", "E_street": "42 Oxford Street",
+      "E_city": "London, United Kingdom W1D 1BE", "F1": "X", "G_yes": "X", "I_no": "X", "1": 17400, "8": 2500, "16a": 3137, "18": 200, "21": 700,
+      "22": 50
+    },
+    "Schedule SE": {"name": "Pamela Ellis", "ssn": "123-00-1111"},
+    "Form 5329": {"name": "Pamela Ellis", "ssn": "123-00-1111"},
+    "Form 8959": {"name": "Pamela Ellis", "ssn": "123-00-1111"}
+  },
+  "facts": {
+    "tax_year": 2026,
+    "screening": {"answered": true},
+    "choices": {"income_complete": true},
+    "digital_asset_answer": "no",
+    "situations": {"answered": true, "job": true, "business": true, "retirement": true},
+    "filing": {"status": "married_separate"},
+    "you": {"first_name": "Pamela", "last_name": "Ellis", "date_of_birth": "1955-10-02"},
+    "residency": {
+      "group": "visa", "days_current": 185, "days_prior1": 120, "days_prior2": 120, "citizenship": "United Kingdom", "tax_residence": "United Kingdom",
+      "visa_type": "Visa Waiver", "work_authorized": "no"
+    },
+    "nonresident": {
+      "ever_applied_green_card": "yes",
+      "ever_citizen": "no",
+      "ever_green_card": "no",
+      "changed_status": "no",
+      "filed_before": "no",
+      "trips": [{"entered": "2026-04-08", "left": "2026-06-15"}, {"entered": "2026-06-30", "left": "2026-11-28"}]
+    },
+    "w2": [
+      {
+        "owner": "you", "employer": "Synergy Holdings", "ein": "00-0000055", "box1": 130490, "box2": 10444, "box3": 130490, "box4": 8090,
+        "box5": 130490, "box6": 1892
+      }
+    ],
+    "retirement": [{"owner": "you", "gross": 7000, "taxable": 0, "is_ira": "yes"}],
+    "businesses": [
+      {
+        "owner": "you",
+        "activity": "Consulting",
+        "code": "541600",
+        "cash_method": "yes",
+        "materially_participated": "yes",
+        "made_1099_payments": "no",
+        "receipts": [{"amount": 17400}],
+        "advertising": 2500,
+        "mortgage_interest": 3137,
+        "office": 200,
+        "repairs": 700,
+        "supplies": 50
+      }
+    ]
+  },
+  "implied": [
+    {
+      "facts": {"residency.exempt_group": "none", "residency.prior1_exempt": "none", "residency.prior2_exempt": "none"},
+      "because": "Schedule OI says Visa Waiver on line E, and on line F that the status never changed. Days on a visa waiver always count."
+    }
+  ],
+  "open": [
+    {
+      "what": "Whether this person was a resident for tax purposes in 2025. It depends on the days of 2023, which are not printed",
+      "tries": [{"residency.resident_last_year": "no", "residency.first_day": "2026-04-08"}, {"residency.resident_last_year": "yes"}]
+    },
+    {"what": "Whether this person left for good on November 28", "tries": [{"residency.moved_away": "no"}, {"residency.moved_away": "yes"}]}
+  ],
+  "result": {
+    "outcome": "stops",
+    "versions": {"stops": 3, "asks": 1},
+    "stops": ["residency.dual"],
+    "words": "The printed days make this person a U.S. resident from April 8 on, and TaxVault does not prepare a return for a year with two statuses."
+  },
+  "notes": [
+    "The first page says nonresident. Line H of Schedule OI has 185 days in 2026 and 120 in each of the two years before, which make a resident under the substantial presence test. The dates on line G even make 221 days.",
+    "If this person was a resident in 2025 too and did not leave for good, TaxVault goes on, but with Form 1040 and not with Form 1040-NR.",
+    "The first page has a distribution of $5,300, and line 4a of Form 1040-NR has 7,000."
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "title": "Form 1040, scenario 6",
+  "person": "Jeremy Davidson",
+  "about": "An 18-year-old with a job, slot machine winnings and a share in a gambling partnership",
+  "source": {
+    "url": "https://www.irs.gov/pub/irs-efile/1040-mef-ats-scenario-6-09222026.pdf",
+    "sha256": "43e5eeb8eb511cab7eda09148c57df9cdc962b0dcdb88365236536a408ba01fa", "pages": 10, "dated": "09/22/2026"
+  },
+  "prints_results": false,
+  "given": {
+    "First page": [
+      "Taxpayer's Date of Birth is January 20, 2008.", "Taxpayer is a U.S. citizen.",
+      "Taxpayer can be claimed as a dependent on parents federal tax return.",
+      "Taxpayer is in a Partnership engaged in the trade or business of gambling."
+    ],
+    "Form W-2, Nona's Italian Kitchen": {"a": "400-00-1059", "b": "00-0000012", "1": 2300, "2": 985, "4": 143, "6": 33, "12a": "TT 200", "14b": "102"},
+    "Form W-2G, Lucky Bear Casino": {"payer's TIN": "00-0000013", "1": 2200, "2": "02/15/2026", "3": "Slot Machines", "4": 0}
+  },
+  "printed": {
+    "Form 1040": {
+      "first_name": "Jeremy", "last_name": "Davidson", "ssn": "400001059", "street": "4703 Bucks Run", "city": "Riverton", "state": "WY",
+      "zip": "82501", "fs_single": "X", "digital_no": "X", "12a_you": "X"
+    },
+    "Schedule 1": {"name": "Jeremy Davidson", "ssn": "400-00-1059"},
+    "Schedule E": {
+      "name": "Jeremy Davidson", "ssn": "400-00-1059", "A": "No", "26": 0, "27": "No", "28A(a)": "Davidson and Davidson", "28A(b)": "P",
+      "28A(d)": "00-0000022", "28A(i)": 1000, "28A(k)": 2200
+    }
+  },
+  "facts": {
+    "tax_year": 2026,
+    "screening": {"answered": true, "k1": true},
+    "choices": {"income_complete": true},
+    "digital_asset_answer": "no",
+    "situations": {"answered": true, "job": true, "other_income": true},
+    "residency": {"group": "citizen"},
+    "filing": {"status": "single"},
+    "you": {"first_name": "Jeremy", "last_name": "Davidson", "date_of_birth": "2008-01-20", "claimed_as_dependent": "yes"},
+    "w2": [
+      {
+        "owner": "you",
+        "employer": "Nona's Italian Kitchen",
+        "ein": "00-0000012",
+        "box1": 2300,
+        "box2": 985,
+        "box4": 143,
+        "box6": 33,
+        "box12": [{"code": "TT", "amount": 200}]
+      }
+    ],
+    "other_income": [{"kind": "gambling", "description": "Lucky Bear Casino", "amount": 2200, "federal_withheld": 0}]
+  },
+  "implied": [
+    {
+      "facts": {"residency.all_year": "yes"},
+      "because": "The first page says citizen. A year with two statuses would need a second form as a statement, and the list of forms has none."
+    }
+  ],
+  "open": [{"what": "Boxes 3 and 5 of Form W-2, which are empty although boxes 4 and 6 have tax"}],
+  "result": {"outcome": "stops", "versions": {"stops": 1}, "stops": ["screening.k1"], "words": "It does not take a Schedule K-1 from a partnership."},
+  "notes": [
+    "Boxes 3 and 5 of Form W-2 are empty, although boxes 4 and 6 have tax.",
+    "Box 12a of Form W-2 has the code for overtime, and box 14b has a code for a job with tips."
+  ]
+}

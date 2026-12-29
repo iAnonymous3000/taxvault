@@ -82,7 +82,7 @@ To report a security or tax-correctness problem, see [SECURITY.md](SECURITY.md).
 | `rules/`, `tax-table/` | The amounts, rates and tables of the calculation, each with its official source |
 | `web/` | The app. Plain JavaScript modules, no build step, and the official IRS PDFs |
 | `scripts/` | Local server, form and table updates, vendored libraries, release gate |
-| `validation/` | Comparisons with two independent open-source tax models, a second list of the figures in `rules/`, nine returns worked line by line outside the program, and ordinary situations that TaxVault once got wrong |
+| `validation/` | Comparisons with two independent open-source tax models, a second list of the figures in `rules/`, nine returns worked line by line outside the program, the test returns of the IRS, and ordinary situations that TaxVault once got wrong |
 | `tests/` | Unit, filled-PDF and browser tests |
 
 Check everything with one command, then see [CONTRIBUTING.md](CONTRIBUTING.md):

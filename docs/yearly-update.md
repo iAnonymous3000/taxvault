@@ -55,3 +55,4 @@ Treat it as a new product built from this one, not as a find and replace.
 6. Look for new editions of Publication 4011 and the IRS Tax Treaty Tables, which `scripts/extract_tables.py` reads for the treaty rows. They change rarely, but a treaty can end.
 7. Recreate the examples by hand from the new instructions, and only then compare them with the engine. The amounts in `validation/situations.json` have to be worked out again too.
 8. Update both models in `validation/` to versions that include the new year.
+9. Take the new test returns of the IRS for `validation/irs`. For 2026 they came out from September to November. Write down what the IRS prints before you run TaxVault on them.

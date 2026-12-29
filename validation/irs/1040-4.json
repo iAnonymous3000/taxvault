@@ -1,0 +1,134 @@
+{
+  "title": "Form 1040, scenario 4",
+  "person": "Dani Lozano",
+  "about": "A blind student with a job and two children, who claims credits that were denied before",
+  "source": {
+    "url": "https://www.irs.gov/pub/irs-efile/1040-mef-ats-scenario-4-09222026.pdf",
+    "sha256": "ae8c0996690b9dc0430f2ecb86a6cf6d5f907be18a80a4c17719ee597bb1599f", "pages": 18, "dated": "09/22/2026"
+  },
+  "prints_results": false,
+  "given": {
+    "First page": [
+      "Taxpayer is a U.S. citizen", "Taxpayer's Date of Birth is February 5, 1997", "Taxpayer is legally blind",
+      "1st Dependent Date of Birth is July 4, 2018", "2nd Dependent Date of Birth is January 23, 2020", "Taxpayer is a full-time student.",
+      "The Adjusted Qualified Education Expenses are $890 on Form 8863.", "The taxpayer has $1,325 in moving expenses.",
+      "The taxpayer is not a bona fide resident of Puerto Rico."
+    ],
+    "Form W-2, Publix Super Market, Inc.": {"a": "400-00-1039", "b": "00-0000029", "1": 35545, "2": 3459, "3": 35545, "4": 2204, "5": 35545, "6": 515}
+  },
+  "printed": {
+    "Form 1040": {
+      "first_name": "Dani", "last_name": "Lozano", "ssn": "400001039", "street": "6245 Old Court Road", "apartment": "202", "city": "Boca Raton",
+      "state": "FL", "zip": "33433", "presidential_you": "X", "fs_head": "X", "digital_no": "X", "dep.0.first": "Drina", "dep.0.last": "Lozano",
+      "dep.0.ssn": "400001057", "dep.0.relationship": "Daughter", "dep.0.lived": "X", "dep.0.us": "X", "dep.0.child_credit": "X",
+      "dep.1.first": "Ezekiel", "dep.1.last": "Lozano", "dep.1.ssn": "400001058", "dep.1.relationship": "Son", "dep.1.lived": "X", "dep.1.us": "X",
+      "dep.1.child_credit": "X", "12d_you_blind": "X"
+    },
+    "Schedule 1": {"name": "Dani Lozano", "ssn": "400-00-1039", "only storage fees on line 14": "X"},
+    "Schedule 3": {"name": "Dani Lozano", "ssn": "400-00-1039"},
+    "Schedule 3-A": {"name": "Dani Lozano", "ssn": "400-00-1039", "6_yes": "X", "7_yes": "X", "8_yes": "X"},
+    "Form 2441": {
+      "name": "Dani Lozano", "ssn": "400-00-1039", "B": "X", "1a.0": "Bloom Academy", "1a.1": "Wildflower Kids",
+      "1b.0": "10085 Yamato Road Boca Raton Florida 33498", "1b.1": "250 NW 20th Street Boca Raton Florida 33431", "1c.0": "00-0000041",
+      "1c.1": "00-0000042", "1d.0_no": "X", "1d.1_no": "X", "1e.0": 1600, "1e.1": 700, "2a.0.first": "Ezekiel", "2a.0.last": "Lozano",
+      "2b.0": "400-00-1058", "2d.0": 1600, "2a.1.first": "Drina", "2a.1.last": "Lozano", "2b.1": "400-00-1057", "2d.1": 700, "23": 0
+    },
+    "Form 8862": {
+      "name": "Dani Lozano", "ssn": "400-00-1039", "3": "No", "4": "No", "5a": "Drina Lozano", "5b": "Ezekiel Lozano", "7, child 1": 365,
+      "7, child 2": 365, "12a": "Drina Lozano", "12b": "Ezekiel Lozano", "14": "Yes, Yes", "15": "Yes, Yes", "16": "Yes, Yes", "17": "Yes, Yes",
+      "19a": "Yes", "19b": "No"
+    },
+    "Form 8863": {
+      "name": "Dani Lozano", "ssn_a": "400", "ssn_b": "00", "ssn_c": "1039", "p2.name": "Dani Lozano", "p2.ssn_a": "400", "p2.ssn_b": "00",
+      "p2.ssn_c": "1039", "20": "Dani Lozano", "21_a": "400", "21_b": "00", "21_c": "1039", "22a": "Florida Atlantic University",
+      "22a1": "777 Glades Road, Boca Raton, FL 33431", "22a2_no": "X", "22a3_no": "X", "22a4.0": "0", "22a4.1": "0", "22a4.2": "0", "22a4.3": "0",
+      "22a4.4": "0", "22a4.5": "0", "22a4.6": "0", "22a4.7": "0", "22a4.8": "4", "23_no": "X", "24_yes": "X", "25_no": "X", "26_no": "X"
+    },
+    "Schedule EIC": {
+      "name": "Dani Lozano", "ssn": "400-00-1039", "1.0.name": "Drina Lozano", "1.1.name": "Ezekiel Lozano", "2.0": "400-00-1057",
+      "2.1": "400-00-1058", "3.0.0": "2", "3.0.1": "0", "3.0.2": "1", "3.0.3": "8", "3.1.0": "2", "3.1.1": "0", "3.1.2": "2", "3.1.3": "0",
+      "5.0": "Daughter", "5.1": "Son", "6.0": "12", "6.1": "12"
+    },
+    "Schedule 8812": {"name": "Dani Lozano", "ssn": "400-00-1039"}
+  },
+  "facts": {
+    "tax_year": 2026,
+    "screening": {"answered": true},
+    "choices": {"income_complete": true, "credit_denied": "yes"},
+    "digital_asset_answer": "no",
+    "situations": {"answered": true, "job": true, "care": true, "education": true},
+    "residency": {"group": "citizen"},
+    "filing": {"status": "head_of_household", "presidential_fund_you": true},
+    "you": {"first_name": "Dani", "last_name": "Lozano", "date_of_birth": "1997-02-05", "blind": true, "full_time_student": "yes"},
+    "dependents": [
+      {
+        "first_name": "Drina", "last_name": "Lozano", "date_of_birth": "2018-07-04", "relationship": "child", "months_lived_with_you": 12,
+        "lived_in_us": "yes"
+      },
+      {
+        "first_name": "Ezekiel", "last_name": "Lozano", "date_of_birth": "2020-01-23", "relationship": "child", "months_lived_with_you": 12,
+        "lived_in_us": "yes"
+      }
+    ],
+    "w2": [
+      {
+        "owner": "you", "employer": "Publix Super Market, Inc.", "ein": "00-0000029", "box1": 35545, "box2": 3459, "box3": 35545, "box4": 2204,
+        "box5": 35545, "box6": 515
+      }
+    ],
+    "care": {
+      "providers": [
+        {
+          "name": "Bloom Academy", "address": "10085 Yamato Road", "city": "Boca Raton", "state": "FL", "zip": "33498", "household_employee": "no",
+          "amount": 1600
+        },
+        {
+          "name": "Wildflower Kids", "address": "250 NW 20th Street", "city": "Boca Raton", "state": "FL", "zip": "33431", "household_employee": "no",
+          "amount": 700
+        }
+      ],
+      "people": [{"dependent": 1, "expenses": 1600}, {"dependent": 0, "expenses": 700}]
+    },
+    "education": [
+      {
+        "who": "you", "school": "Florida Atlantic University", "school_ein": "00-0000004", "school_address": "777 Glades Road, Boca Raton, FL 33431",
+        "got_1098t": "no", "got_1098t_last_year_box7": "no", "qualified_expenses": 890, "aotc_claimed_four_years": "no", "at_least_half_time": "yes",
+        "finished_four_years": "no", "felony": "no"
+      }
+    ]
+  },
+  "implied": [
+    {
+      "facts": {"residency.all_year": "yes"},
+      "because": "The first page says citizen. A year with two statuses would need a second form as a statement, and the list of forms has none."
+    },
+    {
+      "facts": {
+        "dependents.0.number_kind": "ssn_work", "dependents.0.citizen_or_resident": "yes", "dependents.0.self_supporting": "no",
+        "dependents.0.files_joint_return": "no", "dependents.1.number_kind": "ssn_work", "dependents.1.citizen_or_resident": "yes",
+        "dependents.1.self_supporting": "no", "dependents.1.files_joint_return": "no"
+      },
+      "because": "The boxes for the child tax credit are ticked, and lines 14 to 17 of Form 8862 say Yes for both children. The credit takes a dependent child who is a citizen or resident, with a Social Security number that is valid for work."
+    }
+  ],
+  "open": [
+    {
+      "what": "Whether someone else could claim the children too",
+      "tries": [
+        {"dependents.0.other_claim": "nobody", "dependents.1.other_claim": "nobody"},
+        {"dependents.0.other_claim": "agreed", "dependents.1.other_claim": "agreed"}
+      ]
+    },
+    {"what": "How the home was paid for, and whether this parent was married"},
+    {"what": "The reason for the moving costs of $1,325. Only the armed forces and the intelligence community can deduct them"}
+  ],
+  "result": {
+    "outcome": "stops",
+    "versions": {"stops": 2},
+    "stops": ["credits.form_8862"],
+    "words": "It has no Form 8862, which is needed after a credit was denied."
+  },
+  "notes": [
+    "The first page has moving costs of $1,325. For 2026 only the armed forces and the intelligence community can deduct them, and nothing says that this person belongs to them."
+  ]
+}

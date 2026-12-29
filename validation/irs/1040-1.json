@@ -1,0 +1,87 @@
+{
+  "title": "Form 1040, scenario 1",
+  "person": "Sadie Long",
+  "about": "Two jobs, a household employee, a home energy credit left from 2025 and tax on the sale of farmland",
+  "source": {
+    "url": "https://www.irs.gov/pub/irs-efile/1040-mef-ats-scenario-1-09222026.pdf",
+    "sha256": "9c50096468515ff0e46698cf24c342cf68acdf59dca6cb884e01dfa1603cf5c4", "pages": 11, "dated": "09/22/2026"
+  },
+  "prints_results": false,
+  "given": {
+    "First page": [
+      "Assume Form 1062 and Form 1062 Schedule A are attached.",
+      "Taxpayer's Tax Year 2025 carryforward credit on Form 5695 line 1 is $200.", "Taxpayer is a U.S. citizen."
+    ],
+    "Form W-2, Garden Path": {
+      "a": "400-00-1032", "b": "00-0000007", "1": 30000, "2": 1650, "3": 30000, "4": 1860, "5": 30000, "6": 435, "15": "VT", "16": 30000, "17": 450
+    },
+    "Form W-2, Dobbin's Hardware": {
+      "a": "400-00-1032", "b": "00-0000007", "1": 18100, "2": 2400, "3": 18100, "4": 1122, "5": 18100, "6": 262, "15": "VT", "16": 18100, "17": 305
+    }
+  },
+  "printed": {
+    "Form 1040": {
+      "first_name": "Sadie", "last_name": "Long", "ssn": "400001032", "street": "1600 Pitts Avenue", "city": "Burlington", "state": "VT",
+      "zip": "05401", "fs_single": "X", "digital_no": "X", "24b": 200
+    },
+    "Schedule 2": {"name": "Sadie Long", "ssn": "400-00-1032"},
+    "Schedule 3": {"name": "Sadie Long", "ssn": "400-00-1032"},
+    "Schedule H": {
+      "name": "Sadie Long", "ssn": "400-00-1032", "ein": "00-0000029", "A": "Yes", "1": 4100, "3": 4100, "5": 0, "6": 0, "7": 0, "9": "No"
+    },
+    "Form 5695": {"name": "Sadie Long", "ssn": "400-00-1032"}
+  },
+  "facts": {
+    "tax_year": 2026,
+    "screening": {"answered": true, "household_employee": true, "energy_or_vehicle_credit": true},
+    "choices": {"income_complete": true},
+    "digital_asset_answer": "no",
+    "situations": {"answered": true, "job": true},
+    "residency": {"group": "citizen"},
+    "filing": {"status": "single"},
+    "you": {"first_name": "Sadie", "last_name": "Long"},
+    "w2": [
+      {
+        "owner": "you",
+        "employer": "Garden Path",
+        "ein": "00-0000007",
+        "box1": 30000,
+        "box2": 1650,
+        "box3": 30000,
+        "box4": 1860,
+        "box5": 30000,
+        "box6": 435,
+        "states": [{"state": "VT", "wages": 30000, "withheld": 450}]
+      },
+      {
+        "owner": "you",
+        "employer": "Dobbin's Hardware",
+        "ein": "00-0000007",
+        "box1": 18100,
+        "box2": 2400,
+        "box3": 18100,
+        "box4": 1122,
+        "box5": 18100,
+        "box6": 262,
+        "states": [{"state": "VT", "wages": 18100, "withheld": 305}]
+      }
+    ]
+  },
+  "implied": [
+    {
+      "facts": {"residency.all_year": "yes"},
+      "because": "The first page says citizen. A year with two statuses would need a second form as a statement, and the list of forms has none."
+    }
+  ],
+  "open": [{"what": "Her date of birth"}, {"what": "The sale of farmland behind line 24b. Only the first part of its tax is printed"}],
+  "result": {
+    "outcome": "stops",
+    "versions": {"stops": 1},
+    "stops": ["screening.household_employee", "screening.energy"],
+    "words": "It has no Schedule H for a household employee and no Form 5695 for the energy credit."
+  },
+  "notes": [
+    "Line 9 of Schedule H says that no quarter had wages of $1,000 or more. With $4,100 for the year, at least one quarter had.",
+    "Line 24b of Form 1040 has 200, a part of the tax on a sale of farmland. No paper describes the sale."
+  ]
+}

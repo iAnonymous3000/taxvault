@@ -1,0 +1,80 @@
+{
+  "title": "Form 1040, scenario 5",
+  "person": "Sam Wheat",
+  "about": "A job, and a refund split between two accounts",
+  "source": {
+    "url": "https://www.irs.gov/pub/irs-efile/1040-mef-ats-scenario-5-09222026.pdf",
+    "sha256": "fb94f6a34c6419243e2ca55a94e060a6664bc2730ebfc20cbaef1a893031b30b", "pages": 5, "dated": "09/22/2026"
+  },
+  "prints_results": false,
+  "given": {
+    "First page": [
+      "Taxpayer's Date of Birth is February 7, 1986.", "Taxpayer is a U.S. citizen.",
+      "Allocate the Taxpayer's refund on Form 8888 as follows, $1,000 into saving account and the remainder of refund should be deposited into the checking account."
+    ],
+    "Form W-2, Doughnut Castle": {"a": "400-00-1037", "b": "00-0000057", "1": 50510, "2": 10268, "3": 50510, "4": 3132, "5": 50510, "6": 732}
+  },
+  "printed": {
+    "Form 1040": {
+      "first_name": "Sam", "last_name": "Wheat", "ssn": "400001037", "street": "2525 Main Street", "city": "Round Rock", "state": "TX", "zip": "78680",
+      "fs_single": "X", "digital_no": "X"
+    },
+    "Form 8888": {
+      "name": "Sam Wheat", "ssn": "400-00-1037", "1b": "012345672", "1c": "Checking", "1d": "12345678", "2b": "012345672", "2c": "Savings",
+      "2d": "1234567"
+    }
+  },
+  "facts": {
+    "tax_year": 2026,
+    "screening": {"answered": true},
+    "choices": {"income_complete": true},
+    "digital_asset_answer": "no",
+    "situations": {"answered": true, "job": true},
+    "residency": {"group": "citizen"},
+    "filing": {"status": "single"},
+    "you": {"first_name": "Sam", "last_name": "Wheat", "date_of_birth": "1986-02-07"},
+    "w2": [
+      {
+        "owner": "you", "employer": "Doughnut Castle", "ein": "00-0000057", "box1": 50510, "box2": 10268, "box3": 50510, "box4": 3132, "box5": 50510,
+        "box6": 732
+      }
+    ]
+  },
+  "implied": [
+    {
+      "facts": {"residency.all_year": "yes"},
+      "because": "The first page says citizen. A year with two statuses would need a second form as a statement, and the list of forms has none."
+    },
+    {
+      "facts": {"screening.foreign_account": "no"},
+      "because": "Someone with a foreign account has to attach Schedule B, and the list of forms does not have it."
+    }
+  ],
+  "open": [
+    {"what": "Whether the Social Security number is valid for work", "tries": [{"you.number_kind": "ssn_work"}, {"you.number_kind": "ssn_no_work"}]},
+    {
+      "what": "Whether someone else can claim this person. The box is empty",
+      "tries": [{"you.claimed_as_dependent": "no"}, {"you.claimed_as_dependent": "yes"}]
+    },
+    {
+      "what": "Whether the main home was in the United States. The box is empty",
+      "tries": [{"filing.us_home_over_half": "yes"}, {"filing.us_home_over_half": "no"}]
+    },
+    {
+      "what": "Whether a marriage ended during 2026. Form 8958 is not on the list of forms, so no income is shared under state law",
+      "tries": [{"filing.married_during_year": "no"}, {"filing.married_during_year": "ended", "filing.community_state": "no"}]
+    }
+  ],
+  "result": {
+    "outcome": "prepared",
+    "versions": {"prepared": 16},
+    "stops": [],
+    "taxvault": {
+      "Form 1040": {
+        "1a": 50510, "1z": 50510, "9": 50510, "11a": 50510, "11b": 50510, "12e": 16100, "14": 16100, "15": 34410, "16": 3883, "18": 3883, "22": 3883,
+        "24a": 3883, "24c": 3883, "25a": 10268, "25d": 10268, "33": 10268, "34": 6385, "35a": 6385
+      }
+    },
+    "words": "The refund goes to one account, because TaxVault leaves out Form 8888."
+  }
+}

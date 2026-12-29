@@ -1,0 +1,261 @@
+{
+  "title": "Form 1040, scenario 12",
+  "person": "Sam Gardenia",
+  "about": "A job and a design business, with a bought clean energy credit and a deduction for an energy-efficient building",
+  "source": {
+    "url": "https://www.irs.gov/pub/irs-efile/ty26-1040-ats-scenario-12.pdf",
+    "sha256": "0b4c3dae37bf029850b507e78b785fa690ad83833ebdfe144a058d4d96bcb497", "pages": 37, "dated": "10/28/2026"
+  },
+  "prints_results": true,
+  "given": {
+    "Form W-2, Design LLC": {
+      "a": "400-00-1212", "b": "00-0000011", "1": 100836, "2": 14444, "3": 105878, "4": 6564, "5": 105878, "6": 1535, "12a": "DD 10,315",
+      "13 retirement plan": "X", "15": "KY", "16": 100836, "17": 3420
+    }
+  },
+  "printed": {
+    "Form 1040": {
+      "another tax year": "1/1 to 12/31, 26", "first_name": "SAM", "last_name": "GARDENIA", "ssn": "400001212", "street": "231 RED RUN STREET",
+      "city": "ANYTOWN", "state": "KY", "zip": "41011", "fs_single": "X", "digital_no": "X", "1a": 100836, "1z": 100836, "8": 8661, "9": 109497,
+      "10": 612, "11a": 108885, "11b": 108885, "12e": 16100, "14": 16100, "15": 92785, "16": 15123, "18": 15123, "20": 10000, "21": 10000, "22": 5123,
+      "23": 1224, "24a": 6347, "24c": 6347, "25a": 14444, "25d": 14444, "33": 14444, "34": 8097, "35a": 8097
+    },
+    "Schedule 1": {"name": "SAM GARDENIA", "ssn": "400-00-1212", "3": 8661, "10": 8661, "15": 612, "26": 612},
+    "Schedule 2": {"name": "SAM GARDENIA", "ssn": "400-00-1212", "4": 1224, "15": 1224, "21": 1224},
+    "Schedule 3": {"name": "SAM GARDENIA", "ssn": "400-00-1212", "6a": 10000, "7": 10000, "8": 10000},
+    "Schedule C": {
+      "name": "SAM GARDENIA", "ssn": "400-00-1212", "A": "DESIGNER", "B": "541310", "C": "ENERGY BUILD", "E_street": "654 W 3RD ST",
+      "E_city": "ANYTOWN", "E_state": "KY", "E_zip": "41011", "F1": "X", "G_yes": "X", "I_no": "X", "1": 25235, "3": 25235, "5": 25235, "7": 25235,
+      "15": 550, "17": 125, "18": 1000, "20b": 2500, "22": 6532, "23": 200, "27a": 5000, "27b": 667, "28": 16574, "29": 8661, "31": 8661, "48": 667,
+      "48.0.name": "FORM 4562-B AMORTIZATION OF BUSINESS STARTUP COSTS", "48.0.amount": 667
+    },
+    "Schedule SE": {
+      "name": "SAM GARDENIA", "ssn": "400-00-1212", "2": 8661, "3": 8661, "4a": 7998, "4c": 7998, "6": 7998, "8a": 105878, "8d": 105878, "9": 78622,
+      "10": 992, "11": 232, "12": 1224, "13": 612
+    },
+    "Form 3800": {
+      "B(i)": "Yes", "B(ii)": 1, "1": 10000, "6": 10000, "7": 16147, "9": 16147, "11": 16147, "12": 16147, "13": 0, "15": 0, "16": 16147, "17": 10000,
+      "26": 0, "27": 16147, "28": 10000, "29": 6147, "30": 0, "36": 0, "37": 0, "38": 10000, "III 1b (b)": "PG0012300005", "III 1b (f)": 10000,
+      "III 1b (g)": 10000, "III 1b (j)": 10000, "III 2 (f)": 10000, "III 2 (g)": 10000, "III 2 (j)": 10000, "III 6 (f)": 10000, "III 6 (g)": 10000,
+      "III 6 (j)": 10000
+    },
+    "Schedule A (Form 3800)": {
+      "transferor": "SOLAR CO 00-0001212", "transferee": "SAM GARDENIA 400-00-1212", "2": "PG0012300005", "3": 10000, "4a": "10/01/2026",
+      "4a amount": 10000, "4i": 10000, "5": 10000, "6": "12/31/2026", "7": "Yes", "8": "Yes", "9": "Yes", "10": "Yes", "11": "12/31/2026", "12": "Yes"
+    },
+    "Form 4562-B": {"1(a)": "BUSINESS START COSTS", "1(b)": "01/01/2026", "1(c)": 10000, "1(d)": 195, "1(e)": "15 YR", "1(f)": 667, "3": 667},
+    "Form 7205": {
+      "1(a)": "7205 MAIN ST ANYTOWN, KY 41011", "1(b)": "01/01/2026", "1(c)": "P", "1(d)": "05/02/2026", "1(e)": "50%", "1(h)": 1, "1(i)": 10000,
+      "1(j)": 10000, "2(a)": 0, "2(b)": 1, "2(c)": "X", "2(d)": 10000, "2(g)": 10000, "2(h)": 10000, "2(i)": 10000, "2(j)": 5000, "2(k)": 5000,
+      "3": 5000
+    },
+    "Form 7207": {
+      "1": "PG0012300005", "2": "02/07/2025", "3a": "7207 MAIN ST, ANYTOWN, KY 41011", "II 1a": 250000, "II 1a credit": 10000, "II 8a": 10000
+    },
+    "Form 7220": {
+      "2a": "JOHNSON PROJECT", "2b": "7205 MAIN ST ANYTOWN, KY 41011", "3": "01/01/2026", "4": "05/02/2026", "5": "Yes", "6": "Form 7205", "7": "Yes",
+      "8": "No", "9": "No", "10": "Yes", "20": 12500, "II contractor": "ELECTRICIAL CO", "II number": "123456789", "II work": "ELECTRICS",
+      "II workers": 2, "II hours": 100, "II wages": 5000, "II other": 7500, "II total": 12500
+    }
+  },
+  "facts": {
+    "tax_year": 2026,
+    "screening": {"answered": true},
+    "choices": {"income_complete": true},
+    "digital_asset_answer": "no",
+    "situations": {"answered": true, "job": true, "business": true},
+    "filing": {"status": "single"},
+    "you": {"first_name": "Sam", "last_name": "Gardenia"},
+    "w2": [
+      {
+        "owner": "you",
+        "employer": "Design LLC",
+        "ein": "00-0000011",
+        "box1": 100836,
+        "box2": 14444,
+        "box3": 105878,
+        "box4": 6564,
+        "box5": 105878,
+        "box6": 1535,
+        "box12": [{"code": "DD", "amount": 10315}],
+        "retirement_plan": true,
+        "states": [{"state": "KY", "wages": 100836, "withheld": 3420}]
+      }
+    ],
+    "businesses": [
+      {
+        "owner": "you",
+        "activity": "Designer",
+        "code": "541310",
+        "name": "Energy Build",
+        "street": "654 W 3rd St",
+        "city": "Anytown",
+        "state": "KY",
+        "zip": "41011",
+        "cash_method": "yes",
+        "materially_participated": "yes",
+        "made_1099_payments": "no",
+        "receipts": [{"amount": 25235}],
+        "insurance": 550,
+        "legal": 125,
+        "office": 1000,
+        "rent_property": 2500,
+        "supplies": 6532,
+        "taxes": 200,
+        "other": [{"description": "Form 4562-B amortization of business startup costs", "amount": 667}]
+      }
+    ]
+  },
+  "implied": [
+    {
+      "facts": {"screening.foreign_account": "no"},
+      "because": "Someone with a foreign account has to attach Schedule B, and the list of forms does not have it."
+    },
+    {
+      "facts": {"businesses.0.has_inventory": "no"},
+      "because": "Line 4 and Part III of Schedule C are empty, and line 5 has the same amount as line 3."
+    },
+    {"facts": {"businesses.0.buys_equipment": "no"}, "because": "Line 13 of Schedule C is empty, and the list of forms has no Form 4562."}
+  ],
+  "open": [
+    {
+      "what": "The date of birth. Line 12e has the standard deduction of someone under 65",
+      "tries": [{"you.date_of_birth": "1962-01-02"}, {"you.date_of_birth": "2004-12-31"}]
+    },
+    {
+      "what": "Whether this person is a citizen or may work in the United States. Both boxes are empty. Line 1a has all of the pay, so no treaty exempts a part of it",
+      "tries": [
+        {"residency.group": "citizen", "residency.all_year": "yes"},
+        {"residency.group": "green_card", "residency.all_year": "yes"},
+        {
+          "residency.group": "visa", "residency.days_current": 365, "residency.days_prior1": 365, "residency.days_prior2": 366,
+          "residency.exempt_group": "none", "residency.prior1_exempt": "none", "residency.prior2_exempt": "none",
+          "residency.resident_last_year": "yes", "residency.moved_away": "no", "residency.work_authorized": "yes", "nonresident.treaty_claim": "no"
+        }
+      ]
+    },
+    {
+      "what": "Whether a marriage ended during 2026. Form 8958 is not on the list of forms, so no income is shared under state law",
+      "tries": [{"filing.married_during_year": "no"}, {"filing.married_during_year": "ended", "filing.community_state": "no"}]
+    },
+    {"what": "Whether the Social Security number is valid for work", "tries": [{"you.number_kind": "ssn_work"}, {"you.number_kind": "ssn_no_work"}]},
+    {
+      "what": "Whether someone else can claim this person. The box is empty",
+      "tries": [{"you.claimed_as_dependent": "no"}, {"you.claimed_as_dependent": "yes"}]
+    },
+    {
+      "what": "Whether the main home was in the United States. The box is empty",
+      "tries": [{"filing.us_home_over_half": "yes"}, {"filing.us_home_over_half": "no"}]
+    },
+    {
+      "what": "On which form the income of the business was reported",
+      "tries": [{"businesses.0.receipts.0.form": "1099-NEC"}, {"businesses.0.receipts.0.form": "none"}]
+    },
+    {
+      "what": "The return for 2025: its tax, and whether it was a joint one. TaxVault comes to more tax than the IRS, so it asks about a penalty. After a joint return with less tax, it stops for Form 2210",
+      "tries": [
+        {"payments.prior_year_tax": 0, "payments.joint_last_year": "no"},
+        {"payments.prior_year_tax": 50000},
+        {"payments.prior_year_tax": 0, "payments.joint_last_year": "yes"}
+      ]
+    }
+  ],
+  "result": {
+    "outcome": "differs",
+    "versions": {"differs": 384, "stops": 192},
+    "stops": ["payments.form_2210"],
+    "same": 22,
+    "zeros": {},
+    "different": {
+      "Form 1040": {
+        "another tax year": ["1/1 TO 12/31, 26", null], "us_home": [null, "X"], "work_you_yes": [null, "X"], "designee_no": [null, "X"],
+        "8": [8661, 13661], "9": [109497, 114497], "10": [612, 965], "11a": [108885, 113532], "11b": [108885, 113532], "13b": [null, 2539],
+        "14": [16100, 18639], "15": [92785, 94893], "16": [15123, 15585], "18": [15123, 15585], "20": [10000, null], "21": [10000, null],
+        "22": [5123, 15585], "23": [1224, 1930], "24a": [6347, 17515], "24c": [6347, 17515], "34": [8097, null], "35a": [8097, null],
+        "37": [null, 3071]
+      },
+      "Schedule 1": {"3": [8661, 13661], "10": [8661, 13661], "15": [612, 965], "26": [612, 965]},
+      "Schedule 2": {"4": [1224, 1930], "15": [1224, 1930], "21": [1224, 1930]},
+      "Schedule C": {"27a": [5000, null], "28": [16574, 11574], "29": [8661, 13661], "31": [8661, 13661]},
+      "Schedule SE": {
+        "2": [8661, 13661], "3": [8661, 13661], "4a": [7998, 12616], "4c": [7998, 12616], "6": [7998, 12616], "10": [992, 1564], "11": [232, 366],
+        "12": [1224, 1930], "13": [612, 965]
+      }
+    },
+    "only_irs": ["Schedule 3", "Form 3800", "Schedule A (Form 3800)", "Form 4562-B", "Form 7205", "Form 7207", "Form 7220"],
+    "only_taxvault": ["Form 8995"],
+    "words": "The IRS comes to a refund of $8,097, and TaxVault to $3,071 to pay. TaxVault leaves out the credit and the building deduction, where the IRS is right. The IRS leaves out the deduction for business income, where TaxVault is right."
+  },
+  "reasons": [
+    {
+      "boxes": {
+        "Form 1040": ["8", "9", "10", "11a", "11b", "23"], "Schedule 1": ["3", "10", "15", "26"], "Schedule 2": ["4", "15", "21"],
+        "Schedule C": ["27a", "28", "29", "31"], "Schedule SE": ["2", "3", "4a", "4c", "6", "10", "11", "12", "13"]
+      },
+      "forms": ["Form 7205", "Form 7220"],
+      "right": "IRS",
+      "because": "TaxVault leaves out the deduction for energy-efficient buildings, here $5,000. The profit is too high by that amount, and so is what follows from it.",
+      "source": "Schedule C (2026), line 27a"
+    },
+    {
+      "boxes": {"Form 1040": ["13b", "14", "15", "16", "18"]},
+      "forms": ["Form 8995"],
+      "right": "TaxVault",
+      "because": "The IRS takes no deduction for business income and gives no reason. Someone with a business profit and a taxable income of up to $201,750 can take it.",
+      "source": "Form 8995 (2026), above line 1"
+    },
+    {
+      "boxes": {"Form 1040": ["20", "21", "22", "24a", "24c", "34", "35a", "37"]},
+      "forms": ["Schedule 3", "Form 3800", "Schedule A (Form 3800)", "Form 7207"],
+      "right": "IRS",
+      "because": "TaxVault leaves out credits for businesses. Here it is a credit of $10,000 that was bought from a maker of clean energy parts.",
+      "source": "Schedule 3 (2026), line 6a"
+    },
+    {
+      "boxes": {},
+      "forms": ["Form 4562-B"],
+      "right": "IRS",
+      "because": "Start-up costs that are spread over 180 months go on Form 4562-B. TaxVault takes the $667 as a typed cost and does not say that the form is missing.",
+      "source": "Instructions for Schedule C (2026), Business startup costs"
+    },
+    {
+      "boxes": {"Form 1040": ["us_home"]},
+      "right": "either",
+      "because": "The IRS leaves the box empty. TaxVault ticks it only when the person says that the main home was in the United States.",
+      "source": "Form 1040 (2026), next to the address"
+    },
+    {
+      "boxes": {"Form 1040": ["work_you_yes"]},
+      "right": "TaxVault",
+      "because": "The form asks everyone whether they are a citizen or may work in the United States. The IRS leaves it open.",
+      "source": "Form 1040 (2026), below the filing status"
+    },
+    {
+      "boxes": {"Form 1040": ["designee_no"]},
+      "right": "either",
+      "because": "TaxVault answers No to the question whether someone else may discuss the return with the IRS. The IRS leaves it open.",
+      "source": "Form 1040 (2026), Third Party Designee"
+    },
+    {
+      "boxes": {"Form 1040": ["another tax year"]},
+      "right": "TaxVault",
+      "because": "These blanks are for a tax year that is not the calendar year. The IRS fills them in for the calendar year.",
+      "source": "Form 1040 (2026), first line"
+    }
+  ],
+  "proof": {
+    "because": "With $5,000 more in costs, and a loss from earlier years that uses up the deduction for business income, every amount up to the tax is the same. Only the credit is left.",
+    "facts": {"businesses.0.other.1": {"description": "Energy-efficient building", "amount": 5000}, "businesses.0.qbi_loss_carryover": 8049},
+    "different": {
+      "Form 1040": {
+        "20": [10000, null], "21": [10000, null], "22": [5123, 15123], "24a": [6347, 16347], "24c": [6347, 16347], "34": [8097, null],
+        "35a": [8097, null], "37": [null, 1903]
+      },
+      "Schedule C": {"27a": [5000, null], "27b": [667, 5667], "48": [667, 5667], "48.1.amount": [null, 5000]}
+    }
+  },
+  "notes": [
+    "Line 7 of Form 3800 has 16,147. It asks for line 16 of Form 1040 plus line 1z of Schedule 2, which is 15,123. Line 14 is empty, although it asks for the tentative minimum tax. With both corrected, the credit is still $10,000.",
+    "Box H of Schedule C is empty, although the start-up costs are spread from January 1, 2026 on. It is for a business that started in 2026."
+  ]
+}

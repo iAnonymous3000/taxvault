@@ -14,6 +14,7 @@ Checked on December 28, 2026, against the IRS and California documents published
 | Premium tax credit, worked out from the income and the share to pay in PolicyEngine US | 284 of the same households | All within $12 |
 | Form 1040-NR against Tax-Calculator with the rules for nonresidents | 5,355 of 6,000 random returns | All within $15 |
 | Returns worked line by line from the official forms, outside the program | 9 returns, 185 lines | 182 lines show the same amount. The other 3 stay blank, as the forms say |
+| The made-up returns that the IRS publishes for testing tax software, box by box | All 12 for Form 1040 and Form 1040-NR | The IRS prints results for 3 of them. One agrees in every amount, one differs, and TaxVault stops on the third. [All 12 are listed below](#the-test-returns-of-the-irs) |
 | Ordinary situations, almost all from separate reviews, with the right result worked out from the official documents | 138 returns | All met what is stored for them, after the corrections described below. That is a federal amount for 106, and the reason why TaxVault stops for the other 32. One also tests a California amount |
 | The amounts, rates and payment dates that the calculation uses | 366 figures | Typed a second time from the official documents by automated readers who had not seen the first list. The two lists are equal. A test finds amounts and rates that stand in the calculation code instead. Ages and numbers of months are in the code, and not on the lists |
 | The federal, earned income credit and California tables | 4,468 rows | Every row matches the published rates |
@@ -97,6 +98,52 @@ Eight were worked without access to the program. The ninth was worked before the
 
 The [scenarios](../validation/hand/scenarios.md) and the [workings](../validation/hand/workings.md) are in the repository, with a source for each rule and a list of judgment calls. They are written so that a person can check them.
 
+## The test returns of the IRS
+
+Every year the IRS publishes made-up returns, and makers of tax software send them in as a test. It calls them scenarios. TaxVault was compared with all 12 for Form 1040 and Form 1040-NR [on the page for 2026](https://www.irs.gov/e-file-providers/tax-year-2026-form-1040-series-and-extensions-modernized-e-file-mef-assurance-testing-system-ats-information), as it stood on December 29, 2026. This is a comparison only. TaxVault does not file electronically, so it has not taken the test, and the IRS has not approved it.
+
+| Return | What is on it | The IRS prints results | TaxVault |
+| --- | --- | --- | --- |
+| [Form 1040, scenario 1](https://www.irs.gov/pub/irs-efile/1040-mef-ats-scenario-1-09222026.pdf) | Two jobs, a household employee, a home energy credit left from 2025 and tax on the sale of farmland | No | Stops. It has no Schedule H for a household employee and no Form 5695 for the energy credit. |
+| [Form 1040, scenario 2](https://www.irs.gov/pub/irs-efile/1040-mef-ats-%20scenario-2-09222026.pdf) | Two jobs, one of them as a statutory employee with a landscaping business, itemized deductions and a son of 16 | No | Stops. It has no way to enter the business of a statutory employee, and no Form 8283 for things given to charity. |
+| [Form 1040, scenario 3](https://www.irs.gov/pub/irs-efile/1040-mef-ats-scenario-3-09222026.pdf) | A flower farm, rent from farmland, a pension, stock sales and a state tax refund | No | Stops. It has no Schedule F for the farm, and no Schedule E or Form 4835 for the rent. |
+| [Form 1040, scenario 4](https://www.irs.gov/pub/irs-efile/1040-mef-ats-scenario-4-09222026.pdf) | A blind student with a job and two children, who claims credits that were denied before | No | Stops. It has no Form 8862, which is needed after a credit was denied. |
+| [Form 1040, scenario 5](https://www.irs.gov/pub/irs-efile/1040-mef-ats-scenario-5-09222026.pdf) | A job, and a refund split between two accounts | No | Can be prepared. The refund goes to one account, because TaxVault leaves out Form 8888. |
+| [Form 1040, scenario 6](https://www.irs.gov/pub/irs-efile/1040-mef-ats-scenario-6-09222026.pdf) | An 18-year-old with a job, slot machine winnings and a share in a gambling partnership | No | Stops. It does not take a Schedule K-1 from a partnership. |
+| [Form 1040, scenario 12](https://www.irs.gov/pub/irs-efile/ty26-1040-ats-scenario-12.pdf) | A job and a design business, with a bought clean energy credit and a deduction for an energy-efficient building | Yes | Differs. The IRS comes to a refund of $8,097, and TaxVault to $3,071 to pay. TaxVault leaves out the credit and the building deduction, where the IRS is right. The IRS leaves out the deduction for business income, where TaxVault is right. |
+| [Form 1040, scenario 13](https://www.irs.gov/pub/irs-efile/ty26-1040-ats-scenario-13.pdf) | A job, a farm, a partnership that sold farmland, overtime pay and a car loan | Yes | Stops. It has no Schedule F for the farm and does not take a Schedule K-1 from a partnership. |
+| [Form 1040, scenario 14](https://www.irs.gov/pub/irs-efile/ty26-1040-ats-scenario-14.pdf) | A job and two children, with the earned income credit | Yes | Agrees. All 50 amounts are the same, with a refund of $9,348. |
+| [Form 1040-NR, scenario 1](https://www.irs.gov/pub/irs-efile/1040NR-mef-ats-scenario-1-09222026.pdf) | A visitor from the United Kingdom with a job, a consulting business and money from an IRA | No | Stops. The printed days make this person a U.S. resident from April 8 on, and TaxVault does not prepare a return for a year with two statuses. |
+| [Form 1040-NR, scenario 2](https://www.irs.gov/pub/irs-efile/1040-NR-mef-ats-scenario-2-09222026.pdf) | A visitor from Canada with a job, a share in a partnership and other income taxed at 30% | No | Stops. It does not take a Schedule K-1 from a partnership. |
+| [Form 1040-NR, scenario 3](https://www.irs.gov/pub/irs-efile/1040-NR-mef-ats-scenario-3-09222026.pdf) | An engineer from India on an H-1B visa, with a loss from a disaster | No | Stops. It has no Form 4684 for a loss from a disaster. The printed days also make this person a U.S. resident, who files Form 1040 instead. |
+
+The IRS prints results for only 3 of the 12. The others show what goes in and not what should come out, so "Can be prepared" says no more than that.
+
+**Scenario 14 agrees.** All 50 amounts are the same. In 3 of them the IRS writes a zero where TaxVault leaves the box empty. Thirteen more boxes with ticks, words or bank numbers are not the same, and none of them changes an amount. In two of these the IRS follows the form more closely: it writes son and daughter on Schedule EIC, and TaxVault writes child.
+
+**Scenario 12 differs**, for three reasons:
+
+| Line | IRS | TaxVault | Why | Who is right |
+| --- | --- | --- | --- | --- |
+| Schedule C, line 31, profit | $8,661 | $13,661 | TaxVault leaves out the deduction for energy-efficient buildings (Form 7205), here $5,000 | IRS |
+| Form 1040, line 13b, deduction for business income | Empty | $2,539 | The IRS does not take it and gives no reason. Form 8995 allows it | TaxVault |
+| Form 1040, line 20, credits | $10,000 | Empty | TaxVault leaves out credits for businesses (Form 3800) | IRS |
+| Result | Refund of $8,097 | $3,071 to pay | All three | |
+
+With these three set aside, every amount is the same. The About page names both things that TaxVault leaves out. The return itself says nothing about them.
+
+**What the IRS leaves out was not guessed.** Birthdays, citizenship and other answers are often missing. For the three returns that TaxVault can finish, it ran with different answers to each of them. That makes 96 versions of scenario 14, 576 of scenario 12 and 16 of scenario 5. All versions of 14 agree. In a third of the versions of 12, the return for 2025 was a joint one with less tax. There TaxVault stops for Form 2210. With the lower tax of the IRS it would not.
+
+**In ten of the 12 returns, something does not fit together or does not fit the rules.** In scenario 13, for example, Form 1062 takes the same gain off twice. Two of the three people with Form 1040-NR would file Form 1040 instead: the first page calls one of them a citizen, and the other was here for 328 days. The files in [validation/irs](../validation/irs) list these places under `notes`, next to the inputs, every printed box and who is right about each difference.
+
+**Not corrected yet.** The comparison also led to three gaps in TaxVault:
+
+- A credit for businesses or the deduction for energy-efficient buildings is left out without a word on the return.
+- Costs from before a business opened can be typed in as another cost, and TaxVault deducts all of them at once. The law allows up to $5,000 in the first year and spreads the rest over 180 months, on Form 4562-B. TaxVault does not have that form and does not warn.
+- Patrons of a farm cooperative, who sell or buy through it, cannot use Form 8995 for the deduction for business income. TaxVault does not ask about it. This is rare, because TaxVault already stops on a farm.
+
+The list of the IRS has three more returns, one with Form 4868 for more time and two with Form 1040-SS. TaxVault has neither form.
+
 ## What rests on fewer checks
 
 Neither model covers these. They rest on the nine returns, on the situations from the reviews, on unit tests and on reading the instructions:
@@ -104,7 +151,7 @@ Neither model covers these. They rest on the nine returns, on the situations fro
 - Schedule OI, Form 8843 and tax treaties
 - Form 5329, the limits on Form 8889 and excess Social Security tax
 - California part-year and nonresident returns
-- Schedule 3-A, which is new and still a draft
+- Schedule 3-A, which is new and still a draft. One test return of the IRS has it, and every amount agrees
 - The residency tests, the due dates and mailing addresses, and the advice on each page
 
 ## What these checks cannot show
@@ -118,6 +165,7 @@ Neither model covers these. They rest on the nine returns, on the situations fro
 
 ```sh
 npm run check                                        # everything except the two models
+node validation/compare_irs.mjs 1040-12              # every difference of one test return of the IRS
 
 cargo build -p taxvault-engine --examples
 python3 -m venv .venv                                # with Python 3.13 or 3.14

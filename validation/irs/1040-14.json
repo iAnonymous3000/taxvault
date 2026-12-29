@@ -1,0 +1,184 @@
+{
+  "title": "Form 1040, scenario 14",
+  "person": "John Rosen",
+  "about": "A job and two children, with the earned income credit",
+  "source": {
+    "url": "https://www.irs.gov/pub/irs-efile/ty26-1040-ats-scenario-14.pdf",
+    "sha256": "538334418a21508b9a5c22d44883c0001563f2895542194e0a5c960a4d163482", "pages": 8, "dated": "10/28/2026"
+  },
+  "prints_results": true,
+  "given": {"Form W-2, Willow Farms": {"a": "400-00-1414", "b": "00-0000014", "1": 35000, "2": 2000, "3": 35000, "4": 2170, "5": 35000, "6": 508}},
+  "printed": {
+    "Form 1040": {
+      "another tax year": "01/01 to 12/31, 26", "first_name": "JOHN", "last_name": "ROSEN", "ssn": "400001414", "street": "123 CHESTNUT DRIVE",
+      "city": "BUFFALO", "state": "NY", "zip": "14240", "fs_single": "X", "digital_no": "X", "dep.0.first": "GEORGE", "dep.0.last": "ROSEN",
+      "dep.0.ssn": "400001401", "dep.0.lived": "X", "dep.0.us": "X", "dep.0.child_credit": "X", "dep.1.first": "ABIGAIL", "dep.1.last": "ROSEN",
+      "dep.1.ssn": "400001402", "dep.1.lived": "X", "dep.1.us": "X", "dep.1.child_credit": "X", "routing": "XXXXXXXXX", "checking": "X",
+      "account": "XXXXXXXXXXXXXXXXX", "1a": 35000, "1z": 35000, "9": 35000, "11a": 35000, "11b": 35000, "12e": 16100, "14": 16100, "15": 18900,
+      "16": 2023, "18": 2023, "19": 2023, "21": 2023, "22": 0, "24a": 0, "24c": 0, "25a": 2000, "25d": 2000, "27a": 4971, "28": 2377, "32a": 7348,
+      "32b": 0, "32c": 7348, "33": 9348, "34": 9348, "35a": 9348
+    },
+    "Schedule 3-A": {
+      "name": "JOHN ROSEN", "ssn": "400-00-1414", "1a": 7348, "1b": 0, "2": 7348, "3": 0, "4": 0, "5": 0, "6": 7348, "6_yes": "X", "7_yes": "X",
+      "8": 0, "8_yes": "X"
+    },
+    "Schedule EIC": {
+      "name": "JOHN ROSEN", "ssn": "400-00-1414", "1.0.name": "GEORGE ROSEN", "1.1.name": "ABIGAIL ROSEN", "2.0": "400001401", "2.1": "400001402",
+      "3.0.0": "2", "3.0.1": "0", "3.0.2": "1", "3.0.3": "6", "3.1.0": "2", "3.1.1": "0", "3.1.2": "1", "3.1.3": "7", "4a.0_yes": "X", "4a.1_yes": "X",
+      "5.0": "SON", "5.1": "DAUGHTER", "6.0": "12", "6.1": "12"
+    },
+    "Schedule 8812": {
+      "name": "JOHN ROSEN", "ssn": "400-00-1414", "1": 35000, "3": 35000, "4": "2", "5": 4400, "8": 4400, "9": 200000, "10": 0, "11": 0, "12": 4400,
+      "12_yes": "X", "13": 2023, "14": 2023, "16a": 2377, "16b_count": "2", "16b": 3400, "17": 2377, "18a": 35000, "19": 32500, "19_yes": "X",
+      "20": 4875, "20_no": "X", "27": 2377
+    }
+  },
+  "facts": {
+    "tax_year": 2026,
+    "screening": {"answered": true},
+    "choices": {"income_complete": true},
+    "digital_asset_answer": "no",
+    "situations": {"answered": true, "job": true},
+    "filing": {"status": "single"},
+    "you": {"first_name": "John", "last_name": "Rosen"},
+    "dependents": [
+      {"first_name": "George", "last_name": "Rosen", "relationship": "child", "months_lived_with_you": 12, "lived_in_us": "yes"},
+      {"first_name": "Abigail", "last_name": "Rosen", "relationship": "child", "months_lived_with_you": 12, "lived_in_us": "yes"}
+    ],
+    "w2": [
+      {
+        "owner": "you", "employer": "Willow Farms", "ein": "00-0000014", "box1": 35000, "box2": 2000, "box3": 35000, "box4": 2170, "box5": 35000,
+        "box6": 508
+      }
+    ]
+  },
+  "implied": [
+    {
+      "facts": {"screening.foreign_account": "no"},
+      "because": "Someone with a foreign account has to attach Schedule B, and the list of forms does not have it."
+    },
+    {
+      "facts": {"choices.credit_denied": "no"},
+      "because": "After a credit was denied, Form 8862 has to be attached, and the list of forms does not have it."
+    },
+    {
+      "facts": {"you.number_kind": "ssn_work", "you.claimed_as_dependent": "no", "filing.us_home_over_half": "yes"},
+      "because": "Line 27a has an earned income credit. It takes a Social Security number that is valid for work and a main home in the United States, and nobody else may be able to claim this person."
+    },
+    {
+      "facts": {
+        "dependents.0.number_kind": "ssn_work", "dependents.0.citizen_or_resident": "yes", "dependents.0.self_supporting": "no",
+        "dependents.0.files_joint_return": "no", "dependents.1.number_kind": "ssn_work", "dependents.1.citizen_or_resident": "yes",
+        "dependents.1.self_supporting": "no", "dependents.1.files_joint_return": "no"
+      },
+      "because": "Lines 19 and 28 have the child tax credit for both children. It takes a dependent child who is a citizen or resident, with a Social Security number that is valid for work."
+    }
+  ],
+  "open": [
+    {
+      "what": "The date of birth. Line 12e has the standard deduction of someone under 65",
+      "tries": [{"you.date_of_birth": "1962-01-02"}, {"you.date_of_birth": "1998-12-31"}]
+    },
+    {
+      "what": "The birthday of George. Only the year is printed",
+      "tries": [{"dependents.0.date_of_birth": "2016-01-01"}, {"dependents.0.date_of_birth": "2016-12-31"}]
+    },
+    {
+      "what": "The birthday of Abigail. Only the year is printed",
+      "tries": [{"dependents.1.date_of_birth": "2017-01-01"}, {"dependents.1.date_of_birth": "2017-12-31"}]
+    },
+    {
+      "what": "Whether someone else could claim the children too",
+      "tries": [
+        {"dependents.0.other_claim": "nobody", "dependents.1.other_claim": "nobody"},
+        {"dependents.0.other_claim": "agreed", "dependents.1.other_claim": "agreed"}
+      ]
+    },
+    {
+      "what": "Whether this person is a citizen or may work in the United States. Both boxes are empty. Line 1a has all of the pay, so no treaty exempts a part of it",
+      "tries": [
+        {"residency.group": "citizen", "residency.all_year": "yes"},
+        {"residency.group": "green_card", "residency.all_year": "yes"},
+        {
+          "residency.group": "visa", "residency.days_current": 365, "residency.days_prior1": 365, "residency.days_prior2": 366,
+          "residency.exempt_group": "none", "residency.prior1_exempt": "none", "residency.prior2_exempt": "none",
+          "residency.resident_last_year": "yes", "residency.moved_away": "no", "residency.work_authorized": "yes",
+          "residency.public_benefit_eligible": "yes", "nonresident.treaty_claim": "no"
+        }
+      ]
+    },
+    {
+      "what": "Whether a marriage ended during 2026. Form 8958 is not on the list of forms, so no income is shared under state law",
+      "tries": [{"filing.married_during_year": "no"}, {"filing.married_during_year": "ended", "filing.community_state": "no"}]
+    }
+  ],
+  "result": {
+    "outcome": "agrees",
+    "versions": {"agrees": 96},
+    "stops": [],
+    "same": 47,
+    "zeros": {"Schedule 3-A": ["4", "1b"], "Schedule 8812": ["11"]},
+    "different": {
+      "Form 1040": {
+        "another tax year": ["01/01 TO 12/31, 26", null], "routing": ["XXXXXXXXX", null], "checking": ["X", null],
+        "account": ["XXXXXXXXXXXXXXXXX", null], "dep.0.relationship": [null, "CHILD"], "dep.1.relationship": [null, "CHILD"], "us_home": [null, "X"],
+        "work_you_yes": [null, "X"], "designee_no": [null, "X"]
+      },
+      "Schedule EIC": {"4a.0_yes": ["X", null], "4a.1_yes": ["X", null], "5.0": ["SON", "CHILD"], "5.1": ["DAUGHTER", "CHILD"]}
+    },
+    "only_irs": [],
+    "only_taxvault": [],
+    "words": "All 50 amounts are the same, with a refund of $9,348."
+  },
+  "reasons": [
+    {
+      "boxes": {"Form 1040": ["us_home"]},
+      "right": "TaxVault",
+      "because": "The earned income credit on line 27a takes a main home in the United States, and this box says so. The IRS leaves it empty.",
+      "source": "Instructions for Form 1040 (2026, draft), line 27a"
+    },
+    {
+      "boxes": {"Form 1040": ["work_you_yes"]},
+      "right": "TaxVault",
+      "because": "The form asks everyone whether they are a citizen or may work in the United States. The IRS leaves it open.",
+      "source": "Form 1040 (2026), below the filing status"
+    },
+    {
+      "boxes": {"Form 1040": ["dep.0.relationship", "dep.1.relationship"]},
+      "right": "TaxVault",
+      "because": "The form asks how the children are related to the person. The IRS leaves the row empty.",
+      "source": "Form 1040 (2026), Dependents, row 4"
+    },
+    {
+      "boxes": {"Schedule EIC": ["4a.0_yes", "4a.1_yes"]},
+      "right": "TaxVault",
+      "because": "The schedule says to skip lines 4a and 4b for a child born after 2007. The IRS ticks 4a for children born in 2016 and 2017.",
+      "source": "Schedule EIC (2026), line 3"
+    },
+    {
+      "boxes": {"Schedule EIC": ["5.0", "5.1"]},
+      "right": "IRS",
+      "because": "The schedule asks for a word such as son or daughter. TaxVault writes Child.",
+      "source": "Schedule EIC (2026), line 5"
+    },
+    {
+      "boxes": {"Form 1040": ["routing", "checking", "account"]},
+      "right": "either",
+      "because": "The IRS prints X in place of a bank account. TaxVault leaves the lines empty until someone types an account.",
+      "source": "Form 1040 (2026), lines 35b to 35d"
+    },
+    {
+      "boxes": {"Form 1040": ["designee_no"]},
+      "right": "either",
+      "because": "TaxVault answers No to the question whether someone else may discuss the return with the IRS. The IRS leaves it open.",
+      "source": "Form 1040 (2026), Third Party Designee"
+    },
+    {
+      "boxes": {"Form 1040": ["another tax year"]},
+      "right": "TaxVault",
+      "because": "These blanks are for a tax year that is not the calendar year. The IRS fills them in for the calendar year.",
+      "source": "Form 1040 (2026), first line"
+    }
+  ],
+  "notes": ["Form 1040 has the address 123 Chestnut Drive, and Form W-2 has 123 Chestnut Street."]
+}

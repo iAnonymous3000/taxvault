@@ -1,0 +1,70 @@
+{
+  "title": "Form 1040-NR, scenario 3",
+  "person": "Kamal Reddy",
+  "about": "An engineer from India on an H-1B visa, with a loss from a disaster",
+  "source": {
+    "url": "https://www.irs.gov/pub/irs-efile/1040-NR-mef-ats-scenario-3-09222026.pdf",
+    "sha256": "5ee9bb55a0acd9b00c6e0d8f76138edaa1799ade51610e483846d017d76de447", "pages": 10, "dated": "09/22/2026"
+  },
+  "prints_results": false,
+  "given": {
+    "First page": ["Taxpayer's Date of Birth is July 31, 2004.", "Taxpayer is an alien lawfully authorized to work in United States."],
+    "Form W-2, Engineering Services, LLC": {
+      "a": "123-00-4444", "b": "03-3211167", "1": 74058, "2": 23435, "3": 74058, "4": 4592, "5": 74058, "6": 1074
+    }
+  },
+  "printed": {
+    "Form 1040-NR": {
+      "first_name": "Kamal", "last_name": "Reddy", "ssn": "123004444", "street": "10th Main Street", "apartment": "Flat 2A", "city": "Bengalurn",
+      "foreign_country": "INDIA", "foreign_province": "Karnataka", "foreign_postal": "560038", "fs_single": "X", "digital_no": "X"
+    },
+    "Schedule A (Form 1040-NR)": {"name": "Kamal Reddy", "ssn": "123-00-4444", "8b": 500, "8c": 16100},
+    "Schedule OI": {
+      "name": "Kamal Reddy", "ssn": "123-00-4444", "A": "IN", "B": "IN", "C_no": "X", "D1_no": "X", "D2_no": "X", "E": "H-1B Engineering", "F_no": "X",
+      "G.0.in": "01/01/2026", "G.0.out": "08/12/2026", "G.1.in": "09/02/2026", "G.1.out": "10/25/2026", "G.2.in": "11/09/2026", "H_2026": "328",
+      "I_no": "X", "J_no": "X", "K_no": "X", "K2_no": "X", "second No of line J": "X"
+    },
+    "Form 4684": {
+      "name": "Kamal Reddy", "ssn": "123-00-4444", "EM": "5605", "1A": "House, San Francisco, CA 94105, 03/07/2026", "2": 1500, "3": 500, "5": 5000,
+      "6": 2000, "11": 500
+    }
+  },
+  "facts": {
+    "tax_year": 2026,
+    "screening": {"answered": true, "casualty": true},
+    "choices": {"income_complete": true},
+    "digital_asset_answer": "no",
+    "situations": {"answered": true, "job": true},
+    "filing": {"status": "single"},
+    "you": {"first_name": "Kamal", "last_name": "Reddy", "date_of_birth": "2004-07-31"},
+    "residency": {
+      "group": "visa", "days_current": 328, "citizenship": "India", "tax_residence": "India", "visa_type": "H-1B", "work_authorized": "yes"
+    },
+    "nonresident": {
+      "ever_applied_green_card": "no",
+      "ever_citizen": "no",
+      "ever_green_card": "no",
+      "changed_status": "no",
+      "filed_before": "no",
+      "trips": [{"entered": "2026-01-01", "left": "2026-08-12"}, {"entered": "2026-09-02", "left": "2026-10-25"}, {"entered": "2026-11-09"}]
+    },
+    "w2": [
+      {
+        "owner": "you", "employer": "Engineering Services, LLC", "ein": "03-3211167", "box1": 74058, "box2": 23435, "box3": 74058, "box4": 4592,
+        "box5": 74058, "box6": 1074
+      }
+    ]
+  },
+  "implied": [],
+  "open": [{"what": "The days in the United States in 2024 and 2025. Both lines are empty"}],
+  "result": {
+    "outcome": "stops",
+    "versions": {"stops": 1},
+    "stops": ["screening.casualty"],
+    "words": "It has no Form 4684 for a loss from a disaster. The printed days also make this person a U.S. resident, who files Form 1040 instead."
+  },
+  "notes": [
+    "Line H of Schedule OI has 328 days in 2026. More than 182 days in one year already make a resident under the substantial presence test. The dates on line G make 331 days.",
+    "Line 8c of Schedule A has the standard deduction of $16,100. On Form 1040-NR, only students and business apprentices from India can take it, and this person has an H-1B visa."
+  ]
+}

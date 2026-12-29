@@ -1,0 +1,75 @@
+{
+  "title": "Form 1040, scenario 3",
+  "person": "Lynette Heather",
+  "about": "A flower farm, rent from farmland, a pension, stock sales and a state tax refund",
+  "source": {
+    "url": "https://www.irs.gov/pub/irs-efile/1040-mef-ats-scenario-3-09222026.pdf",
+    "sha256": "c52160656064f83aed27b72683d3247b654f3c81b30f02a4c50ac76041c1bc79", "pages": 18, "dated": "09/22/2026"
+  },
+  "prints_results": false,
+  "given": {
+    "First page": [
+      "Identity Protection PIN: 876534", "Taxpayer is a U.S. citizen.", "Taxpayer's Date of Birth is October 2, 1968.",
+      "Taxpayer elects not to income average.", "Taxable refund amount is $4,089.", "Taxpayer elects the Farm Optional Method on Schedule SE.",
+      "Taxpayer is a patron in a specified agricultural cooperative.",
+      "Taxpayer did not invest in a Qualified Opportunity Fund (QOF)."
+    ],
+    "Form 1099-R, Primrose Retirement Fund": {"payer's TIN": "00-0000009", "1": 57766, "2a": 49568, "4": 4980, "7": "7"}
+  },
+  "printed": {
+    "Form 1040": {
+      "first_name": "Lynette", "last_name": "Heather", "ssn": "400001035", "street": "2525 Juniper Street", "city": "Paul", "state": "ID",
+      "zip": "83347", "presidential_you": "X", "fs_single": "X", "digital_yes": "X", "ip_pin": "876534", "1z": 0
+    },
+    "Schedule 1": {"name": "Lynette Heather", "ssn": "400-00-1035"},
+    "Schedule 2": {"name": "Lynette Heather", "ssn": "400-00-1035"},
+    "Schedule D": {
+      "name": "Lynette Heather", "ssn": "400-00-1035", "qof_no": "X", "1ad": 15234, "1ae": 12768, "8ad": 16321, "8ae": 4900, "17_yes": "X", "18": 0,
+      "19": 0, "20_yes": "X"
+    },
+    "Schedule E": {"name": "Lynette Heather", "ssn": "400-00-1035", "A": "Yes", "B": "Yes"},
+    "Schedule F": {
+      "name": "Lynette Heather", "ssn": "400-00-1035", "A": "Floral Plants", "B": "111400", "C": "Cash", "E": "Yes", "F": "No", "1a": 9233, "1b": 0,
+      "11": 876, "16": 675, "17": 1488, "26": 1222, "28": 765
+    },
+    "Schedule SE": {"name": "Lynette Heather", "ssn": "400-00-1035", "4a": 0, "5b": 0, "8d": 0},
+    "Form 4835": {
+      "name": "Lynette Heather", "ssn": "400-00-1035", "A": "Yes", "1": 19233, "2a": 0, "3a": 0, "4a": 0, "4b": 0, "5a": 0, "6": 0, "9": 900,
+      "14": 465, "15": 700, "22a": 3222, "26": 2038
+    }
+  },
+  "facts": {
+    "tax_year": 2026,
+    "screening": {"answered": true, "farm": true, "rental": true},
+    "choices": {"income_complete": true},
+    "digital_asset_answer": "yes",
+    "situations": {"answered": true, "retirement": true, "sales": true, "government": true},
+    "residency": {"group": "citizen"},
+    "filing": {"status": "single", "presidential_fund_you": true},
+    "you": {"first_name": "Lynette", "last_name": "Heather", "date_of_birth": "1968-10-02"},
+    "retirement": [
+      {"owner": "you", "payer": "Primrose Retirement Fund", "gross": 57766, "taxable": 49568, "federal_withheld": 4980, "codes": "7", "is_ira": "no"}
+    ],
+    "government_payments": [{"state_refund_taxable": 4089}],
+    "sales": [
+      {"kind": "security", "reporting": "basis_reported", "term": "short", "summary": true, "proceeds": 15234, "basis": 12768},
+      {"kind": "security", "reporting": "basis_reported", "term": "long", "summary": true, "proceeds": 16321, "basis": 4900}
+    ]
+  },
+  "implied": [
+    {
+      "facts": {"residency.all_year": "yes"},
+      "because": "The first page says citizen. A year with two statuses would need a second form as a statement, and the list of forms has none."
+    }
+  ],
+  "open": [
+    {"what": "The digital asset behind the ticked Yes. No sale or income from one is printed"},
+    {"what": "The full state refund. Only its taxable part is printed"}
+  ],
+  "result": {
+    "outcome": "stops",
+    "versions": {"stops": 1},
+    "stops": ["screening.rental", "screening.farm"],
+    "words": "It has no Schedule F for the farm, and no Schedule E or Form 4835 for the rent."
+  }
+}

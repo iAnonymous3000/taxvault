@@ -1,0 +1,78 @@
+{
+  "title": "Form 1040-NR, scenario 2",
+  "person": "Ryan Graves",
+  "about": "A visitor from Canada with a job, a share in a partnership and other income taxed at 30%",
+  "source": {
+    "url": "https://www.irs.gov/pub/irs-efile/1040-NR-mef-ats-scenario-2-09222026.pdf",
+    "sha256": "2054e79364a18afd0a6ed34ec08e23915f529e7c67440aeea9c1c97222dde9ad", "pages": 11, "dated": "09/22/2026"
+  },
+  "prints_results": false,
+  "given": {
+    "First page": ["Taxpayer is a U.S. citizen."],
+    "Form W-2, Medical Waste Removal": {"a": "123-00-3333", "b": "00-5559991", "1": 30000, "2": 1650, "3": 30000, "4": 1860, "5": 30000, "6": 435}
+  },
+  "printed": {
+    "Form 1040-NR": {
+      "first_name": "Ryan", "last_name": "Graves", "ssn": "123003333", "street": "1222 D'Arcy Street", "city": "Toronto", "foreign_country": "Canada",
+      "foreign_province": "ON", "foreign_postal": "M5T 1K2", "fs_separate": "X", "digital_no": "X"
+    },
+    "Schedule NEC": {"name": "Ryan Graves", "ssn": "123-00-3333", "12_note": "LTC", "12.c": 1300},
+    "Schedule OI": {
+      "name": "Ryan Graves", "ssn": "123-00-3333", "A": "CA", "B": "CA", "C_yes": "X", "D1_no": "X", "D2_no": "X", "E": "Visa Waiver", "F_no": "X",
+      "G.0.in": "02/01/2026", "G.0.out": "02/10/2026", "G.1.in": "04/10/2026", "G.1.out": "04/20/2026", "G.2.in": "05/20/2026",
+      "G.2.out": "05/30/2026", "G.3.in": "07/01/2026", "G.3.out": "07/10/2026", "G.4.in": "11/01/2026", "G.4.out": "11/10/2026", "H_2024": "25",
+      "H_2025": "25", "H_2026": "50", "I_no": "X", "J_no": "X", "K_no": "X"
+    },
+    "Schedule 1": {"name": "Ryan Graves", "ssn": "123-00-3333", "5": 700},
+    "Schedule E": {
+      "name": "Ryan Graves", "ssn": "123-00-3333", "A": "No", "27": "No", "28A(a)": "Hannah's Banana Stand", "28A(b)": "P", "28A(d)": "00-1234567",
+      "28A(h)": 700, "41": 700
+    }
+  },
+  "facts": {
+    "tax_year": 2026,
+    "screening": {"answered": true, "k1": true},
+    "choices": {"income_complete": true},
+    "digital_asset_answer": "no",
+    "situations": {"answered": true, "job": true},
+    "filing": {"status": "married_separate"},
+    "you": {"first_name": "Ryan", "last_name": "Graves"},
+    "residency": {
+      "group": "visa", "days_current": 50, "days_prior1": 25, "days_prior2": 25, "citizenship": "Canada", "tax_residence": "Canada",
+      "visa_type": "Visa Waiver"
+    },
+    "nonresident": {
+      "ever_applied_green_card": "yes",
+      "ever_citizen": "no",
+      "ever_green_card": "no",
+      "changed_status": "no",
+      "filed_before": "no",
+      "trips": [
+        {"entered": "2026-02-01", "left": "2026-02-10"},
+        {"entered": "2026-04-10", "left": "2026-04-20"},
+        {"entered": "2026-05-20", "left": "2026-05-30"},
+        {"entered": "2026-07-01", "left": "2026-07-10"},
+        {"entered": "2026-11-01", "left": "2026-11-10"}
+      ]
+    },
+    "w2": [
+      {
+        "owner": "you", "employer": "Medical Waste Removal", "ein": "00-5559991", "box1": 30000, "box2": 1650, "box3": 30000, "box4": 1860,
+        "box5": 30000, "box6": 435
+      }
+    ]
+  },
+  "implied": [],
+  "open": [
+    {
+      "what": "Whether this person is a citizen. The first page says so, and Schedule OI says No",
+      "tries": [{}, {"residency.group": "citizen", "residency.all_year": "yes"}]
+    },
+    {"what": "The date of birth"}
+  ],
+  "result": {"outcome": "stops", "versions": {"stops": 2}, "stops": ["screening.k1"], "words": "It does not take a Schedule K-1 from a partnership."},
+  "notes": [
+    "The first page says that this person is a U.S. citizen. A citizen files Form 1040, and Schedule OI says No.",
+    "The dates on line G of Schedule OI make 52 days, and line H says 50."
+  ]
+}
