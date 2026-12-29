@@ -87,6 +87,7 @@ describe("the words that decide", () => {
     ["C45", () => words("people"), /permanent legal home/],
     ["C23", () => words("adjustments"), /ABLE accounts since January 1, 2024.*even when it paid for disability costs/],
     ["C25", () => words("care"), /more than six people.*state and local rules/],
+    ["IRS test returns 2 and 3", () => listed("farm_cooperative"), /farm cooperative and shares in its profit.*growers counts too.*Form 1099-PATR has nothing in boxes 7 and 13, do not mark this/],
     ["IRS test return 12", () => listed("business_credit"), /Form 3800.*Form 7205.*Do not mark this for the business income deduction/],
   ])("%s", (_, text, rule) => expect(text()).toMatch(rule));
 });

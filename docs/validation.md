@@ -15,7 +15,7 @@ Checked on December 28, 2026, against the IRS and California documents published
 | Form 1040-NR against Tax-Calculator with the rules for nonresidents | 5,355 of 6,000 random returns | All within $15 |
 | Returns worked line by line from the official forms, outside the program | 9 returns, 185 lines | 182 lines show the same amount. The other 3 stay blank, as the forms say |
 | The made-up returns that the IRS publishes for testing tax software, box by box | All 12 for Form 1040 and Form 1040-NR | The IRS prints results for 3 of them. One agrees in every amount, and TaxVault stops on the other two. [All 12 are listed below](#the-test-returns-of-the-irs) |
-| Ordinary situations, almost all from separate reviews, with the right result worked out from the official documents | 142 returns | All met what is stored for them, after the corrections described below. That is a federal amount for 108, and the reason why TaxVault stops for the other 34. One also tests a California amount |
+| Ordinary situations, almost all from separate reviews, with the right result worked out from the official documents | 143 returns | All met what is stored for them, after the corrections described below. That is a federal amount for 108, and the reason why TaxVault stops for the other 35. One also tests a California amount |
 | The amounts, rates and payment dates that the calculation uses | 367 figures | Typed a second time from the official documents by automated readers who had not seen the first list. The two lists are equal. A test finds amounts and rates that stand in the calculation code instead. Ages and numbers of months are in the code, and not on the lists |
 | The federal, earned income credit and California tables | 4,468 rows | Every row matches the published rates |
 | Filled IRS forms | 100 returns | Every number, name and text was read back from the PDF, inside its own box |
@@ -76,7 +76,7 @@ Four more situations came with a later correction, for students and trainees fro
 
 Three more came with a correction for new businesses, after the comparison with the [test returns of the IRS](#the-test-returns-of-the-irs). Costs from before the opening could be typed in as other costs, and TaxVault deducted all of them at once. The law allows nothing before the year of the opening. From then on it allows up to $5,000 at once and spreads the rest over 180 months, on Form 4562-B. TaxVault does not have that form. It now asks when the business opened and what was spent before. It stops above $5,000, and a business that is not open yet has to come out of the return.
 
-One more came after the same comparison. A designer who claims the credit for the health insurance of her workers needs Form 3800. TaxVault said nothing about it. Now it stops.
+Two more came after the same comparison. A designer who claims the credit for the health insurance of her workers needs Form 3800. A landscaper who buys seed through a farm cooperative and shares in its profit needs Form 8995-A. TaxVault said nothing about either. Now it stops.
 
 ## The households that differ
 
@@ -109,8 +109,8 @@ Every year the IRS publishes made-up returns, and makers of tax software send th
 | Return | What is on it | The IRS prints results | TaxVault |
 | --- | --- | --- | --- |
 | [Form 1040, scenario 1](https://www.irs.gov/pub/irs-efile/1040-mef-ats-scenario-1-09222026.pdf) | Two jobs, a household employee, a home energy credit left from 2025 and tax on the sale of farmland | No | Stops. It has no Schedule H for a household employee and no Form 5695 for the energy credit. |
-| [Form 1040, scenario 2](https://www.irs.gov/pub/irs-efile/1040-mef-ats-%20scenario-2-09222026.pdf) | Two jobs, one of them as a statutory employee with a landscaping business, itemized deductions and a son of 16 | No | Stops. It has no way to enter the business of a statutory employee, and no Form 8283 for things given to charity. |
-| [Form 1040, scenario 3](https://www.irs.gov/pub/irs-efile/1040-mef-ats-scenario-3-09222026.pdf) | A flower farm, rent from farmland, a pension, stock sales and a state tax refund | No | Stops. It has no Schedule F for the farm, and no Schedule E or Form 4835 for the rent. |
+| [Form 1040, scenario 2](https://www.irs.gov/pub/irs-efile/1040-mef-ats-%20scenario-2-09222026.pdf) | Two jobs, one of them as a statutory employee with a landscaping business, itemized deductions and a son of 16 | No | Stops. It has no way to enter the business of a statutory employee, no Form 8995-A for patrons of a farm cooperative, and no Form 8283 for things given to charity. |
+| [Form 1040, scenario 3](https://www.irs.gov/pub/irs-efile/1040-mef-ats-scenario-3-09222026.pdf) | A flower farm, rent from farmland, a pension, stock sales and a state tax refund | No | Stops. It has no Schedule F for the farm, no Form 8995-A for patrons of a farm cooperative, and no Schedule E or Form 4835 for the rent. |
 | [Form 1040, scenario 4](https://www.irs.gov/pub/irs-efile/1040-mef-ats-scenario-4-09222026.pdf) | A blind student with a job and two children, who claims credits that were denied before | No | Stops. It has no Form 8862, which is needed after a credit was denied. |
 | [Form 1040, scenario 5](https://www.irs.gov/pub/irs-efile/1040-mef-ats-scenario-5-09222026.pdf) | A job, and a refund split between two accounts | No | Can be prepared. The refund goes to one account, because TaxVault leaves out Form 8888. |
 | [Form 1040, scenario 6](https://www.irs.gov/pub/irs-efile/1040-mef-ats-scenario-6-09222026.pdf) | An 18-year-old with a job, slot machine winnings and a share in a gambling partnership | No | Stops. It does not take a Schedule K-1 from a partnership. |
@@ -139,9 +139,9 @@ TaxVault left out the first two without a word on the return. Only the About pag
 
 **In ten of the 12 returns, something does not fit together or does not fit the rules.** In scenario 13, for example, Form 1062 takes the same gain off twice. Two of the three people with Form 1040-NR would file Form 1040 instead: the first page calls one of them a citizen, and the other was here for 328 days. The files in [validation/irs](../validation/irs) list these places under `notes`, next to the inputs, every printed box and the reason for each difference.
 
-**Not corrected yet.** The comparison also led to two more gaps in TaxVault. One is closed: it now asks about costs from before a business opened. One is left:
+**Two more gaps came up on the way.** TaxVault now asks about costs from before a business opened. It also asks about a business that sells or buys through a farm cooperative and shares in its profit, as in scenarios 2 and 3, and stops. Form 8995 says that it is not for patrons of such a cooperative. TaxVault used it for them without a word. The deduction could then be too high if the business also paid wages. The instructions mean only a cooperative that makes, grows or markets farm products. Something in box 7 or 13 of Form 1099-PATR shows that it is one.
 
-- Patrons of a farm cooperative, who sell or buy through it, cannot use Form 8995 for the deduction for business income. TaxVault does not ask about it. This is rare, because TaxVault already stops on a farm.
+One case is still not asked about: people who buy at such a cooperative only for themselves, and have a business or a fund with REIT dividends. By its words, Form 8995 is not for them either. They would need Form 8995-A, with the same deduction.
 
 The list of the IRS has three more returns, one with Form 4868 for more time and two with Form 1040-SS. TaxVault has neither form.
 

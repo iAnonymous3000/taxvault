@@ -1243,7 +1243,7 @@ export const SITUATION_GROUPS = [
   ["Money you paid or set aside", ["hsa", "adjustments", "car_loan", "itemized", "care", "education", "marketplace", "payments"]],
 ];
 export const SCREENING_GROUPS = [
-  ["Property and businesses", ["rental", "k1", "farm", "business_credit", "home_sale", "casualty", "energy_or_vehicle_credit"]],
+  ["Property and businesses", ["rental", "k1", "farm", "farm_cooperative", "business_credit", "home_sale", "casualty", "energy_or_vehicle_credit"]],
   ["Work and pay", ["stock_options", "foreign_income", "household_employee", "clergy", "unusual_pay"]],
   ["Family", ["alimony", "adoption", "registered_domestic_partner", "trust_or_estate"]],
   ["Investments and accounts", ["foreign_trust", "opportunity_fund", "unusual_investment", "unusual_account"]],
@@ -1255,6 +1255,7 @@ export const SCREENING = [
   ["rental", "Rent from a home, land, equipment or anything else, or royalties"],
   ["k1", "A Schedule K-1 from a partnership, S corporation, trust or estate"],
   ["farm", "Farm income"],
+  ["farm_cooperative", "A business that sells or buys through a farm cooperative and shares in its profit", "For example when it buys seed, fertilizer or fuel there. A cooperative of fruit, plant or flower growers counts too. If your Form 1099-PATR has nothing in boxes 7 and 13, do not mark this"],
   ["home_sale", "Sale of a home or other real estate", "Also interest from someone who bought your home and pays you directly, even if you sold it years ago"],
   ["stock_options", "Incentive stock options, or employer stock with special rules (Forms 3921 and 3922)"],
   ["alimony", "Alimony under an agreement from before 2019"],

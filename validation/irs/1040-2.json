@@ -49,7 +49,7 @@
   },
   "facts": {
     "tax_year": 2026,
-    "screening": {"answered": true},
+    "screening": {"answered": true, "farm_cooperative": true},
     "choices": {"income_complete": true, "skip_eic": true, "deduction": "itemize"},
     "digital_asset_answer": "no",
     "situations": {"answered": true, "job": true, "business": true, "itemized": true, "payments": true},
@@ -127,8 +127,8 @@
   "result": {
     "outcome": "stops",
     "versions": {"stops": 1},
-    "stops": ["w2.0.statutory", "itemized.form_8283"],
-    "words": "It has no way to enter the business of a statutory employee, and no Form 8283 for things given to charity."
+    "stops": ["screening.farm_cooperative", "w2.0.statutory", "itemized.form_8283"],
+    "words": "It has no way to enter the business of a statutory employee, no Form 8995-A for patrons of a farm cooperative, and no Form 8283 for things given to charity."
   },
   "notes": [
     "The first page says that members of a farm cooperative get no deduction for business income. The instructions for Form 1040, line 13b, send them to Form 8995-A instead."

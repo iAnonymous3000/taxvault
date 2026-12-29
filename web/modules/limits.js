@@ -85,7 +85,7 @@ export const LEFT_OUT = [
 export const IRS_RETURNS = {
   agrees: "1 agrees in every amount: a job and two children, with the earned income credit.",
   prepared: "1 can be prepared, but the IRS prints no results to compare: a job, and a refund split between two accounts.",
-  stops: "10 stop, because TaxVault does not cover something on them: a household employee, a statutory employee, a tax credit for a business, a farm, rent, a Schedule K-1, a loss from a disaster, a credit that was denied before, or a year with two residency statuses.",
+  stops: "10 stop, because TaxVault does not cover something on them: a household employee, a statutory employee, a tax credit for a business, a farm or a farm cooperative, rent, a Schedule K-1, a loss from a disaster, a credit that was denied before, or a year with two residency statuses.",
 };
 
 export const STATES_COVERED = [

@@ -1485,6 +1485,12 @@ pub fn screening(facts: &Return, track: Track, issues: &mut Issues) {
         ),
         (s.farm, "farm", "You had farm income", "Farm income goes on Schedule F."),
         (
+            s.farm_cooperative,
+            "farm_cooperative",
+            "Your business sells or buys through a farm cooperative and shares in its profit",
+            "The deduction for business income then goes on Form 8995-A. TaxVault has only Form 8995, which is not for patrons of such a cooperative.",
+        ),
+        (
             s.home_sale,
             "home_sale",
             "You sold a home or other real estate, or its buyer pays you interest",

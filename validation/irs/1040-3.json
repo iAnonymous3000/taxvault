@@ -40,7 +40,7 @@
   },
   "facts": {
     "tax_year": 2026,
-    "screening": {"answered": true, "farm": true, "rental": true},
+    "screening": {"answered": true, "farm": true, "farm_cooperative": true, "rental": true},
     "choices": {"income_complete": true},
     "digital_asset_answer": "yes",
     "situations": {"answered": true, "retirement": true, "sales": true, "government": true},
@@ -69,7 +69,7 @@
   "result": {
     "outcome": "stops",
     "versions": {"stops": 1},
-    "stops": ["screening.rental", "screening.farm"],
-    "words": "It has no Schedule F for the farm, and no Schedule E or Form 4835 for the rent."
+    "stops": ["screening.rental", "screening.farm", "screening.farm_cooperative"],
+    "words": "It has no Schedule F for the farm, no Form 8995-A for patrons of a farm cooperative, and no Schedule E or Form 4835 for the rent."
   }
 }

@@ -505,6 +505,8 @@ model! {
         pub rental: bool,
         pub k1: bool,
         pub farm: bool,
+        /// A business is a patron of a specified agricultural or horticultural cooperative (Form 1099-PATR, boxes 7 and 13).
+        pub farm_cooperative: bool,
         pub home_sale: bool,
         pub stock_options: bool,
         pub alimony: bool,
