@@ -169,7 +169,9 @@ main { min-width: 0; }
 .label-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.5rem; }
 .box-number { font-weight: 750; }
 .box input, .box select, .box textarea { width: 100%; min-height: 2rem; border: 0; padding: 0.125rem 0; background: transparent; color: var(--pen); font-size: 1.125rem; font-weight: 550; }
-.box textarea { font: 400 0.8125rem/1.4 ui-monospace, monospace; color: var(--ink); }
+.box textarea:not(.words) { font: 400 0.8125rem/1.4 ui-monospace, monospace; color: var(--ink); }
+/* A long text, such as an address, breaks into lines, and its box grows with it. */
+.box textarea.words { display: block; field-sizing: content; resize: none; padding: 0.25rem 0; line-height: 1.35; }
 .box select { cursor: pointer; margin-left: -0.25rem; width: calc(100% + 0.25rem); }
 .box select.empty { color: var(--soft); font-weight: 400; }
 .box input:focus, .box select:focus, .box textarea:focus { outline: none; }
@@ -203,8 +205,8 @@ main { min-width: 0; }
 
 /* The demo: every box is closed, stays as easy to read as an open one, and does not ask for a click */
 .box select:disabled { opacity: 1; cursor: default; }
-input[readonly], .option:has(input:disabled), .option input:disabled { cursor: default; }
-input[readonly] { caret-color: transparent; }
+input[readonly], textarea.words[readonly], .option:has(input:disabled), .option input:disabled { cursor: default; }
+input[readonly], textarea.words[readonly] { caret-color: transparent; }
 .option:hover input:disabled:not(:checked) + .tick, .states .option:hover input:disabled:not(:checked) + .option-text { background: var(--paper); }
 .demo-note { margin-bottom: 1.5rem; padding: 0.625rem 1rem; background: var(--check-wash); color: var(--check); }
 .demo-note a { color: inherit; font-weight: 600; }
@@ -343,7 +345,7 @@ tr.chosen th, tr.chosen td { font-weight: 700; }
 .importer > * + * { margin-top: 1rem; }
 
 /* Documents */
-.documents li { display: grid; grid-template: "tag from states" auto ". state remove" auto / 6.5rem minmax(9rem, 1fr) auto; gap: 0.25rem 1rem; align-items: center; margin: 0; padding: 0.75rem 0; border-top: 1px solid var(--faint); }
+.documents li { display: grid; grid-template: "tag from from" auto ". states states" auto ". state remove" auto / 6.5rem minmax(0, 1fr) auto; gap: 0.375rem 1rem; align-items: center; margin: 0; padding: 0.75rem 0; border-top: 1px solid var(--faint); }
 .documents li:first-child { border-top: 0; padding-top: 0; }
 .documents .link { grid-area: remove; justify-self: end; }
 .document-from { grid-area: from; }
@@ -403,7 +405,7 @@ dialog::backdrop { background: rgb(0 0 0 / 0.45); }
 .dialog-body { padding: 1.25rem 1.5rem 1.5rem; }
 .dialog-body header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
 .dialog-body form > * + *, .saved-file > * + *, .dialog-body > p + p { margin-top: 0.875rem; }
-.saved-file b, .address { overflow-wrap: anywhere; }
+.saved-file b, .address, .web-address { overflow-wrap: anywhere; }
 /* On a small screen, the steps and the return open over the page. */
 .over { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; padding: 0 0 2rem; background: var(--paper); overflow-y: auto; }
 .over-top { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.5rem 1rem; background: var(--paper); border-bottom: 2px solid var(--rule); font-size: 1.125rem; }

@@ -15,7 +15,7 @@ const width = (def) => `span-${def.span}${def.alone ? " alone" : ""}`;
 
 /** Puts the cursor in the first box, or on the answer that is already chosen. */
 function enter(part) {
-  const input = part?.querySelector("input:not([type=radio]), select, input:checked") ?? part?.querySelector("input");
+  const input = part?.querySelector("input:not([type=radio]), textarea, select, input:checked") ?? part?.querySelector("input");
   input?.focus({ preventScroll: true });
   // An entry can be taller than the screen, so the box itself has to be in view.
   (input?.closest("[data-path]") ?? part)?.scrollIntoView({ block: "center", behavior: "instant" });
@@ -47,7 +47,7 @@ function Label({ def, id, path }) {
   return html`<span class="label-row"><label class="label" for=${id}>${def.box && html`<b class="box-number">${def.box}</b> `}${def.label}</label>${path && html`<${Asked} path=${path} />`}</span>`;
 }
 
-/** One text-like box. `read` turns typing into a value, or an error the person can act on. */
+/** One text-like box, with several lines for a `long` text. `read` turns typing into a value, or an error the person can act on. */
 function TextBox({ def, path, read, show, mode, kind, choices }) {
   const id = useId();
   // Text that cannot be read stays as it was typed, on this page and when the person comes back.
@@ -72,13 +72,18 @@ function TextBox({ def, path, read, show, mode, kind, choices }) {
   const latest = useRef(commit);
   latest.current = commit;
   useEffect(() => () => forgetField(id), []);
+  const entry = {
+    id, class: kind, inputmode: mode, autocomplete: "off", maxlength: def.max && kind === "words" ? def.max : choices ? 200 : 120,
+    value: draft ?? kept ?? show(get(path)), "aria-invalid": Boolean(error), "aria-describedby": error || def.hint ? `${id}-help` : undefined,
+    onFocus: () => { if (kind === "money") watchField({ id, label: def.label, fill: (text) => latest.current(text) }); },
+    onInput: (event) => { setDraft(event.currentTarget.value); take(event.currentTarget.value); },
+    onBlur: (event) => commit(event.currentTarget.value),
+  };
   return html`<div class=${`box ${width(def)} ${error ? "has-error" : ""}`} data-path=${path} ref=${box}>
     <${Label} def=${def} id=${id} path=${def.quiet ? "" : path} />
-    <input id=${id} class=${kind} type="text" inputmode=${mode} autocomplete="off" spellcheck=${false} maxlength=${def.max && kind === "words" ? def.max : choices ? 200 : 120} list=${choices ? `${id}-list` : undefined}
-      value=${draft ?? kept ?? show(get(path))} aria-invalid=${Boolean(error)} aria-describedby=${error || def.hint ? `${id}-help` : undefined}
-      onFocus=${() => { if (kind === "money") watchField({ id, label: def.label, fill: (text) => latest.current(text) }); }}
-      onInput=${(event) => { setDraft(event.currentTarget.value); take(event.currentTarget.value); }}
-      onBlur=${(event) => commit(event.currentTarget.value)} />
+    ${def.long
+      ? html`<textarea ...${entry} rows="2" spellcheck=${false} />`
+      : html`<input ...${entry} type="text" spellcheck=${false} list=${choices ? `${id}-list` : undefined} />`}
     ${choices && html`<datalist id=${`${id}-list`}>${choices.map((choice) => html`<option value=${choice}></option>`)}</datalist>`}
     ${error ? html`<span class="error" id=${`${id}-help`} role="alert">${error}</span>` : def.hint && html`<span class="hint" id=${`${id}-help`}>${def.hint}</span>`}
   </div>`;
@@ -95,7 +100,8 @@ const Words = ({ def, path }) => {
     }
     let value = def.upper ? text.toUpperCase() : text;
     if (def.digits) value = value.replace(/\D/g, "");
-    return { value: value.replace(/\s+$/, "") };
+    // Someone can type or paste a long text in several lines. A form has one line for it.
+    return { value: value.replace(/\s+$/, "").split(/[\s,]*\n\s*/).filter(Boolean).join(", ") };
   };
   return html`<${TextBox} def=${def} path=${path} mode=${def.digits || def.ein ? "numeric" : "text"} kind="words" show=${(value) => value ?? ""} read=${read} />`;
 };

@@ -68,6 +68,28 @@ test("a line opens to its explanation and leads to its sources", async ({ page }
   await expect(page.getByRole("heading", { name: "Qualified Dividends and Capital Gain Tax Worksheet" })).toBeVisible();
 });
 
+test("an address that cannot be read opens a page, not an error", async ({ page }) => {
+  await open(page, family.facts, "#/%");
+  await heading(page, /^Prepare your 2026 federal tax return/);
+  await goTo(page, "wages");
+  await heading(page, "Wages");
+  await goTo(page, "%");
+  await heading(page, /^Prepare your 2026 federal tax return/);
+  await goTo(page, "wages/%E0%A4%A");
+  await heading(page, "Wages");
+});
+
+test("a school's address in several lines is kept as one, and its box shows all of it", async ({ page }) => {
+  await open(page, student.facts, "#/nonresident");
+  const school = page.getByLabel("School or institution, with address and phone");
+  await school.fill("\nExample State University,\nDepartment of Electrical Engineering\n1234 College Way West\nColumbus OH 43201\n614-555-0100\n");
+  await school.blur();
+  const line = "Example State University, Department of Electrical Engineering, 1234 College Way West, Columbus OH 43201, 614-555-0100";
+  await expect(school).toHaveValue(line);
+  expect(JSON.parse(await kept(page)).facts.nonresident.school).toBe(line);
+  expect(await school.evaluate((box) => [box.scrollWidth - box.clientWidth, box.scrollHeight - box.clientHeight])).toEqual([0, 0]);
+});
+
 test("an amount that cannot be read is refused, not guessed", async ({ page }) => {
   await open(page, freelancer.facts, "#/wages");
   await type(page, "2 Federal income tax", "19,50");

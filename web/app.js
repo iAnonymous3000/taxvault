@@ -18,8 +18,16 @@ import { ImportSales } from "./modules/importer.js";
 import { lock, MIN_PASSPHRASE, unlock } from "./modules/vault.js";
 import { TAX_YEAR } from "./modules/values.js";
 
+/** A part of the address that cannot be read, such as a "%" by itself, stays as it is. No page has that name, so the start opens. */
+const readable = (part) => {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+};
 /** "#/wages/w2.0.box1" is a page and a question on it. On the return it is a form and a line. */
-const route = () => location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
+const route = () => location.hash.replace(/^#\/?/, "").split("/").map(readable);
 const wanted = ([page, question = ""]) => (page === "return" ? "" : question);
 
 const NAME = demo ? "TaxVault 2026 demo" : "TaxVault 2026";

@@ -1,5 +1,5 @@
 {
-  "name": "Two jobs, two children, a mortgage",
+  "name": "Two jobs, two children and a mortgage",
   "story": "A married couple with two Forms W-2, day care, a dependent care account, a health savings account and a mortgage.",
   "check": "Hand: $6,000 care limit minus $5,000 of tax-free benefits leaves $1,000 x 35% = $350. Child credit is 2 x $2,200.",
   "blocked": false,

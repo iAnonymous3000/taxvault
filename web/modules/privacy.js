@@ -7,7 +7,7 @@ import { files, loadMissing, watchFiles } from "./files.js";
 import { plural } from "./values.js";
 
 const CHANGED = "December 29, 2026";
-const SOURCE = html`<b class="address">github.com/iAnonymous3000/taxvault</b>`;
+const SOURCE = html`<b class="web-address">github.com/iAnonymous3000/taxvault</b>`;
 
 /** This copy is served by the person's own computer, as in the README, and not by a website. */
 const isOwn = ({ hostname }) => ["127.0.0.1", "localhost"].includes(hostname);

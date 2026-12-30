@@ -183,7 +183,7 @@ export function ImportSales({ done }) {
   const again = sales.filter((sale) => here.has(key(sale))).length;
   const needsReview = again > 0 || pairs.length > 0;
   const canAdd = sales.length > 0 && problems.length === 0 && (!needsReview || checked);
-  const choose = (label, value, change, options, span = 3) => html`<label class=${`box span-${span}`}><span class="label">${label}</span><select value=${value} class=${value === "" || value === -1 ? "empty" : ""} onChange=${(event) => { setChecked(false); change(event.currentTarget.value); }}>${options.map(([key, words]) => html`<option value=${key}>${words}</option>`)}</select></label>`;
+  const choose = (label, value, change, options, span = 3) => html`<label class=${`box span-${span} alone`}><span class="label">${label}</span><select value=${value} class=${value === "" || value === -1 ? "empty" : ""} onChange=${(event) => { setChecked(false); change(event.currentTarget.value); }}>${options.map(([key, words]) => html`<option value=${key}>${words}</option>`)}</select></label>`;
   const finish = () => {
     if (!canAdd) return;
     set("sales", [...(get("sales") ?? []), ...sales]);
@@ -195,7 +195,7 @@ export function ImportSales({ done }) {
     <p class="intro">Say what each column holds. TaxVault filled in the headings it recognized. Check them.</p>
     <div class="grid form">
       ${choose("These are", kind, setKind, [["", "Choose"], ["digital", "Digital assets"], ["security", "Stocks, funds or bonds"]], 6)}
-      ${choose("The broker sent", reporting, setReporting, [["", "Choose"], ["basis_reported", "A 1099 form, cost reported to the IRS"], ["basis_not_reported", "A 1099 form, cost not reported to the IRS"], ["not_reported", "No form"]], 6)}
+      ${choose("What the broker sent, Form 1099-B or 1099-DA", reporting, setReporting, [["", "Choose"], ["basis_reported", "Cost reported to IRS"], ["basis_not_reported", "Cost not reported to IRS"], ["not_reported", "No form"]], 6)}
       ${COLUMNS.map(([key, label, , needed]) => choose(`${label}${needed ? "" : " (if any)"}`, columns[key], (value) => setColumns({ ...columns, [key]: Number(value) }), [[-1, needed ? "Choose" : "None"], ...file.headings.map((heading, index) => [index, heading || `Column ${index + 1}`])]))}
     </div>
     ${ready && problems.length > 0 && html`<div class="error-box" role="alert"><p>${plural(problems.length, "row")} cannot be used. Fix the file or the columns above.</p><ul>${problems.slice(0, 8).map((text) => html`<li>${text}</li>`)}</ul></div>`}

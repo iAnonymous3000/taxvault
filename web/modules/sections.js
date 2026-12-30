@@ -242,17 +242,17 @@ export const LISTS = {
       {
         form: true,
         fields: [
-          text("description", "What you sold", { box: "a", span: 4, hint: "For example, 100 sh. XYZ Co. or 0.25 BTC" }),
-          select("kind", "Kind", [["security", "Stock, fund or bond"], ["digital", "Digital asset"]], { span: 2 }),
+          text("description", "What you sold", { box: "a", alone: true, hint: "For example, 100 sh. XYZ Co. or 0.25 BTC" }),
+          select("kind", "Kind", [["security", "Stock, fund or bond"], ["digital", "Digital asset"]], { span: 3, alone: true }),
           select("reporting", "What the broker sent, Form 1099-B or 1099-DA", [
-            ["basis_reported", "A 1099 form, cost reported to the IRS"],
-            ["basis_not_reported", "A 1099 form, cost not reported to the IRS"],
+            ["basis_reported", "Cost reported to IRS"],
+            ["basis_not_reported", "Cost not reported to IRS"],
             ["not_reported", "No form"],
           ], { span: 4 }),
           check("summary", "This is a broker's total for many sales", { span: 6, when: (item) => item.reporting === "basis_reported" || item.summary, hint: "Allowed when the cost was reported to the IRS and nothing needs an adjustment." }),
           { ...date("acquired", "Date acquired", { box: "b", hint: 'Month/day/year, or the word "various" or "inherited". For a gift, the day the giver bought it' }), words: ["various", "inherited"], when: (item) => !item.summary },
           date("sold", "Date sold", { box: "c", when: (item) => !item.summary }),
-          select("term", "Held", [["short", "One year or less"], ["long", "More than one year"]], { when: (item) => item.summary || item.acquired === "various" || (item.term && item.acquired !== "inherited") }),
+          select("term", "Held", [["short", "One year or less"], ["long", "More than one year"]], { span: 4, when: (item) => item.summary || item.acquired === "various" || (item.term && item.acquired !== "inherited") }),
           money("proceeds", "d", "Proceeds"),
           money("basis", "e", "Cost or other basis", { span: 4, hint: "What you paid, with fees. If you inherited it, its value on the day the owner died. If it was a gift, what the giver paid. Leave it blank if you do not know yet. TaxVault never assumes zero." }),
           money("gains_only", "", "Gains alone, before the losses in this total", { span: 6, when: (item, facts, result) => Boolean(item.summary) && ((item.gains_only ?? "") !== "" || (result?.issues ?? []).some((issue) => issue.code === `sale.${facts.sales.indexOf(item)}.gains_only`)), hint: "Add up only the sales with a gain. It decides whether you have to file a return" }),
@@ -914,7 +914,7 @@ export const SECTIONS = [
       {
         title: "School or program", when: (_, facts) => ["student", "teacher"].includes(facts.residency?.exempt_group),
         fields: [
-          text("nonresident.school", "School or institution, with address and phone", { span: 6 }), text("nonresident.school_contact", "Director of your program, with address and phone", { span: 6 }),
+          text("nonresident.school", "School or institution, with address and phone", { span: 6, long: true }), text("nonresident.school_contact", "Director of your program, with address and phone", { span: 6, long: true }),
           { type: "years", key: "nonresident.visa_history", label: "Visa type you held in each earlier year", hint: "Leave a year empty if you were not here on any day of it.", span: 6, years: [2025, 2024, 2023, 2022, 2021, 2020] },
         ],
       },

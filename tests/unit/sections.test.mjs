@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { EXAMPLES as ON_START } from "../../web/modules/pages.js";
 import { isOpen, LISTS, screenFor, SCREENING, SECTIONS, SITUATIONS } from "../../web/modules/sections.js";
 import { EXAMPLES, example, json, read, run } from "./engine.mjs";
 
@@ -99,6 +100,10 @@ describe("what is shown", () => {
   it("never hides a page that holds entries", () => {
     const changed = { ...facts, situations: { answered: true } };
     expect(ids(changed)).toEqual(expect.arrayContaining(["wages", "business", "interest", "dividends", "sales", "digital_income"]));
+  });
+
+  it("calls an example the same on the start page and after it is opened", () => {
+    expect(ON_START.map(([id]) => [id, example(id).name])).toEqual(ON_START);
   });
 });
 

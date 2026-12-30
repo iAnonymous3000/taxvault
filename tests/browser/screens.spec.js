@@ -57,7 +57,7 @@ async function put(page, path, def, value) {
   else if (def.type === "years") for (const [index, visa] of [...value].reverse().entries()) await at.locator("input").nth(index).fill(visa);
   else if (def.type === "month_list") for (const [month, amount] of value.entries()) await box(page, `${path}.${month}`).locator("input").fill(String(amount));
   else {
-    const input = at.locator("input");
+    const input = at.locator("input, textarea");
     await input.fill(def.type === "date" ? showDate(String(value)) : String(value));
     await input.blur();
     await expect(at.locator(".error"), path).toHaveCount(0);
