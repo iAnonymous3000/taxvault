@@ -11,8 +11,9 @@ const ALWAYS = ["1z", "9", "11a", "12e", "12a", "15", "16", "24a", "33"];
 const EXAMPLE = ["1z", "9", "11a", "15", "16", "24a", "33"];
 const OFTEN = ["1k", "2b", "3b", "4b", "5b", "6b", "7a", "8", "10", "12b", "12f", "13a", "13b", "17", "21", "23", "23d", "25d", "26", "32c"];
 
-const formKey = (form) => (form.copy ? `${form.id}.${form.copy.replace(/\W+/g, "-")}` : form.id);
 const allForms = () => [...(store.result?.federal?.forms ?? []), ...(store.result?.california?.forms ?? [])];
+/** A form in the address. The browser keeps addresses in its history, and a copy can have the name of a business, so copies have a number there. */
+const formKey = (form) => (form.copy ? `${form.id}.${allForms().filter(({ id }) => id === form.id).indexOf(form) + 1}` : form.id);
 const isWorksheet = (form) => form.id.startsWith("ws_");
 export const formTitle = (form) => (isWorksheet(form) ? form.title : form.copy ? `${form.name}, ${form.copy}` : form.name);
 

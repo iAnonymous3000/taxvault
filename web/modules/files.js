@@ -1,7 +1,8 @@
 // Every file that TaxVault needs after the start: the IRS forms, the libraries that write and read
 // PDFs, the examples and the fonts. They are all asked for at once when the app starts, and in the
-// same order for everyone. So a return can be finished with the internet switched off, and the server
-// of a website cannot tell from the files, or from their order, which forms somebody needs.
+// same order for everyone. What does not arrive is asked for again after a fixed time, and never
+// because somebody needs it. So a return can be finished with the internet switched off, and the server
+// of a website cannot tell from the files, their order or the time, which forms somebody needs.
 
 const WRITER = "vendor/pdf-lib.js";
 const READER = "vendor/pdfjs/pdf.min.mjs";
@@ -12,17 +13,23 @@ const decoderFile = (name) => `vendor/pdfjs/${name}`;
 const formFile = (name) => `forms/2026/${name}`;
 const exampleFile = (id) => `examples/${id}.json`;
 
+/** How many seconds TaxVault waits before it asks again for what did not arrive. */
+export const PAUSE = 10;
+
 /** How to load each file, in the order in which all of them are asked for. */
 const all = new Map();
-/** The files that were asked for, and those of them that are here. */
+/** The files that were asked for, those of them that are here, and those that did not arrive so far. */
 const asked = new Map();
 const here = new Set();
+const late = new Set();
+let timer = null;
 
 /** How far the loading is, for the page about privacy. */
 export const files = {
   get needed() { return all.size; },
   get here() { return here.size; },
-  get loading() { return asked.size > here.size; },
+  get missing() { return late.size; },
+  get loading() { return here.size + late.size < all.size; },
 };
 const watchers = new Set();
 export const watchFiles = (watcher) => {
@@ -31,34 +38,39 @@ export const watchFiles = (watcher) => {
 };
 const tell = () => watchers.forEach((watcher) => watcher());
 
-/** Asks for a file, unless it is here or on its way. One that does not arrive is forgotten, so it can be asked for again. */
+const notLoaded = (name) => Object.assign(new Error(`The file ${name.split("/").at(-1)} did not load. Check your internet connection and try again in ${PAUSE} seconds.`), { name: "NotLoaded" });
+
+/** Asks for a file, unless it is here or on its way. */
 function ask(name) {
   if (!asked.has(name)) {
     asked.set(name, all.get(name)().then((file) => {
       here.add(name);
+      late.delete(name);
       tell();
       return file;
     }, () => {
       asked.delete(name);
+      late.add(name);
+      timer ??= setTimeout(() => { timer = null; askForAll(); }, PAUSE * 1000);
       tell();
-      throw Object.assign(new Error(`The file ${name.split("/").at(-1)} did not load. Check your internet connection and try again.`), { name: "NotLoaded" });
+      throw notLoaded(name);
     }));
   }
   return asked.get(name);
 }
 
-/** Asks for everything that is not here. */
-export function loadMissing() {
+/** Asks for everything that is not here. When that happens depends on the connection, and not on the person. */
+function askForAll() {
   for (const name of all.keys()) ask(name).catch(() => {});
   tell();
 }
 
 /**
- * Gives a file to whoever needs it now. One that is missing is never asked for alone, because that would
- * tell the server what is on the return. Everything that is missing is asked for again.
+ * Gives a file to whoever needs it now. One that did not arrive is not asked for here, because that would
+ * tell the server what is on the return, or which example somebody opens.
  */
-function need(name) {
-  if (!asked.has(name)) loadMissing();
+async function need(name) {
+  if (!asked.has(name)) throw notLoaded(name);
   return asked.get(name);
 }
 
@@ -105,5 +117,5 @@ export function loadAll({ forms, examples }) {
   });
   for (const name of DECODERS) all.set(decoderFile(name), () => read(decoderFile(name), "arrayBuffer"));
   for (const id of forms) all.set(formFile(`${id}.pdf`), () => read(formFile(`${id}.pdf`), "arrayBuffer"));
-  loadMissing();
+  askForAll();
 }

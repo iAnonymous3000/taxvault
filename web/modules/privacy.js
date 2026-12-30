@@ -3,7 +3,7 @@
 
 import { html, useEffect, useState } from "../vendor/ui.js";
 import { demo } from "./demo.js";
-import { files, loadMissing, watchFiles } from "./files.js";
+import { files, PAUSE, watchFiles } from "./files.js";
 import { plural } from "./values.js";
 
 const CHANGED = "December 29, 2026";
@@ -82,7 +82,6 @@ function Ready() {
       window.removeEventListener("offline", again);
     };
   }, []);
-  const missing = files.needed - files.here;
   const line = (label, value) => html`<li class="line"><div class="line-row"><span class="line-label">${label}</span><span class="line-amount">${value}</span></div></li>`;
   return html`<div class="strip">
     <ul class="lines plain">
@@ -90,8 +89,7 @@ function Ready() {
       ${line("Files that are here", files.here)}
       ${line("Internet, as your browser reports it", navigator.onLine ? "On" : "Off")}
     </ul>
-    <p role="status"><b>${files.loading ? "Still loading. Please wait." : missing ? `${plural(missing, "file")} did not load. Check your internet connection and try again.` : navigator.onLine ? "All files are here. You can switch the internet off now." : "All files are here, and the internet is off. You can start."}</b></p>
-    ${!files.loading && missing > 0 && html`<p><button type="button" class="line-button" onClick=${loadMissing}>Try again</button></p>`}
+    <p role="status"><b>${files.loading ? "Still loading. Please wait." : files.missing ? `${plural(files.missing, "file")} did not load. Check your internet connection. TaxVault asks again every ${PAUSE} seconds.` : navigator.onLine ? "All files are here. You can switch the internet off now." : "All files are here, and the internet is off. You can start."}</b></p>
   </div>`;
 }
 

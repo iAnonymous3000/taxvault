@@ -6,6 +6,7 @@ import { test as plain } from "@playwright/test";
 import { choose, clear, example, expect, filesHere, goOffline, goTo, heading, identify, kept, load, open, openFile, openPaper, savedPages, SCANS, scan, test, type } from "./helpers.js";
 
 const wages = (await example("single_wages")).facts;
+const freelancer = (await example("freelancer_crypto_california")).facts;
 const student = (await example("student_from_india")).facts;
 const family = (await example("family_two_children")).facts;
 const review = async (page) => {
@@ -109,35 +110,64 @@ test("everyone loads the same files, whatever is on the return", async ({ browse
   }
 });
 
-plain("a file that did not load is named, and can be asked for again", async ({ page }) => {
-  await page.route("**/forms/2026/f1040.pdf", (route) => route.abort());
-  await open(page, wages, "#/file");
-  await page.getByRole("button", { name: "Make a review copy" }).click();
-  await expect(page.getByText("The PDF could not be made. The file f1040.pdf did not load.")).toBeVisible();
-  await goTo(page, "privacy");
-  await expect(page.getByText("1 file did not load.")).toBeVisible({ timeout: 30_000 });
-  await page.unroute("**/forms/2026/f1040.pdf");
-  await page.getByRole("button", { name: "Try again" }).click();
-  await filesHere(page);
-  await goTo(page, "file");
-  await review(page);
-});
+const FORMS = ["forms/2026/f1040sc.pdf", "forms/2026/f8843.pdf"];
+const EXAMPLE = ["examples/student_from_india.json"];
+const blank = { tax_year: 2026 };
+for (const [what, files, needed, facts, place, button] of [
+  // The first return needs one of the two forms, and the second one needs neither. The server must not learn which is which.
+  ["a form that the return needs", FORMS, true, freelancer, "file", "Make a review copy"],
+  ["a form that the return does not need", FORMS, false, wages, "file", "Make a review copy"],
+  ["the example that somebody opens", EXAMPLE, true, blank, "start", "A student from India on an F-1 visa"],
+  ["another example", EXAMPLE, false, blank, "start", "A retired couple"],
+]) {
+  plain(`${what} did not load, and only the time decides when it is asked for again`, async ({ page, baseURL }) => {
+    // Every request, with the time of the page's own clock. That clock stands still, except where the test lets it run.
+    const asked = [];
+    let time = 0;
+    const run = async (more) => { await page.clock.runFor(more); time += more; };
+    const names = () => asked.map(([name]) => name);
+    const rounds = (count) => Array(count).fill(files).flat();
+    const until = (count) => expect.poll(async () => { if (asked.length < rounds(count).length) await run(500); return names(); }, { intervals: [20], timeout: 30_000 }).toEqual(rounds(count));
+    // The page draws, and makes a PDF, only while its clock moves. All of this together takes much less than a pause.
+    const shows = (locator) => expect.poll(async () => { await run(10); return locator.isVisible(); }, { intervals: [20], timeout: 30_000 }).toBe(true);
+    const finished = () => shows(place === "file" ? page.locator(".pdf-ready") : page.getByRole("heading", { level: 1, name: "Your return, line by line" }));
 
-plain("a form that did not load is never asked for alone", async ({ page }) => {
-  // A wages return needs the first one and not the second. The server must not learn that.
-  const missing = ["/forms/2026/f1040.pdf", "/forms/2026/f8843.pdf"];
-  for (const name of missing) await page.route(`**${name}`, (route) => route.abort());
-  await open(page, wages, "#/privacy");
-  await expect(page.getByText("2 files did not load.")).toBeVisible({ timeout: 30_000 });
-  for (const name of missing) await page.unroute(`**${name}`);
-  const asked = [];
-  page.on("request", (request) => { if (!/^(blob|data):/.test(request.url())) asked.push(new URL(request.url()).pathname); });
-  await goTo(page, "file");
-  await review(page);
-  expect(asked).toEqual(missing);
-  await goTo(page, "privacy");
-  await filesHere(page);
-});
+    await page.clock.install();
+    for (const name of files) await page.route(`**/${name}`, (route) => route.abort());
+    await open(page, facts, "#/privacy");
+    await expect(page.getByText(`${files.length === 1 ? "1 file" : `${files.length} files`} did not load. Check your internet connection. TaxVault asks again every 10 seconds.`)).toBeVisible({ timeout: 30_000 });
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+    page.on("request", (request) => { if (!/^(blob|data):/.test(request.url())) asked.push([request.url().replace(`${baseURL}/`, ""), time]); });
+
+    const press = async () => {
+      await goTo(page, place);
+      await page.getByRole("button", { name: button }).click();
+      if (needed) await shows(page.getByText(`The file ${files[0].split("/").at(-1)} did not load. Check your internet connection and try again in 10 seconds.`));
+      else await finished();
+    };
+    // Somebody presses the button in the middle of a pause, twice. Nothing is asked for because of that, at once or later.
+    for (const round of [1, 2]) {
+      await until(round);
+      await run(4_000);
+      await press();
+      expect(names()).toEqual(rounds(round));
+    }
+    // The files are there again.
+    for (const name of files) await page.unroute(`**/${name}`);
+    await until(3);
+    const [first, second, third] = [0, 1, 2].map((round) => asked[round * files.length][1]);
+    for (const pause of [second - first, third - second]) expect(Math.abs(pause - 10_000)).toBeLessThan(2_000);
+
+    await goTo(page, "privacy");
+    await shows(page.getByText("You can switch the internet off now"));
+    await goTo(page, place);
+    await page.getByRole("button", { name: button }).click();
+    await finished();
+    // Now nobody asks for anything any more.
+    await run(60_000);
+    expect(names()).toEqual(rounds(3));
+  });
+}
 
 test("what is typed on the File page is gone after a reload", async ({ page }) => {
   await open(page, wages, "#/file");
@@ -158,6 +188,44 @@ test("Clear leaves nothing in the tab, and a reload brings nothing back", async 
   await page.reload();
   await expect(page.getByRole("link", { name: "Start a return" })).toBeVisible();
   expect(await page.evaluate(() => [sessionStorage.length, localStorage.length, document.cookie])).toEqual([0, 0, ""]);
+});
+
+test("Undo does not bring back numbers that were cleared", async ({ page }) => {
+  await open(page, freelancer, "#/file");
+  await identify(page);
+  await goTo(page, "interest");
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+  await goTo(page, "file");
+  const number = page.getByLabel(/^Taxpayer number of/).first();
+  await expect(number).toHaveValue("123-45-6789");
+  await page.getByRole("button", { name: "Clear these numbers now" }).click();
+  await expect(number).toHaveValue("");
+  // After 12 seconds it goes by itself, so this must not wait for that.
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0, { timeout: 1_000 });
+});
+
+test("no address holds words that somebody typed, because the browser keeps it in its history", async ({ page }) => {
+  // One business with a name, and two that go by the kind of work.
+  const names = [["Quillfeather", "Bookbinding"], ["", "Zither repair"], ["", "Zither repair"]];
+  await open(page, { ...freelancer, businesses: names.map(([name, activity]) => ({ ...freelancer.businesses[0], name, activity })) }, "#/return");
+  const typed = /quill|feather|book|bind|zither|repair/i;
+  const links = page.locator(".form-nav a");
+  const addresses = await links.evaluateAll((list) => list.map((link) => link.getAttribute("href")));
+  expect(addresses.filter((address) => typed.test(address))).toEqual([]);
+  // Each form still has an address of its own, and the address leads to it.
+  expect(new Set(addresses).size).toBe(addresses.length);
+  const schedules = await links.filter({ hasText: /^Schedule C,/ }).all();
+  expect(schedules).toHaveLength(3);
+  for (const [index, heading] of ["Quillfeather", "Zither repair", "Zither repair, number 3"].entries()) {
+    await page.evaluate((address) => { location.hash = address; }, await schedules[index].getAttribute("href"));
+    await expect(page.locator(".sheet-head")).toContainText("Profit or Loss From Business");
+    await expect(page.locator(".sheet-head p").first()).toHaveText(heading);
+    await page.locator('.sheet [data-line="31"] button').first().click();
+    const inside = await page.locator(".sheet a").evaluateAll((list) => list.map((link) => link.getAttribute("href")));
+    expect(inside.length).toBeGreaterThan(0);
+    expect([...inside, page.url(), await page.title()].filter((text) => typed.test(text))).toEqual([]);
+  }
 });
 
 test("no box lets the browser send text away to check the spelling", async ({ page }) => {

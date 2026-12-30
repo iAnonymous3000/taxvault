@@ -563,7 +563,7 @@ test("an amount or a date on the return never breaks in two", async ({ page }) =
     return /^\S+$/.test(amount.textContent) && new Set([...words.getClientRects()].map((part) => Math.round(part.top))).size > 1;
   }).map((amount) => amount.textContent));
   expect(await broken()).toEqual([]);
-  await goTo(page, "return/f8949.Box-A");
+  await goTo(page, "return/f8949.1");
   await expect(page.locator(".sheet")).toContainText("01/10/2026");
   expect(await broken()).toEqual([]);
   await goTo(page, "wages");

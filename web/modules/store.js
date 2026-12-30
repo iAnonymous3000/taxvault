@@ -284,6 +284,7 @@ export function setIdentity(path, value) {
 
 export function clearIdentity() {
   if (demo) return;
+  endUndo();
   identity = emptyIdentity();
   announce();
 }
