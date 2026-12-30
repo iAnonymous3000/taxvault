@@ -52,7 +52,7 @@ Treat it as a new product built from this one, not as a find and replace.
 3. Change the tax year in one place at a time: `rules/*.toml` `[meta]`, `TAX_YEAR` in `web/modules/values.js`, and the year in `scripts/`. The engine refuses a file from another year.
 4. Work through the forms in order. Renumbered lines are the usual source of mistakes.
 5. Do the same with the papers people copy from: Forms W-2, 1098, 1099 and 1042-S. For 2026 the IRS moved the distribution code on Form 1099-R from box 7 to box 7a and split box 14 of Form W-2. The box numbers are in `LISTS` in `web/modules/sections.js`.
-6. Look for new editions of Publication 4011 and the IRS Tax Treaty Tables, which `scripts/extract_tables.py` reads for the treaty rows. They change rarely, but a treaty can end.
+6. Look for new editions of Publication 4011 and the IRS Tax Treaty Tables, which `scripts/extract_tables.py` reads for the treaty rows. They change rarely, but a treaty can end. Compare the rows for students and teachers with Publication 901 too. Both lists kept the exemption for teachers from Japan for years after it had ended.
 7. Recreate the examples by hand from the new instructions, and only then compare them with the engine. The amounts in `validation/situations.json` have to be worked out again too.
 8. Update both models in `validation/` to versions that include the new year.
 9. Take the new test returns of the IRS for `validation/irs`. For 2026 they came out from September to November. Write down what the IRS prints before you run TaxVault on them.

@@ -327,6 +327,12 @@ def treaties(guide: str, table1: str, table2: str) -> list[tuple[str, str, str, 
         raise SystemExit("The text about Canada changed. Read it by hand.")
     rows.append(("Canada", "pay", "XV", "", "10000", ""))
 
+    # The guide allows teachers from Pakistan only pay from sources outside the United States. The treaty has no
+    # such limit, Publication 901 names none, and Table 2 lists pay from a U.S. school. So the row stays in.
+    if not any(re.match(r"\s+Pakistan\*\*\*\s+2L\s+No Limit\s+XII\s*$", line) for line in lists["teaching"]):
+        raise SystemExit("The entry for teachers from Pakistan changed in the guide. Read it by hand.")
+    rows.append(("Pakistan", "teaching", "XII", "2", "", "yes"))
+
     # The same rows in Tax Treaty Table 2: a country, an income code, then one line for each benefit.
     found: dict = {}
     country = code = None
@@ -364,6 +370,25 @@ def treaties(guide: str, table1: str, table2: str) -> list[tuple[str, str, str, 
     if not any(re.search(allowance, line) for line in found.get(("Luxembourg", "20"), [])) or note not in " ".join(table2.split()):
         raise SystemExit("The entry for students from Luxembourg changed in Table 2. Read it by hand.")
     checked.append(("Luxembourg", "allowance", "21(1)", "2", "", "yes"))
+
+    # Both documents still list Article 20 of the treaty with Japan. The protocol in force since August 30,
+    # 2019, deleted it. Publication 901 says that the treaty has no benefit for teachers any more.
+    japan = ("Japan", "teaching", "20", "2", "", "")
+    if japan not in checked:
+        raise SystemExit("The entry for teachers from Japan changed. Read it by hand.")
+    checked[checked.index(japan)] = ("Japan", "ended", "20", "2", "2019", "")
+
+    # Where an exemption for teachers covers research too, Table 2 says so in the line or in a footnote. The guide
+    # marks only Greece with two stars, because it has another mark for Pakistan. Publication 901 agrees on both.
+    pakistan = r"19\s+Teaching\s+2 years\s+U\.S\. educational institution\s+No limit\s+XII\s*$"
+    only = {name for (name, code), lines in found.items() if code == "19" and any(re.search(r"\bTeaching\s{2,}", line) for line in lines)}
+    if only != {"Greece", "Pakistan"} or "Greece**" not in guide or "from teaching only, not for research" not in guide:
+        raise SystemExit(f"The entries for teaching without research changed. Read them by hand: {only}")
+    if not any(re.search(pakistan, line) for line in found[("Pakistan", "19")]):
+        raise SystemExit("The entry for teachers from Pakistan changed in Table 2. Read it by hand.")
+    for at, (name, kind, article, years, _, back) in enumerate(checked):
+        if kind == "teaching" and name in only:
+            checked[at] = (name, kind, article, years, "no_research", back)
 
     # Dividends of small investors, against Table 1, income code 6.
     printed: dict = {}
@@ -501,6 +526,11 @@ def main() -> int:
                 "# taken_back means that a longer stay ends the benefit for the earlier years too.",
                 "# allowance is money for living costs, study or training, not pay. Its years are only for apprentices and trainees, "
                 "and its article is from Tax Treaty Table 2, because the publication prints the one for teachers.",
+                "# ended is an exemption for teachers that a protocol took out of the treaty in the year given. The publication and "
+                "Tax Treaty Table 2 still list it, but Publication 901 says that it is gone.",
+                "# no_research is an exemption for teaching only, because the treaty does not name research.",
+                "# For teachers from Pakistan the publication lists only pay from outside the United States. The treaty, "
+                "Publication 901 and Tax Treaty Table 2 exempt pay from a U.S. school too.",
                 *[f"# {line}" for line in source(GUIDE_URL, guide_pdf)],
                 "# verification.status=machine_checked",
                 "# verification.method=Every row read from the official PDF and found in the IRS Tax Treaty Tables 1 and 2, "

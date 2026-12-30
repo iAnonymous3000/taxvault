@@ -15,7 +15,7 @@ Checked on December 28, 2026, against the IRS and California documents published
 | Form 1040-NR against Tax-Calculator with the rules for nonresidents | 5,355 of 6,000 random returns | All within $15 |
 | Returns worked line by line from the official forms, outside the program | 9 returns, 185 lines | 182 lines show the same amount. The other 3 stay blank, as the forms say |
 | The made-up returns that the IRS publishes for testing tax software, box by box | All 12 for Form 1040 and Form 1040-NR | The IRS prints results for 3 of them. One agrees in every amount, and TaxVault stops on the other two. [All 12 are listed below](#the-test-returns-of-the-irs) |
-| Ordinary situations, almost all from separate reviews, with the right result worked out from the official documents | 145 returns | All met what is stored for them, after the corrections described below. That is a federal amount for 110, and the reason why TaxVault stops for the other 35. One also tests a California amount |
+| Ordinary situations, almost all from separate reviews, with the right result worked out from the official documents | 149 returns | All met what is stored for them, after the corrections described below. That is a federal amount for 114, and the reason why TaxVault stops for the other 35. One also tests a California amount |
 | The amounts, rates and payment dates that the calculation uses | 367 figures | Typed a second time from the official documents by automated readers who had not seen the first list. The two lists are equal. A test finds amounts and rates that stand in the calculation code instead. Ages and numbers of months are in the code, and not on the lists |
 | The federal, earned income credit and California tables | 4,468 rows | Every row matches the published rates |
 | Filled IRS forms | 100 returns | Every number, name and text was read back from the PDF, inside its own box |
@@ -48,7 +48,7 @@ These checks look at the questions, with 66 test returns that together show ever
 
 18,419 of the 22,184 compared returns use a form that is still a draft. A match says that the amounts agree, and not that the return can be filed.
 
-Returns worked line by line cover some of the rest: reward tokens in return I, two treaties in A and B, repaid premium tax credits in C and D, and a move to California in F. The [scenarios](../validation/hand/scenarios.md) describe them. Of the ordinary situations, 31 have a treaty claim, and one is a citizen with reward tokens and a sale of bitcoin.
+Returns worked line by line cover some of the rest: reward tokens in return I, two treaties in A and B, repaid premium tax credits in C and D, and a move to California in F. The [scenarios](../validation/hand/scenarios.md) describe them. Of the ordinary situations, 35 have a treaty claim, and one is a citizen with reward tokens and a sale of bitcoin.
 
 ## What the separate reviews found
 
@@ -79,6 +79,14 @@ Three more came with a correction for new businesses, after the comparison with 
 Two more came after the same comparison. A designer who claims the credit for the health insurance of her workers needs Form 3800. A landscaper who buys seed through a farm cooperative and shares in its profit needs Form 8995-A. TaxVault said nothing about either. Now it stops.
 
 Two more came with a correction for students who claim pay under a treaty article that is only for teachers and researchers. The list of the IRS has 29 of them. TaxVault knew that the person was a student and still said nothing about it, except for Luxembourg. A student from Germany with $30,000 of pay got back all $2,400 of the tax withheld. The article for students exempts $9,000 a year, and with it the refund is $125. TaxVault now says that the article is not for students, and names the ones that are. It asks and does not stop, because the purpose of the stay decides, and not the visa.
+
+Four more came with corrections for teachers and researchers from Japan, Greece and Pakistan. Each return has $50,000 of pay and $5,000 of tax withheld. Without an exemption the person owes $755.
+
+Publication 4011 and Tax Treaty Table 2 still list Article 20 of the treaty with Japan. The two countries took it out in a protocol that is in force since August 30, 2019, and Publication 901 says that the treaty no longer has such a benefit. TaxVault had followed the two lists, and a researcher got back all $5,000. Now it stops at such a claim.
+
+The treaties with Greece and Pakistan exempt pay for teaching and not for research. For Greece, TaxVault had named both, and a researcher got back all $5,000 there too. Now it says what the article covers, and asks the person to take pay for research out. For Pakistan, TaxVault had left the exemption out, because Publication 4011 lists only pay from outside the United States. The treaty has no such limit. Publication 901 and Tax Treaty Table 2 exempt the pay from a U.S. school for 2 years, so a teacher really gets back all $5,000. A researcher does not. Only Publication 4011 says that a longer stay takes this exemption back from the first day. The treaty covers a stay "not exceeding two years", so TaxVault takes the careful side.
+
+The 110 rows for students, teachers and researchers now agree with Publication 901 (September 2024) on the years, the yearly amounts and on research. It reports none of these exemptions as ended.
 
 ## The households that differ
 

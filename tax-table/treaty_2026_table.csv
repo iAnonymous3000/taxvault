@@ -2,6 +2,9 @@
 # study is the yearly limit on pay, dividends is the tax rate in percent, and pay is Canada's limit on all pay in the year.
 # taken_back means that a longer stay ends the benefit for the earlier years too.
 # allowance is money for living costs, study or training, not pay. Its years are only for apprentices and trainees, and its article is from Tax Treaty Table 2, because the publication prints the one for teachers.
+# ended is an exemption for teachers that a protocol took out of the treaty in the year given. The publication and Tax Treaty Table 2 still list it, but Publication 901 says that it is gone.
+# no_research is an exemption for teaching only, because the treaty does not name research.
+# For teachers from Pakistan the publication lists only pay from outside the United States. The treaty, Publication 901 and Tax Treaty Table 2 exempt pay from a U.S. school too.
 # source=https://www.irs.gov/pub/irs-pdf/p4011.pdf
 # source_sha256=c2fbca5b638b7bcacc88546ba53aa667bd135ba5494951288daa2ba696638763
 # verification.status=machine_checked
@@ -78,7 +81,7 @@ Germany,gains,13(5),,,
 Germany,scholarship,20(3),,,
 Germany,study,20(4),4,9000,yes
 Germany,teaching,20(1),2,,
-Greece,teaching,XII,3,,
+Greece,teaching,XII,3,no_research,
 Iceland,dividends,10(2),,15,
 Iceland,gains,13(6),,,
 Iceland,scholarship,19(1),5,,
@@ -102,8 +105,8 @@ Jamaica,dividends,10(2),,15,
 Jamaica,gains,13(6),,,
 Jamaica,teaching,22,2,,
 Japan,dividends,10(2),,10,
+Japan,ended,20,2,2019,
 Japan,gains,13(7),,,
-Japan,teaching,20,2,,
 Kazakhstan,dividends,10(2),,15,
 Kazakhstan,gains,13(6),,,
 Kazakhstan,scholarship,19,5,,
@@ -146,6 +149,7 @@ Norway,scholarship,16(1),5,,
 Norway,study,16(1),5,2000,
 Norway,teaching,15,2,,
 Pakistan,study,XIII(1),,5000,
+Pakistan,teaching,XII,2,no_research,yes
 Philippines,dividends,11(2),,25,
 Philippines,gains,14(2),,,
 Philippines,scholarship,22(1),5,,

@@ -29,6 +29,13 @@ struct Row {
     taken_back: bool,
 }
 
+impl Row {
+    /// "no_research" in the table: pay for teaching is exempt, but not pay for research.
+    fn only_teaching(&self) -> bool {
+        self.amount == "no_research"
+    }
+}
+
 fn rows() -> impl Iterator<Item = Row> {
     TREATY_TABLE.lines().filter(|line| !line.starts_with('#')).skip(1).filter_map(|line| {
         let cells: Vec<&'static str> = line.split(',').collect();
@@ -221,16 +228,23 @@ fn exemptions(country: &str, student: bool) -> String {
             )
         }),
         row("study").map(|r| format!("${} of pay a year while you study or train{}", thousands(r.amount), time(&r))),
-        row("teaching").filter(|_| !student).map(|r| format!("pay for teaching or research{}", time(&r))),
+        row("teaching").filter(|_| !student).map(|r| {
+            let work = if r.only_teaching() { "teaching, but not for research," } else { "teaching or research" };
+            format!("pay for {work}{}", time(&r))
+        }),
         row("pay").map(|r| format!("all of your pay, if it was not more than ${} in the year{}", thousands(r.amount), time(&r))),
     ]
     .into_iter()
     .flatten()
     .collect();
-    let who = if student { "students" } else { "students, teachers or researchers" };
+    let ended = row("ended").filter(|_| !student);
+    let who = if student || ended.is_some() { "students" } else { "students, teachers or researchers" };
+    let ended = ended.map_or(String::new(), |r| {
+        format!(" Article {} for teachers and researchers ended in {}, although Publication 4011 still lists it.", r.article, r.amount)
+    });
     match list.is_empty() {
-        true => format!("For {} the IRS lists no such exemption for {who}.", named(country)),
-        false => format!("For {} the IRS lists {}.", named(country), list.join(", ")),
+        true => format!("For {} the IRS lists no such exemption for {who}.{ended}", named(country)),
+        false => format!("For {} the IRS lists {}.{ended}", named(country), list.join(", ")),
     }
 }
 
@@ -260,7 +274,9 @@ fn pay_help(facts: &Return) -> String {
         return "It depends on the country where you lived before you came. Enter your countries first.".into();
     }
     let known = exemptions(country, facts.residency.exempt_group == ExemptGroup::Student);
-    not_listed(country, format!("{known} Publication 901 has the conditions."), "nothing is exempt.")
+    // An exemption that has ended has no conditions to look up.
+    let conditions = if listed(country, "ended").is_some() { "" } else { " Publication 901 has the conditions." };
+    not_listed(country, format!("{known}{conditions}"), "nothing is exempt.")
 }
 
 /// Help for the rate on dividends.
@@ -535,7 +551,7 @@ pub fn claims(facts: &Return, wages: Decimal, income: &Income, resident: bool, i
         let may_study = (status == ExemptGroup::Student && asked) || (status != ExemptGroup::Teacher && misprint.is_some());
         let not_theirs = may_study && !rules.is_empty() && rules.iter().all(|row| row.kind == "teaching");
         if rules.iter().any(|a| rules.iter().any(|b| differ(a, b))) {
-            let list: Vec<String> = rules.iter().map(|row| format!("{} for {}", row.article, kind_of_pay(row.kind))).collect();
+            let list: Vec<String> = rules.iter().map(|row| format!("{} for {}", row.article, kind_of_pay(row))).collect();
             issues.fix(
                 &key("paragraph"),
                 SECTION,
@@ -553,6 +569,13 @@ pub fn claims(facts: &Return, wages: Decimal, income: &Income, resident: bool, i
                 SECTION,
                 format!("The IRS lists no tax treaty with {country}"),
                 "Without a treaty nothing is exempt, so take the claim out. If you think there is one, write the short English name of the country, such as Germany or South Korea.",
+            );
+        } else if let Some(row) = listed(country, "ended").filter(|row| claimed_under(article, row)) {
+            issues.fix(
+                &key("article"),
+                SECTION,
+                format!("Article {} of the treaty with {} ended in {}", row.article, named(country), row.amount),
+                format!("It exempted pay for teaching and research, until the two countries took it out of the treaty. Whoever used it then could finish their {} years, so nobody has it for {}. Publication 4011 and Tax Treaty Table 2 still list it, but Publication 901 says that the treaty no longer has this benefit. Take the claim out.", row.years, facts.tax_year),
             );
         } else if !unfinished && rules.is_empty() {
             let known = exemptions(country, status == ExemptGroup::Student);
@@ -581,11 +604,28 @@ pub fn claims(facts: &Return, wages: Decimal, income: &Income, resident: bool, i
                 Some(_) => ("Write the article that fits", " Several treaties rule it out after the exemption for students was used."),
                 None => ("Take the claim out", ""),
             };
+            let (who, purpose) = match rules.iter().any(Row::only_teaching) {
+                true => ("teach", "teaching"),
+                false => ("teach or do research", "teaching or research"),
+            };
             issues.review(
                 &key("article"),
                 SECTION,
                 format!("Article {article} of the treaty with {} is not for students", named(country)),
-                format!("It is for people who come to teach or do research, and you said that you were here as a student. {} {instead}, or keep this one only for pay from a time when teaching or research was the main purpose of your stay. Check its other conditions in Publication 901 first.{also}", exemptions(country, true)),
+                format!("It is for people who come to {who}, and you said that you were here as a student. {} {instead}, or keep this one only for pay from a time when {purpose} was the main purpose of your stay. Check its other conditions in Publication 901 first.{also}", exemptions(country, true)),
+                SOURCE,
+            );
+        } else if let Some(row) = rules.iter().find(|row| row.only_teaching()) {
+            // The answer about the visa is the same for people who teach and people who do research.
+            let abroad = match row.country {
+                "Pakistan" => " Publication 4011 lists this article only for pay from outside the United States. The treaty itself, Publication 901 and Tax Treaty Table 2 have no such limit.",
+                _ => "",
+            };
+            issues.review(
+                &key("article"),
+                SECTION,
+                format!("Article {article} of the treaty with {} covers teaching, not research", named(country)),
+                format!("It exempts pay for teaching at a school or university, but not pay for research. If you were paid for both, claim only the part for teaching. If you only did research, take the claim out.{abroad}"),
                 SOURCE,
             );
         }
@@ -608,7 +648,7 @@ pub fn claims(facts: &Return, wages: Decimal, income: &Income, resident: bool, i
             issues.review(
                 &key("not_pay"),
                 SECTION,
-                format!("Article {article} covers {}, not pay for work", kind_of_pay(rules[0].kind)),
+                format!("Article {article} covers {}, not pay for work", kind_of_pay(&rules[0])),
                 "You claim it for income in box 1 of a Form W-2, and that is nearly always pay. Keep the claim only if your school reported a scholarship there.",
                 SOURCE,
             );
@@ -782,11 +822,12 @@ pub fn claims(facts: &Return, wages: Decimal, income: &Income, resident: bool, i
     claims
 }
 
-fn kind_of_pay(kind: &str) -> &'static str {
-    match kind {
+fn kind_of_pay(row: &Row) -> &'static str {
+    match row.kind {
         "scholarship" => "scholarships",
         "allowance" => "money for living costs and study",
         "study" => "pay while you study or train",
+        "teaching" if row.only_teaching() => "teaching",
         "teaching" => "teaching and research",
         _ => "all pay",
     }
@@ -832,7 +873,7 @@ fn years_left(row: &Row, before: u16, days: Option<u16>, whole_year: u16, if_stu
                 code,
                 SECTION,
                 format!("Your stay is longer than the {years} years of the treaty with {country}"),
-                format!("{used} Your {days} days in 2026 make the stay longer than that, and Publication 901 says that the exemption is then lost for the whole visit. Take the claim out, and use a preparer for the returns of the earlier years. If you lived in {country} again and a new period has started, use a preparer for this return too.{if_student}"),
+                format!("{used} Your {days} days in 2026 make the stay longer than that, and the IRS says that the exemption is then lost for the whole visit. Take the claim out, and use a preparer for the returns of the earlier years. If you lived in {country} again and a new period has started, use a preparer for this return too.{if_student}"),
             ),
             None => issues.review(
                 code,
@@ -1138,6 +1179,119 @@ mod tests {
     }
 
     #[test]
+    fn the_exemption_for_teachers_from_japan_has_ended() {
+        let stop = "Article 20 of the treaty with Japan ended in 2019";
+        for status in [
+            ExemptGroup::Unanswered,
+            ExemptGroup::Student,
+            ExemptGroup::Teacher,
+            ExemptGroup::Family,
+            ExemptGroup::Official,
+            ExemptGroup::None,
+        ] {
+            for (article, months) in [("20", Some(0)), ("Article 20", Some(5)), ("20(1)", Some(30))] {
+                for (resident, owner) in [(false, Owner::You), (true, Owner::You), (false, Owner::Spouse)] {
+                    let mut facts = claiming("Japan", article, months, status);
+                    facts.filing.status = FilingStatus::MarriedJoint;
+                    facts.nonresident.treaty[0].owner = owner;
+                    // This one stop, and no other word about the article, its years or who may use it.
+                    let mut issues = Issues::default();
+                    claims(&facts, dollars(4_000), &Income::default(), resident, &mut issues);
+                    let about: Vec<_> = issues.0.iter().filter(|issue| issue.code.starts_with("treaty.0.")).collect();
+                    assert_eq!(about.len(), 1, "{status:?} {article} {months:?} {resident}");
+                    assert_eq!((about[0].level, about[0].code.as_str(), about[0].title.as_str()), (Level::Fix, "treaty.0.article", stop));
+                }
+            }
+        }
+        // Another article of the same treaty is still a question, and other countries keep theirs.
+        assert!(!found(&claiming("Japan", "21", Some(5), ExemptGroup::Teacher), false).contains(&stop.to_string()));
+        assert!(rules_under("Japan", "20").is_empty() && rules_under("Italy", "20").len() == 1);
+
+        // Nobody is sent to it either, and the hint says why.
+        let hint = exemptions("Japan", false);
+        assert_eq!(hint, "For Japan the IRS lists no such exemption for students. Article 20 for teachers and researchers ended in 2019, although Publication 4011 still lists it.");
+        assert_eq!(exemptions("Japan", true), "For Japan the IRS lists no such exemption for students.");
+        for (country, wanted) in [("Japan", false), ("Italy", true)] {
+            let mut facts = claiming(country, "20", Some(5), ExemptGroup::Teacher);
+            facts.residency.tax_residence = country.into();
+            assert_eq!(pay_help(&facts).ends_with("Publication 901 has the conditions."), wanted, "{country}");
+            (facts.nonresident.treaty_claim, facts.nonresident.treaty) = (YesNo::No, vec![]);
+            let mut issues = Issues::default();
+            claims(&facts, dollars(4_000), &Income::default(), false, &mut issues);
+            assert_eq!(issues.0.iter().any(|issue| issue.code == "treaty.maybe"), wanted, "{country}");
+        }
+    }
+
+    #[test]
+    fn two_treaties_exempt_teaching_and_not_research() {
+        let only: Vec<&str> = rows().filter(Row::only_teaching).map(|row| row.country).collect();
+        assert_eq!(only, ["Greece", "Pakistan"]);
+        let about = |facts: &Return, resident| {
+            let mut issues = Issues::default();
+            claims(facts, dollars(4_000), &Income::default(), resident, &mut issues);
+            issues.0.into_iter().find(|issue| issue.code == "treaty.0.article").map(|issue| (issue.level, issue.title, issue.detail))
+        };
+        for country in only {
+            // Whoever claims under it is asked, unless TaxVault knows that they came to study.
+            for status in [ExemptGroup::Unanswered, ExemptGroup::Teacher, ExemptGroup::Family, ExemptGroup::Official, ExemptGroup::None] {
+                for article in ["XII", "12", "Article XII"] {
+                    let (level, title, detail) = about(&claiming(country, article, Some(5), status), false).unwrap();
+                    assert_eq!(level, Level::Review, "{status:?}");
+                    assert!(title.ends_with(&format!(" of the treaty with {country} covers teaching, not research")), "{title}");
+                    assert!(detail.contains("If you only did research, take the claim out."), "{detail}");
+                    // One of the sources says something else about Pakistan, and people may look it up.
+                    assert_eq!(detail.contains("Publication 4011 lists this article only for pay from outside"), country == "Pakistan");
+                }
+            }
+            let mut spouse = claiming(country, "XII", Some(5), ExemptGroup::Student);
+            spouse.filing.status = FilingStatus::MarriedJoint;
+            spouse.nonresident.treaty[0].owner = Owner::Spouse;
+            assert!(about(&spouse, false).unwrap().1.ends_with("covers teaching, not research"));
+
+            // No text names research as exempt, also not the one for a student.
+            let (_, title, detail) = about(&claiming(country, "XII", Some(5), ExemptGroup::Student), false).unwrap();
+            assert_eq!(title, format!("Article XII of the treaty with {country} is not for students"));
+            assert!(detail.starts_with("It is for people who come to teach, and you said that you were here as a student."), "{detail}");
+            assert!(detail.contains("from a time when teaching was the main purpose of your stay."), "{detail}");
+            assert_eq!(kind_of_pay(&listed(country, "teaching").unwrap()), "teaching");
+        }
+        assert_eq!(
+            exemptions("Greece", false),
+            "For Greece the IRS lists pay for teaching, but not for research, for 3 years (Article XII)."
+        );
+        // The others exempt both, and nobody there is asked.
+        assert!(exemptions("Italy", false).contains("pay for teaching or research for 2 years (Article 20)"));
+        assert!(about(&claiming("Italy", "20", Some(5), ExemptGroup::Teacher), false).is_none());
+    }
+
+    #[test]
+    fn a_teacher_from_pakistan_is_exempt_for_two_years() {
+        // Publication 4011 lists only pay from abroad. The treaty, Publication 901 and Table 2 have no such limit.
+        let hint = "For Pakistan the IRS lists $5,000 of pay a year while you study or train (Article XIII(1)), pay for teaching, but not for research, for 2 years (Article XII, and nothing at all after a longer stay).";
+        assert_eq!(exemptions("Pakistan", false), hint);
+        assert_eq!(
+            exemptions("Pakistan", true),
+            "For Pakistan the IRS lists $5,000 of pay a year while you study or train (Article XIII(1))."
+        );
+        let run = |months, days| {
+            let mut facts = claiming("Pakistan", "XII", Some(months), ExemptGroup::Teacher);
+            facts.tax_year = 2026;
+            facts.residency.days_current = Some(days);
+            let mut issues = Issues::default();
+            claims(&facts, dollars(4_000), &Income::default(), false, &mut issues);
+            let years = issues.0.into_iter().find(|issue| issue.code == "treaty.0.years").unwrap();
+            (years.level, years.title, years.detail)
+        };
+        let (level, title, _) = run(5, 365);
+        assert_eq!((level, title.as_str()), (Level::Review, "The treaty with Pakistan exempts nothing if the stay is longer than 2 years"));
+        let (level, title, detail) = run(20, 365);
+        assert_eq!((level, title.as_str()), (Level::Fix, "Your stay is longer than the 2 years of the treaty with Pakistan"));
+        // Publication 901 does not say this about Pakistan, only Publication 4011 does.
+        assert!(detail.contains("the IRS says that the exemption is then lost for the whole visit") && !detail.contains("901"), "{detail}");
+        assert_eq!(run(24, 365).1, "The 2 years of the treaty with Pakistan are used up");
+    }
+
+    #[test]
     fn the_end_of_the_years_for_teachers_points_a_student_to_the_right_article() {
         let stop = |country, article, months, status| {
             let mut facts = claiming(country, article, Some(months), status);
@@ -1308,7 +1462,7 @@ mod tests {
     #[test]
     fn months_and_days_that_prove_a_longer_stay_take_the_exemption_back() {
         let limited: Vec<_> = rows().filter(|row| !row.years.is_empty()).collect();
-        assert_eq!(limited.iter().filter(|row| row.taken_back).count(), 7);
+        assert_eq!(limited.iter().filter(|row| row.taken_back).count(), 8);
         for row in limited {
             let limit = row.years.parse::<u16>().unwrap() * 12;
             for (months, days, longer) in [
@@ -1356,12 +1510,17 @@ mod tests {
 
     #[test]
     fn every_row_is_complete() {
-        assert_eq!(rows().count(), 214);
+        assert_eq!(rows().count(), 215);
         for row in rows() {
-            assert!(["scholarship", "allowance", "study", "teaching", "pay", "dividends", "gains"].contains(&row.kind), "{}", row.country);
+            assert!(
+                ["scholarship", "allowance", "study", "teaching", "ended", "pay", "dividends", "gains"].contains(&row.kind),
+                "{}",
+                row.country
+            );
             assert!(!row.article.is_empty() && (row.years.is_empty() || row.years.parse::<u8>().is_ok()), "{}", row.country);
-            let needs_amount = ["study", "pay", "dividends"].contains(&row.kind);
-            assert!(row.amount.is_empty() != needs_amount || row.amount == "limited", "{} {}", row.country, row.kind);
+            let needs_amount = ["study", "ended", "pay", "dividends"].contains(&row.kind);
+            let word = matches!((row.kind, row.amount), ("scholarship", "limited") | ("teaching", "no_research"));
+            assert!(row.amount.is_empty() != needs_amount || word, "{} {}", row.country, row.kind);
         }
     }
 }
