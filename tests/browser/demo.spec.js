@@ -159,6 +159,11 @@ test.describe("the demo", () => {
     const { name } = await example(EXAMPLES[0][0]);
     for (const [here, words] of [["people", "You and your household"], ["wages", "Wages"], ["file", "File"], ["return/f1040/16", "Your return, line by line"]]) {
       await visit(page, here);
+      // Safari's engine complains when a page is left while it still starts its PDF reader.
+      await expect.poll(() => page.evaluate(async () => {
+        const { files } = await import(new URL("modules/files.js", document.baseURI).href);
+        return files.needed > 0 && files.here === files.needed;
+      })).toBe(true);
       await page.reload();
       await heading(page, words);
       await expect(page.locator(".save-status")).toHaveText(`Demo: ${name}`);
