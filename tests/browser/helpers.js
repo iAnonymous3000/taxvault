@@ -78,16 +78,42 @@ export async function clear(page, then = "Clear everything") {
   await page.getByRole("dialog", { name: "Clear this return?" }).getByRole("button", { name: then }).click();
 }
 
-/** Opens a PDF with one amount beside a form. On a small screen, the place for it is under the bar at the bottom. */
+/** Opens a file beside a form. On a small screen, the place for it is under the bar at the bottom. */
+export async function openFile(page, name, data, mimeType = "application/pdf") {
+  const tab = page.getByRole("button", { name: "Your document" });
+  if (!(await tab.isVisible())) await page.locator(".outcome-bar").click();
+  await tab.click();
+  await page.locator('.paper-pane input[type="file"]').setInputFiles({ name, mimeType, buffer: Buffer.from(data) });
+}
+
+/** Opens a PDF with one amount beside a form. */
 export async function openPaper(page) {
   const { PDFDocument, StandardFonts } = await import("../../web/vendor/pdf-lib.js");
   const paper = await PDFDocument.create();
   paper.addPage([400, 300]).drawText("61,234.50", { x: 200, y: 200, size: 14, font: await paper.embedFont(StandardFonts.Helvetica) });
-  const tab = page.getByRole("button", { name: "Your document" });
-  if (!(await tab.isVisible())) await page.locator(".outcome-bar").click();
-  await tab.click();
-  await page.locator('.paper-pane input[type="file"]').setInputFiles({ name: "w2.pdf", mimeType: "application/pdf", buffer: Buffer.from(await paper.save()) });
+  await openFile(page, "w2.pdf", await paper.save());
   await expect(page.getByRole("button", { name: "Use 61,234.50" })).toHaveCount(1);
+}
+
+/**
+ * The formats in which scanners and fax machines store a page, next to JPEG. Each of these made-up pictures has
+ * 16 by 16 points, black on the left and white on the right. The JBIG2 one holds the data of the fax.
+ */
+export const SCANS = {
+  JPXDecode: { data: "AAAADGpQICANCocKAAAAFGZ0eXBqcDIgAAAAAGpwMiAAAAAtanAyaAAAABZpaGRyAAAAEAAAABAAAQcHAAAAAAAPY29scgEAAAAAABEAAACNanAyY/9P/1EAKQAAAAAAEAAAABAAAAAAAAAAAAAAABAAAAAQAAAAAAAAAAAAAQcBAf9SAAwAAAABAAMEBAAB/1wADUBASEhQSEhQSEhQ/2QABQABeP+QAAoAAAAAADIAAf+T34AoCRVadMPPwBQI8UtdJc/AJBcsqIk6JhZXrcfaCAAhbgf6/9k=" },
+  CCITTFaxDecode: { data: "JqL///////4AIAI=", DecodeParms: { K: -1, Columns: 16, Rows: 16 } },
+  JBIG2Decode: { data: "AAAAADAAAQAAABMAAAAQAAAAEAAAAAAAAAAAAAAAAAAAASYAAQAAAB0AAAAQAAAAEAAAAAAAAAAAAAEmov///////gAgAg==" },
+};
+
+/** A PDF whose page is one picture. */
+export async function scan(format, { data, ...more } = SCANS[format]) {
+  const { PDFDocument, PDFName, concatTransformationMatrix, drawObject } = await import("../../web/vendor/pdf-lib.js");
+  const paper = await PDFDocument.create();
+  const sheet = paper.addPage([200, 200]);
+  const picture = { Type: "XObject", Subtype: "Image", Width: 16, Height: 16, ColorSpace: "DeviceGray", BitsPerComponent: format === "JPXDecode" ? 8 : 1, Filter: format, ...more };
+  sheet.node.setXObject(PDFName.of("Scan"), paper.context.register(paper.context.stream(Buffer.from(data, "base64"), picture)));
+  sheet.pushOperators(concatTransformationMatrix(200, 0, 0, 200, 0, 0), drawObject("Scan"));
+  return paper.save();
 }
 
 /** The words on each page of a PDF that was saved. */

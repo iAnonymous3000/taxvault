@@ -2,8 +2,8 @@
 // tab and is not kept. Numbers in a PDF can be clicked, or picked from a list, to fill the box you
 // were in.
 
-import { html, useEffect, useRef, useState } from "../vendor/ui.js";
-import { loadReader, startReader } from "./files.js";
+import { html, useEffect, useLayoutEffect, useRef, useState } from "../vendor/ui.js";
+import { loadDecoders, loadReader, startReader } from "./files.js";
 
 const MAX_PAGES = 40;
 const AMOUNT = /\(?-?\$?\d[\d,]*(?:\.\d{2})?\)?/g;
@@ -25,8 +25,8 @@ export function forgetField(id) {
 }
 
 async function readPdf(bytes) {
-  const [{ getDocument }, worker] = await Promise.all([loadReader(), startReader()]);
-  return getDocument({ data: bytes, worker, isEvalSupported: false, disableAutoFetch: true }).promise;
+  const [{ getDocument }, worker, BinaryDataFactory] = await Promise.all([loadReader(), startReader(), loadDecoders()]);
+  return getDocument({ data: bytes, worker, BinaryDataFactory, isEvalSupported: false, disableAutoFetch: true }).promise;
 }
 
 /** The words that say what an amount is: on the same row before it, or else right above it. */
@@ -66,6 +66,7 @@ async function numbersOn(page, viewport) {
 function PdfPage({ page, width, tell: found }) {
   const canvas = useRef(null);
   const [numbers, setNumbers] = useState([]);
+  const [missing, setMissing] = useState(false);
   useEffect(() => {
     let stopped = false;
     const base = page.getViewport({ scale: 1 });
@@ -74,14 +75,21 @@ function PdfPage({ page, width, tell: found }) {
     const area = canvas.current;
     area.width = Math.floor(viewport.width * sharp);
     area.height = Math.floor(viewport.height * sharp);
-    const task = page.render({ canvas: area, canvasContext: area.getContext("2d"), viewport, transform: [sharp, 0, 0, sharp, 0, 0] });
-    task.promise.catch(() => {});
+    let task;
+    const draw = async () => {
+      task = page.render({ canvas: area, canvasContext: area.getContext("2d"), viewport, transform: [sharp, 0, 0, sharp, 0, 0] });
+      await task.promise;
+      // The reader leaves out a picture that it cannot decode, and reports no error. The picture is on its list, but empty.
+      return [...page.objs].some(([, picture]) => !picture);
+    };
+    // A drawing that ends early because its document was closed is no mistake.
+    draw().catch((error) => error?.name !== "RenderingCancelledException").then((is) => { if (!stopped) setMissing(is); });
     // A document can be closed before all of it was read.
     numbersOn(page, viewport).then((list) => { if (!stopped) { setNumbers(list); found(page.pageNumber, list); } }, () => {});
-    return () => { stopped = true; task.cancel(); };
+    return () => { stopped = true; task?.cancel(); };
   }, [page, width]);
   const pc = (part) => `${part * 100}%`;
-  return html`<div class="pdf-page">
+  return html`${missing && html`<p class="error" role="alert">TaxVault cannot show everything on this page. Open the document in another app and type the numbers from there.</p>`}<div class="pdf-page">
     <canvas ref=${canvas}></canvas>
     ${numbers.map((n) => html`<button type="button" class="pdf-number" tabindex="-1" title=${`Use ${n.text}`} aria-label=${`Use ${n.text}`}
       style=${{ left: pc(n.left), top: pc(n.top), width: pc(n.width), height: pc(n.height) }} onClick=${() => target?.fill(n.text)}></button>`)}
@@ -91,7 +99,8 @@ function PdfPage({ page, width, tell: found }) {
 /** The document on screen. The frame holds it, so it stays open from one page to the next. */
 export function usePaper() {
   const [paper, setPaper] = useState(null);
-  useEffect(() => () => paper?.close(), [paper]);
+  // The reader asks for a decoder through the first document that it has. So the old one is closed before the new one is drawn.
+  useLayoutEffect(() => () => paper?.close(), [paper]);
   return [paper, setPaper];
 }
 
@@ -145,7 +154,7 @@ export function PaperPane({ paper, setPaper }) {
     ${paper && html`<p class="paper-name">${paper.name}<button type="button" class="link quiet" onClick=${() => setPaper(null)}>Close</button></p>`}
     ${paper?.pages && html`<p class="hint">${label ? html`Click a number to put it in <b>${label}</b>.` : "Click into an amount box first, then click a number in the document."}</p>`}
     ${paper && all.length > 0 && html`<${NumberList} key=${paper.name} numbers=${all} label=${label} />`}
-    ${paper?.url && html`<img src=${paper.url} alt=${`Your document ${paper.name}`} />`}
+    ${paper?.url && html`<img src=${paper.url} alt=${`Your document ${paper.name}`} onError=${() => { setPaper(null); setProblem("Your browser cannot show this picture. Open it in another app, save it as a PDF, JPG or PNG, and open that here."); }} />`}
     ${width > 0 && paper?.pages?.map((page) => html`<${PdfPage} key=${page.pageNumber} page=${page} width=${width} tell=${found} />`)}
     ${paper?.cut && html`<p class="hint">Only the first ${MAX_PAGES} pages are shown.</p>`}
   </div>`;

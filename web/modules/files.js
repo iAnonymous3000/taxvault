@@ -6,6 +6,9 @@
 const WRITER = "vendor/pdf-lib.js";
 const READER = "vendor/pdfjs/pdf.min.mjs";
 const WORKER = "vendor/pdfjs/pdf.worker.min.mjs";
+/** What the reader needs for scans: one for JPEG 2000, and one for JBIG2 and the formats of fax machines. */
+const DECODERS = ["openjpeg.wasm", "jbig2.wasm"];
+const decoderFile = (name) => `vendor/pdfjs/${name}`;
 const formFile = (name) => `forms/2026/${name}`;
 const exampleFile = (id) => `examples/${id}.json`;
 
@@ -66,6 +69,16 @@ export const loadWriter = () => need(WRITER);
 export const loadReader = () => need(READER);
 /** The part of the reader that works beside the page. It is started once and reads every document. */
 export const startReader = () => need(WORKER);
+/** The decoders for scans, in the form in which the reader asks for them. It gets one that is here already. */
+export async function loadDecoders() {
+  const decoders = new Map(await Promise.all(DECODERS.map(async (name) => [name, await need(decoderFile(name))])));
+  return class {
+    async fetch({ filename }) {
+      if (!decoders.has(filename)) throw new Error(`TaxVault has no ${filename}`);
+      return decoders.get(filename);
+    }
+  };
+}
 
 const read = async (name, as) => {
   const response = await fetch(new URL(`../${name}`, import.meta.url));
@@ -81,12 +94,16 @@ export function loadAll({ forms, examples }) {
   all.set(WRITER, () => import("../vendor/pdf-lib.js"));
   all.set(READER, () => import("../vendor/pdfjs/pdf.min.mjs"));
   all.set(WORKER, async () => {
-    const { GlobalWorkerOptions, PDFWorker } = await ask(READER);
-    GlobalWorkerOptions.workerSrc = new URL(`../${WORKER}`, import.meta.url).href;
+    const [{ GlobalWorkerOptions, PDFWorker }, code] = await Promise.all([ask(READER), read(WORKER, "arrayBuffer")]);
+    // From its own address, this part would follow only the rule that the server sends along with the file, and
+    // some hosts send none. From memory, it follows the rule at the top of index.html, which allows no other start.
+    const address = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+    GlobalWorkerOptions.workerSrc = address;
     const worker = new PDFWorker();
-    await worker.promise;
+    await worker.promise.finally(() => URL.revokeObjectURL(address));
     return worker;
   });
+  for (const name of DECODERS) all.set(decoderFile(name), () => read(decoderFile(name), "arrayBuffer"));
   for (const id of forms) all.set(formFile(`${id}.pdf`), () => read(formFile(`${id}.pdf`), "arrayBuffer"));
   loadMissing();
 }

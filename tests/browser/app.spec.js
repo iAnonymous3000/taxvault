@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
-import { answer, choose, clear, example, expect, goTo, heading, kept, load, open, openPaper, test, tick, type } from "./helpers.js";
+import { test as plain } from "@playwright/test";
+import { answer, choose, clear, example, expect, goTo, heading, kept, load, open, openFile, openPaper, scan, test, tick, type } from "./helpers.js";
 
 const freelancer = await example("freelancer_crypto_california");
 const family = await example("family_two_children");
@@ -186,6 +187,25 @@ test("a number clicked in a document fills the box", async ({ page, isMobile }) 
   await page.getByRole("button", { name: "Use 61,234.50" }).click();
   const { facts } = JSON.parse(await kept(page));
   expect([facts.w2[0].box1, facts.interest[0].taxable, facts.interest[0].federal_withheld]).toEqual(["61234.50", "61234.50", "12"]);
+});
+
+// Playwright's recording asks for a picture once more. The page refuses that, and it would count as a mistake in `test`.
+plain("a document that cannot be shown says so", async ({ page }) => {
+  await open(page, freelancer.facts, "#/wages");
+  const pane = page.locator(".paper-pane");
+  // A damaged scan would be an empty page, and a picture that the browser does not know an empty frame.
+  await openFile(page, "scan.pdf", await scan("JPXDecode", { data: "AAAA" }));
+  await expect(pane).toContainText("TaxVault cannot show everything on this page.");
+  await openFile(page, "scan.tiff", "not a picture", "image/tiff");
+  await expect(pane).toContainText("Your browser cannot show this picture.");
+  await expect(pane.locator("img")).toHaveCount(0);
+  await openPaper(page);
+  await expect(pane.getByRole("alert")).toHaveCount(0);
+  // The reader needs this function. In a browser without it, the drawing fails at once, also for a good scan.
+  await page.evaluate(() => { delete Map.prototype.getOrInsertComputed; });
+  await openFile(page, "fax.pdf", await scan("CCITTFaxDecode"));
+  await expect(pane.locator(".paper-name")).toContainText("fax.pdf");
+  await expect(pane).toContainText("TaxVault cannot show everything on this page.");
 });
 
 test("a document leaves the screen when it is closed, and with Clear", async ({ page }) => {

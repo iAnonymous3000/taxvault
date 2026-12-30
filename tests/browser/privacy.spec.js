@@ -1,7 +1,9 @@
 // The promises on the page about privacy, tried out. A whole return with the internet off is in
 // journey.spec.js, and the encrypted file is in app.spec.js.
+import { once } from "node:events";
+import { createServer } from "node:http";
 import { test as plain } from "@playwright/test";
-import { choose, clear, example, expect, filesHere, goOffline, goTo, heading, identify, kept, load, open, openPaper, savedPages, test, type } from "./helpers.js";
+import { choose, clear, example, expect, filesHere, goOffline, goTo, heading, identify, kept, load, open, openFile, openPaper, savedPages, SCANS, scan, test, type } from "./helpers.js";
 
 const wages = (await example("single_wages")).facts;
 const student = (await example("student_from_india")).facts;
@@ -39,6 +41,48 @@ test("examples, vouchers, documents and saved files need no internet", async ({ 
   for (const label of ["Passphrase", "Passphrase again"]) await dialog.getByLabel(label, { exact: true }).fill("four plain words here");
   await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Save the file" }).click()]);
   expect(asked).toEqual([]);
+});
+
+test("a scan needs no internet, in each format that scanners use", async ({ page }) => {
+  await open(page, wages);
+  const asked = await goOffline(page);
+  await goTo(page, "wages");
+  const pane = page.locator(".paper-pane");
+  for (const format of Object.keys(SCANS)) {
+    // Straight after another document, which nobody closes. The reader must not ask for its decoder through that one.
+    await openPaper(page);
+    await openFile(page, `${format}.pdf`, await scan(format));
+    await expect(pane.locator(".paper-name")).toContainText(format);
+    // A point on the left and one on the right. Before the picture is there, both are the same.
+    const shades = () => pane.locator("canvas").evaluate((canvas) => [0.25, 0.75].map((part) => canvas.getContext("2d").getImageData(canvas.width * part, canvas.height / 2, 1, 1).data[0]));
+    await expect.poll(shades, { message: format }).toEqual([0, 255]);
+  }
+  expect(asked).toEqual([]);
+});
+
+plain("nothing in the page can send a request to another site, even on a host without security headers", async ({ page, request, baseURL }) => {
+  // GitHub Pages, for example. There, the browser knows the rule from the page only.
+  await page.route(`${baseURL}/**`, async (route) => {
+    const response = await route.fetch();
+    const headers = response.headers();
+    delete headers["content-security-policy"];
+    await route.fulfill({ response, headers });
+  });
+  const arrived = [];
+  const other = createServer((asked, response) => { arrived.push(asked.url); response.end(); });
+  await once(other.listen(0, "127.0.0.1"), "listening");
+  const address = `http://127.0.0.1:${other.address().port}/`;
+  await request.get(`${address}test`);
+  expect(arrived.splice(0)).toEqual(["/test"]);
+
+  await load(page, "/#/privacy");
+  await filesHere(page);
+  // The reader of PDFs works beside the page, and has to follow the same rule.
+  expect(page.workers()).toHaveLength(1);
+  const send = (to) => fetch(to, { mode: "no-cors" }).then(() => "sent", () => "refused");
+  expect([await page.evaluate(send, `${address}page`), await page.workers()[0].evaluate(send, `${address}reader`)]).toEqual(["refused", "refused"]);
+  expect(arrived).toEqual([]);
+  other.close();
 });
 
 test("everyone loads the same files, whatever is on the return", async ({ browser, baseURL }) => {

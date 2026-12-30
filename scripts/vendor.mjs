@@ -16,6 +16,8 @@ const target = join(root, "web", "vendor");
 const write = process.argv.includes("--write");
 
 const version = async (name) => JSON.parse(await readFile(join(modules, name, "package.json"), "utf8")).version;
+/** The license of a decoder, and the one of the code around it. */
+const decoderLicense = async (...names) => Buffer.from((await Promise.all(names.map((name) => readFile(join(modules, "pdfjs-dist/wasm", name), "utf8")))).join("\n"));
 
 // Preact, its hooks and htm in one small file, so the app needs no build step.
 const ui = await build({
@@ -42,6 +44,8 @@ const files = new Map([
   ["pdf-lib.js", Buffer.from((await readFile(join(modules, "pdf-lib/dist/pdf-lib.esm.min.js"), "utf8")).replace(/\n?\/\/# sourceMappingURL=.*\s*$/, "\n"))],
   ["pdfjs/pdf.min.mjs", await readFile(join(modules, "pdfjs-dist/build/pdf.min.mjs"))],
   ["pdfjs/pdf.worker.min.mjs", await readFile(join(modules, "pdfjs-dist/build/pdf.worker.min.mjs"))],
+  ["pdfjs/openjpeg.wasm", await readFile(join(modules, "pdfjs-dist/wasm/openjpeg.wasm"))],
+  ["pdfjs/jbig2.wasm", await readFile(join(modules, "pdfjs-dist/wasm/jbig2.wasm"))],
   ["fonts/public-sans.woff2", await readFile(join(modules, "@fontsource-variable/public-sans/files/public-sans-latin-wght-normal.woff2"))],
   ["fonts/public-sans-ext.woff2", await readFile(join(modules, "@fontsource-variable/public-sans/files/public-sans-latin-ext-wght-normal.woff2"))],
   ["fonts/archivo.woff2", await readFile(join(modules, "@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2"))],
@@ -51,6 +55,8 @@ const files = new Map([
   ["licenses/htm.txt", await readFile(join(modules, "htm/LICENSE"))],
   ["licenses/pdf-lib.txt", await readFile(join(modules, "pdf-lib/LICENSE.md"))],
   ["licenses/pdfjs.txt", await readFile(join(modules, "pdfjs-dist/LICENSE"))],
+  ["licenses/openjpeg.txt", await decoderLicense("LICENSE_OPENJPEG", "LICENSE_PDFJS_OPENJPEG")],
+  ["licenses/jbig2.txt", await decoderLicense("LICENSE_JBIG2", "LICENSE_PDFJS_JBIG2")],
 ]);
 const sums = [...files].map(([name, data]) => `${createHash("sha256").update(data).digest("hex")}  ${name}`).join("\n");
 files.set("CHECKSUMS.txt", Buffer.from(`${sums}\n`));

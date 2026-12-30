@@ -25,6 +25,13 @@ it("has no other way to send something or to leave something behind", () => {
   expect(using(/sessionStorage/)).toEqual(["modules/store.js"]);
 });
 
+it("has no code for a connection that the rule in the page does not cover, and neither do its libraries", () => {
+  const shipped = readdirSync(new URL("../../web/", import.meta.url), { recursive: true }).filter((name) => /\.(m?js|html)$/.test(name));
+  expect(shipped).toContain("vendor/pdfjs/pdf.worker.min.mjs");
+  // WebRTC connects browsers directly. The other two only prepare a connection, but the name of a site can carry something too.
+  expect(shipped.filter((name) => /RTCPeerConnection|preconnect|dns-prefetch/.test(read(`web/${name}`).toString()))).toEqual([]);
+});
+
 it("switches the browser's spelling check off in every box for text", () => {
   // Chrome does not take this from the page around a box, so each one needs it.
   const boxes = NAMES.flatMap((name) => read(`web/${name}`).toString().split("\n")).filter((line) => /<(input|textarea)\b/.test(line) && !/type="(checkbox|radio|file)"/.test(line));

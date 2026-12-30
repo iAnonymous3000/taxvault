@@ -113,7 +113,7 @@ export function PrivacyPage() {
       <details><summary>If you know the developer tools of your browser</summary><ul>
         <li>Open the network list and reload this page. TaxVault loads its own files and nothing else. After the last one, only lines that begin with “data:” or “blob:” can follow. They come from this tab and not from the internet.</li>
         <li>Open the list of what this site has stored. ${demo ? "The demo adds nothing to it. An entry that begins with “taxvault:” is from TaxVault Estimate, and another page at this address may have left others." : "There is at most one entry, in the session storage. It holds your answers, without anything that you typed on the File page. Clear removes it."}</li>
-        <li>The first lines of the page hold a rule for the browser, the Content-Security-Policy. It makes the browser refuse every background request to another site.</li>
+        <li>The first lines of the page hold a rule for the browser, the Content-Security-Policy. It makes the browser refuse background requests to other sites, also from the part that reads PDFs. It does not cover WebRTC, the technique of video calls, and in some browsers it does not cover a connection that a page only prepares. A test checks that neither TaxVault nor its libraries have code for these.</li>
         <li>The source code is open, at ${SOURCE}. Its tests do a whole return with the internet off, in the engines of Chrome, Firefox and Safari, each time the code changes.</li>
       </ul></details>
     </section>
