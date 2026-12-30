@@ -138,11 +138,18 @@ fn not_listed(country: &str, known: String, result: &str) -> String {
 /// Articles that older treaties number in Roman figures.
 const ROMAN: [(&str, &str); 4] = [("vi", "6"), ("xii", "12"), ("xiii", "13"), ("xv", "15")];
 
-/// "20(c)" for "Article 20(c)", because the texts and the forms add the word.
+/// "20(c)" for "Article 20(c)" or "Treaty Article No. 20(c)", because the texts and the forms add the word.
 fn bare(article: &str) -> &str {
-    let article = article.trim();
-    let word = ["article", "art.", "art"].into_iter().find(|word| article.to_lowercase().starts_with(word));
-    word.and_then(|word| article.get(word.len()..)).unwrap_or(article).trim()
+    let mut rest = article.trim();
+    // Only a whole word goes. "None" is an answer of its own.
+    let after = |rest: &str, word: &str| {
+        let (start, end) = rest.split_at_checked(word.len())?;
+        (start.eq_ignore_ascii_case(word) && !end.starts_with(char::is_alphabetic)).then_some(word.len())
+    };
+    while let Some(length) = ["treaty", "article", "articles", "art", "no"].into_iter().find_map(|word| after(rest, word)) {
+        rest = rest[length..].trim_start_matches(|c: char| c == '.' || c.is_whitespace());
+    }
+    rest
 }
 
 /// The parts of an article. "20(c)", "20c", "Article 20 (c)" and "Art. 20, para. c" all give 20 and c.
@@ -158,7 +165,7 @@ fn parts(article: &str) -> Vec<String> {
         }
         before = digit;
     }
-    parts.retain(|part| !["paragraph", "para", "par"].contains(&part.as_str()));
+    parts.retain(|part| !["paragraphs", "paragraph", "para", "par"].contains(&part.as_str()));
     if let Some((first, number)) =
         parts.first_mut().and_then(|first| ROMAN.iter().find(|(roman, _)| roman == first).map(|(_, number)| (first, number)))
     {
@@ -243,7 +250,7 @@ fn exemptions(country: &str, student: bool) -> String {
         format!(" Article {} for teachers and researchers ended in {}, although Publication 4011 still lists it.", r.article, r.amount)
     });
     match list.is_empty() {
-        true => format!("For {} the IRS lists no such exemption for {who}.{ended}", named(country)),
+        true => format!("IRS Publication 4011 lists no such exemption for {who} from {}.{ended}", named(country)),
         false => format!("For {} the IRS lists {}.{ended}", named(country), list.join(", ")),
     }
 }
@@ -541,6 +548,13 @@ pub fn claims(facts: &Return, wages: Decimal, income: &Income, resident: bool, i
         let spouse = joint && claim.owner.is_spouse();
         let status = if spouse { ExemptGroup::Unanswered } else { facts.residency.exempt_group };
         let mut rules = rules_under(country, article);
+        // Whoever takes such a claim out would lose the income from the return.
+        let nowhere_else = match claim.entered {
+            TreatyPlace::Nowhere => {
+                " You said that this income is nowhere else on the return, so enter it where it belongs, for example with your Form 1042-S."
+            }
+            _ => "",
+        };
         // The years of an allowance are for apprentices and trainees, not for students at a school. Without
         // the visa of the person, TaxVault cannot tell.
         let status_known = matches!(status, ExemptGroup::Student | ExemptGroup::Teacher);
@@ -577,14 +591,29 @@ pub fn claims(facts: &Return, wages: Decimal, income: &Income, resident: bool, i
                 format!("Article {} of the treaty with {} ended in {}", row.article, named(country), row.amount),
                 format!("It exempted pay for teaching and research, until the two countries took it out of the treaty. Whoever used it then could finish their {} years, so nobody has it for {}. Publication 4011 and Tax Treaty Table 2 still list it, but Publication 901 says that the treaty no longer has this benefit. Take the claim out.", row.years, facts.tax_year),
             );
-        } else if !unfinished && rules.is_empty() {
-            let known = exemptions(country, status == ExemptGroup::Student);
-            issues.review(
+        } else if is_india(country) && [parts("21"), parts("21(2)")].contains(&parts(article)) {
+            // The best known article for students from India is about their deductions.
+            let otherwise = match resident {
+                true => "You have it anyway, because you file as a resident.",
+                false => "TaxVault asks students about that in another question, so it needs no claim.",
+            };
+            issues.fix(
                 &key("article"),
                 SECTION,
-                format!("Check Article {article} of the treaty with {}", named(country)),
-                format!("{known} TaxVault does not know this article, so it checked neither the amount nor a time limit."),
-                SOURCE,
+                "Article 21(2) of the treaty with India does not exempt pay or a scholarship",
+                format!(
+                    "It lets students and business apprentices from India take the standard deduction. {otherwise} Take the claim out.{nowhere_else}"
+                ),
+            );
+        } else if !unfinished && rules.is_empty() {
+            // It can be a slip, or a real article that the table does not have. Without its rule there is nothing to check.
+            let known = exemptions(country, status == ExemptGroup::Student);
+            issues.unsupported(
+                &key("article"),
+                SECTION,
+                format!("TaxVault does not know Article {article} of the treaty with {}", named(country)),
+                format!("TaxVault checks only the usual articles for students, teachers and researchers. {known} Tax Treaty Table 2 of the IRS has more articles, for example for trainees, and TaxVault cannot check what they exempt."),
+                &format!("Check the country and the article. If both are right, use a preparer or full tax software, or take the claim out and pay tax on this income.{nowhere_else}"),
             );
         } else if let Some(row) = misprint.filter(|_| not_theirs) {
             issues.review(
@@ -897,7 +926,7 @@ fn years_left(row: &Row, before: u16, days: Option<u16>, whole_year: u16, if_stu
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::issues::Level;
+    use crate::issues::{Issue, Level};
     use taxvault_core::{Amt, TreatyClaim};
 
     #[test]
@@ -1015,10 +1044,133 @@ mod tests {
         let titles = |country, article| found(&claiming(country, article, Some(12), ExemptGroup::Teacher), false);
         assert_eq!(titles("Germany", "20"), ["Write the paragraph of the treaty article too"]);
         assert_eq!(titles("Nepal", "20"), ["The IRS lists no tax treaty with Nepal"]);
-        assert_eq!(titles("Netherlands", "Article 29"), ["Check Article 29 of the treaty with the Netherlands"]);
+        assert_eq!(titles("Netherlands", "Article 29"), ["TaxVault does not know Article 29 of the treaty with the Netherlands"]);
         assert!(titles("Germany", "20(1)").is_empty());
         // Another article of the same number, with the same rules for the time.
         assert!(titles("China", "20").is_empty());
+    }
+
+    /// Everything that is said about the article of the first claim.
+    fn about_the_article(facts: &Return, resident: bool) -> Vec<Issue> {
+        let mut issues = Issues::default();
+        claims(facts, dollars(4_000), &Income::default(), resident, &mut issues);
+        issues.0.into_iter().filter(|issue| issue.code == "treaty.0.article").collect()
+    }
+
+    const EVERY_STATUS: [ExemptGroup; 6] = [
+        ExemptGroup::Unanswered,
+        ExemptGroup::Student,
+        ExemptGroup::Teacher,
+        ExemptGroup::Family,
+        ExemptGroup::Official,
+        ExemptGroup::None,
+    ];
+
+    #[test]
+    fn an_article_that_is_not_in_the_table_stops_the_return() {
+        // The first one does not exist. The others do. The last two exempt pay, and the IRS lists them in Tax Treaty Table 2.
+        for (country, article) in [
+            ("Japan", "99"),
+            ("Japan", "14"),
+            ("Netherlands", "29"),
+            ("United Kingdom", "20"),
+            ("China", "20(a)"),
+            ("India", "21(1)"),
+            ("Indonesia", "19(2)"),
+            ("Jamaica", "21(2)"),
+        ] {
+            for (status, resident) in EVERY_STATUS.into_iter().flat_map(|status| [(status, false), (status, true)]) {
+                let found = about_the_article(&claiming(country, article, Some(5), status), resident);
+                assert_eq!(found.len(), 1, "{country} {article} {status:?} {resident}");
+                assert_eq!(found[0].level, Level::Unsupported, "{country} {article} {status:?} {resident}");
+                assert_eq!(found[0].title, format!("TaxVault does not know Article {article} of the treaty with {}", named(country)));
+                // It names what is listed there, in case the number is only a slip, and does not say that this is all.
+                assert!(found[0].detail.contains(&exemptions(country, status == ExemptGroup::Student)), "{}", found[0].detail);
+                assert!(found[0].detail.contains("Tax Treaty Table 2 of the IRS has more articles"), "{}", found[0].detail);
+            }
+        }
+        assert_eq!(exemptions("Jamaica", true), "IRS Publication 4011 lists no such exemption for students from Jamaica.");
+        // An unfinished claim is only unfinished.
+        let mut facts = claiming("Japan", "99", Some(5), ExemptGroup::Teacher);
+        facts.nonresident.treaty[0].amount = Amt::default();
+        assert!(about_the_article(&facts, false).is_empty());
+    }
+
+    #[test]
+    fn no_article_of_the_table_stops_the_return_as_unknown() {
+        let mut seen = 0;
+        for row in rows().filter(|row| ["scholarship", "allowance", "study", "teaching", "pay"].contains(&row.kind)) {
+            seen += 1;
+            for (status, resident) in EVERY_STATUS.into_iter().flat_map(|status| [(status, false), (status, true)]) {
+                let found = about_the_article(&claiming(row.country, row.article, Some(5), status), resident);
+                assert!(found.iter().all(|issue| issue.level != Level::Unsupported), "{} {} {status:?}", row.country, row.article);
+            }
+        }
+        assert_eq!(seen, 111);
+    }
+
+    #[test]
+    fn the_standard_deduction_for_students_from_india_is_no_exemption() {
+        // People find this article everywhere, and TaxVault asks about it in another place.
+        for article in ["21(2)", "21", "Article 21, para. 2", "Art. 21(2)"] {
+            for (status, resident) in EVERY_STATUS.into_iter().flat_map(|status| [(status, false), (status, true)]) {
+                let found = about_the_article(&claiming("Republic of India", article, Some(5), status), resident);
+                assert_eq!(found.len(), 1, "{article} {status:?} {resident}");
+                assert_eq!(found[0].level, Level::Fix, "{article} {status:?} {resident}");
+                assert_eq!(found[0].title, "Article 21(2) of the treaty with India does not exempt pay or a scholarship");
+                assert!(found[0].detail.contains("standard deduction") && found[0].detail.ends_with("Take the claim out."));
+            }
+        }
+        // The article for teachers is in the table, and the same number in another treaty is something else.
+        assert!(about_the_article(&claiming("India", "22", Some(5), ExemptGroup::Teacher), false).is_empty());
+        assert!(about_the_article(&claiming("Thailand", "21", Some(5), ExemptGroup::Student), false)[0]
+            .title
+            .starts_with("TaxVault does not know"));
+    }
+
+    #[test]
+    fn income_that_stands_only_in_the_claim_is_not_lost_with_it() {
+        for (country, article) in [("Japan", "99"), ("India", "21(2)")] {
+            for entered in [TreatyPlace::W2, TreatyPlace::Form1042s, TreatyPlace::OtherIncome, TreatyPlace::Business, TreatyPlace::Nowhere]
+            {
+                let mut facts = claiming(country, article, Some(5), ExemptGroup::Student);
+                facts.nonresident.treaty[0].entered = entered;
+                let found = about_the_article(&facts, false);
+                let advice = format!("{} {}", found[0].detail, found[0].action);
+                assert!(advice.contains("ake the claim out"), "{advice}");
+                assert_eq!(advice.contains("enter it where it belongs"), entered == TreatyPlace::Nowhere, "{entered:?}: {advice}");
+            }
+        }
+    }
+
+    #[test]
+    fn words_around_an_article_do_not_matter() {
+        for typed in [
+            "20(c)",
+            "Article 20(c)",
+            "Articles 20(c)",
+            "Article No. 20(c)",
+            "Treaty Article 20(c)",
+            "treaty art. 20 (c)",
+            "20, paragraph c",
+            "20, paragraphs c",
+        ] {
+            let rules: Vec<_> = rules_under("China", typed).iter().map(|row| row.article).collect();
+            assert_eq!(rules, ["20(c)"], "{typed}");
+            assert!(about_the_article(&claiming("China", typed, Some(5), ExemptGroup::Student), false).is_empty(), "{typed}");
+        }
+        // The forms and the texts add the word themselves.
+        for typed in
+            ["Article 20(c)", "Articles 20(c)", "ARTICLE NO. 20(c)", "Treaty Article 20(c)", "Art.20(c)", "Article\u{a0}20(c)", " 20(c) "]
+        {
+            assert_eq!(bare(typed), "20(c)", "{typed}");
+        }
+        assert_eq!(rules_under("Georgia", "Treaty Article VI(1)").len(), rules_under("Georgia", "VI(1)").len());
+        assert_eq!((bare("Article"), bare("treaty"), bare("")), ("", "", ""));
+        // These are answers of their own, and stay whole.
+        for typed in ["none", "not sure", "nothing", "artists"] {
+            assert_eq!(bare(typed), typed);
+        }
     }
 
     #[test]
@@ -1203,14 +1355,14 @@ mod tests {
                 }
             }
         }
-        // Another article of the same treaty is still a question, and other countries keep theirs.
+        // Another article of the same treaty is not this one, and other countries keep theirs.
         assert!(!found(&claiming("Japan", "21", Some(5), ExemptGroup::Teacher), false).contains(&stop.to_string()));
         assert!(rules_under("Japan", "20").is_empty() && rules_under("Italy", "20").len() == 1);
 
         // Nobody is sent to it either, and the hint says why.
         let hint = exemptions("Japan", false);
-        assert_eq!(hint, "For Japan the IRS lists no such exemption for students. Article 20 for teachers and researchers ended in 2019, although Publication 4011 still lists it.");
-        assert_eq!(exemptions("Japan", true), "For Japan the IRS lists no such exemption for students.");
+        assert_eq!(hint, "IRS Publication 4011 lists no such exemption for students from Japan. Article 20 for teachers and researchers ended in 2019, although Publication 4011 still lists it.");
+        assert_eq!(exemptions("Japan", true), "IRS Publication 4011 lists no such exemption for students from Japan.");
         for (country, wanted) in [("Japan", false), ("Italy", true)] {
             let mut facts = claiming(country, "20", Some(5), ExemptGroup::Teacher);
             facts.residency.tax_residence = country.into();

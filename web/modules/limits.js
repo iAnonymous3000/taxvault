@@ -45,6 +45,7 @@ export const STOPS = [
     "Dual-status years, and people who gave up citizenship or a long-held green card",
     "The family of a student, teacher or trainee (such as F-2 and J-2), people in A or G status, and people who broke the rules of a status in F, J, M or Q",
     "On Form 1040-NR: dependents, child care, retirement income, Social Security, gambling, prizes, most other income, a Marketplace plan, a qualifying surviving spouse, two different treaty rates, and treaty claims for investment gains or interest",
+    "A treaty claim for pay or a scholarship under an article that TaxVault does not know, such as those for trainees who gain work experience",
     "On a joint return with a nonresident spouse: that spouse's self-employment, and the net investment income tax",
     "Children and students taxed at a parent's rate (Form 8615)",
     "Community income that has to be split with a spouse, or with a former spouse after a divorce in 2026 (Form 8958)",

@@ -945,7 +945,7 @@ export const SECTIONS = [
           rows("nonresident.treaty", "Add a treaty benefit", [
             { ...owner, span: 6 },
             select("country", "Country", TREATIES), text("article", "Article", { span: 2, hint: "For example, 20(c)" }), money("amount", "", "Exempt amount"),
-            select("entered", "Where else did you enter this income?", [["w2", "In box 1 of my Form W-2"], ["form1042s", "On a Form 1042-S"], ["other_income", "Under Other income, as a scholarship"], ["business", "Under Self-employment"], ["nowhere", "Nowhere else"]], { span: 4, hint: "TaxVault takes it out there." }),
+            select("entered", "Where else did you enter this income?", [["w2", "In box 1 of my Form W-2"], ["form1042s", "On a Form 1042-S"], ["other_income", "Under Other income, as a scholarship"], ["business", "Under Self-employment"], ["nowhere", "Nowhere else"]], { span: 4, hint: ({ entered }) => (entered === "nowhere" ? "Then it is only here. If you lower this claim or take it out, enter that income where it belongs." : "TaxVault takes it out there.") }),
             count("months_claimed_before", "Months claimed before 2026", 600, {
               when: (item, facts, result) => isNonresident(item, facts, result) || (item.months_claimed_before ?? "") !== "" || result?.issues?.some((issue) => issue.code === `treaty.${facts.nonresident.treaty.indexOf(item)}.months`),
             }),

@@ -3,7 +3,7 @@
 // listed twice, and a list with entries that nobody has seen.
 import { describe, expect, it } from "vitest";
 import { allItems, formOf, isBlank, listsNow, papersOf, questions, questionsOf } from "../../web/modules/questions.js";
-import { SCREENING, SCREENING_GROUPS, screenFor, SITUATION_GROUPS, SITUATIONS } from "../../web/modules/sections.js";
+import { SCREENING, SCREENING_GROUPS, screenFor, section, SITUATION_GROUPS, SITUATIONS } from "../../web/modules/sections.js";
 import { keysAfterRemoval } from "../../web/modules/values.js";
 import { CASES, from } from "./cases.mjs";
 import { EXAMPLES, example, run } from "./engine.mjs";
@@ -70,6 +70,14 @@ it.each([
   const issue = result.issues.find((entry) => entry.code === code);
   expect(issue.level).toBe("fix");
   expect(questionsOf(issue, questions(facts, result), facts)).toEqual([path]);
+});
+
+it("a treaty claim that is the only place of an income says so, because the income would go with it", () => {
+  const { hint, options } = section("treaty").blocks[1].fields[0].columns.find(({ key }) => key === "entered");
+  const said = Object.fromEntries(options.map(([entered]) => [entered, hint({ entered })]));
+  expect(said.nowhere).toBe("Then it is only here. If you lower this claim or take it out, enter that income where it belongs.");
+  for (const place of ["w2", "form1042s", "other_income", "business"]) expect(said[place], place).toBe("TaxVault takes it out there.");
+  expect(hint({})).toBe("TaxVault takes it out there.");
 });
 
 describe("papers on the list", () => {

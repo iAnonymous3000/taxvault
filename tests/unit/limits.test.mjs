@@ -65,6 +65,7 @@ const LISTED = {
   "nonresident.interest_exempt": "investment gains or interest",
   "nonresident.gains_treaty": "investment gains or interest",
   "nonresident.two_rates": "two different treaty rates",
+  article: "under an article that TaxVault does not know",
   "oi.expatriate": "gave up citizenship",
   "filing.community": "Community income",
   custody: "someone else may claim too",
